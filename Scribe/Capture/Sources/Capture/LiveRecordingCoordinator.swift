@@ -38,6 +38,7 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
     private let sourceProvider: any CaptureSourceProviding
     private let engine: RecordingCoordinator
     private let usesMeetingLibrary: Bool
+    private let removeLongPauses: @MainActor () -> Bool
     private let queue = RecordingCommandQueue()
     private let broadcaster = RecorderSnapshotBroadcaster()
     private let openFolder: @MainActor (URL) -> Void
@@ -67,10 +68,12 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
         timestampOffset: @escaping @MainActor () -> TimeInterval = { 0 },
         appBuild: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development",
         macOSVersion: String = ProcessInfo.processInfo.operatingSystemVersionString,
-        usesMeetingLibrary: Bool = false
+        usesMeetingLibrary: Bool = false,
+        removeLongPauses: @escaping @MainActor () -> Bool = { false }
     ) {
         self.snapshot = snapshot
         self.usesMeetingLibrary = usesMeetingLibrary
+        self.removeLongPauses = removeLongPauses
         self.permissions = permissions
         self.sourceProvider = sourceProvider
         self.openFolder = openFolder
@@ -216,7 +219,9 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
     private func perform(_ command: RecordingCommand) async {
         switch command {
         case .start:
-            await engine.updateConfiguration(Self.configuration(from: snapshot, usesMeetingLibrary: usesMeetingLibrary))
+            await engine.updateConfiguration(Self.configuration(
+                from: snapshot, usesMeetingLibrary: usesMeetingLibrary, removeLongPauses: removeLongPauses()
+            ))
             // The name is looked up at the moment of starting, so a recording
             // begun from the menu, a shortcut, or the chip is named the same way.
             let title = await recordingTitleProvider?.suggestedRecordingTitle(at: Date())
@@ -300,7 +305,8 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
         from snapshot: RecorderSnapshot,
         appBuild: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development",
         macOSVersion: String = ProcessInfo.processInfo.operatingSystemVersionString,
-        usesMeetingLibrary: Bool
+        usesMeetingLibrary: Bool,
+        removeLongPauses: Bool = false
     ) -> RecordingCoordinatorConfiguration {
         RecordingCoordinatorConfiguration(
             recordingsDirectory: snapshot.recordingsFolderURL,
@@ -309,7 +315,8 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
             selectedApplicationBundleIdentifier: snapshot.selectedApplicationID,
             selectedMicrophoneID: snapshot.selectedMicrophoneID,
             recordingMode: snapshot.recordingMode,
-            usesMeetingLibrary: usesMeetingLibrary
+            usesMeetingLibrary: usesMeetingLibrary,
+            removeLongPauses: removeLongPauses
         )
     }
 

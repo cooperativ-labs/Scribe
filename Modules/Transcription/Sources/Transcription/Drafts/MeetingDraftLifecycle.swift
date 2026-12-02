@@ -516,7 +516,19 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
                 guard let meeting = meetingDirectory(forKey: meetingKey) else { return }
                 do {
                     var sidecar = try MeetingNotesSidecarFile.read(meetingDirectory: meeting)
-                    sidecar.setNotes(current.notes, shownBy: id, recorderSessionID: current.recorderSessionID, revision: current.revision)
+                    var notes = current.notes
+                    if let data = try? Data(contentsOf: meeting.appendingPathComponent("metadata.json")),
+                       let manifest = try? RecorderSessionManifestCodec.decode(data),
+                       manifest.sessionID == current.recorderSessionID,
+                       manifest.processing.state == .complete,
+                       let trim = RecordingTrimMap(configuration: manifest.processing.configuration) {
+                        for index in notes.indices {
+                            if let offset = notes[index].recordingOffsetMilliseconds {
+                                notes[index].recordingOffsetMilliseconds = trim.outputMilliseconds(forCaptureMilliseconds: offset)
+                            }
+                        }
+                    }
+                    sidecar.setNotes(notes, shownBy: id, recorderSessionID: current.recorderSessionID, revision: current.revision)
                     if let index = sidecar.entries.firstIndex(where: { $0.draftID == id }) {
                         sidecar.entries[index].attachedRevision = current.revision
                     }

@@ -10,6 +10,7 @@ import Speakers
 import Storage
 import SwiftUI
 import Transcription
+import TranscriptionWorkerSupport
 import Vocabulary
 
 /// Owns the objects the menu, the settings window, and the app delegate share.
@@ -95,7 +96,10 @@ final class ScribeAppEnvironment: ObservableObject {
         self.permissions = permissions
         let meetingLibraryURL = TranscriptStore.defaultStoreDirectoryURL()
         self.meetingLibraryURL = meetingLibraryURL
-        processingQueue = try? ProcessingQueue(configuration: .inRecordingsDirectory(meetingLibraryURL))
+        processingQueue = try? ProcessingQueue(
+            configuration: .inRecordingsDirectory(meetingLibraryURL),
+            processor: SessionProcessor(voiceActivityModelURL: BundledVoiceActivity.modelURL)
+        )
         outbox = .inRecordingsDirectory(meetingLibraryURL)
         let calendar = CalendarMeetingService(settings: settings)
         self.calendar = calendar
@@ -122,7 +126,8 @@ final class ScribeAppEnvironment: ObservableObject {
             },
             recordingTitleProvider: calendar,
             timestampOffset: { TimeInterval(settings.pasteTimestampOffsetSeconds) },
-            usesMeetingLibrary: true
+            usesMeetingLibrary: true,
+            removeLongPauses: { settings.removeLongPauses }
         )
         self.coordinator = coordinator
         menuModel = RecorderMenuModel(

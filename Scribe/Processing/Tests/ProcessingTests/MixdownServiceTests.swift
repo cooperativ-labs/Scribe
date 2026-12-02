@@ -7,6 +7,71 @@ import Testing
 @testable import Processing
 
 private let mixOrigin = 207_492.667875
+private let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+private let voiceActivityModel = repository.appendingPathComponent(
+    "Workers/TranscriptionWorker/Sources/TranscriptionWorkerSupport/Resources/silero-vad-unified-256ms-v6.2.1.mlmodelc"
+)
+
+@Test func optedInRecordingTrimsLongPausesBeforeVerifiedHandoff() throws {
+    let fixture = repository.appendingPathComponent("Tests/Fixtures/real/builtin-near-end-only/microphone.wav")
+    let speech = try #require(try decode(fixture).first)
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let archive = try CaptureArchiveFixture(root: root)
+    let pauseFrames = 20 * timelineSampleRate
+    let pause = [Float](repeating: 0, count: pauseFrames)
+    let microphone = pause + speech + pause + speech + pause
+    for (track, samples) in [("system", [Float](repeating: 0, count: microphone.count)), ("microphone", microphone)] {
+        try archive.write(track: track, at: mixOrigin, samples: samples, format: .init(sampleRate: 48_000))
+    }
+    try archive.finish()
+    try writeMixManifest(at: archive.sessionDirectory, removeLongPauses: true)
+    let previousManifest = try RecorderSessionManifestCodec.decode(Data(contentsOf: archive.sessionDirectory.appendingPathComponent("metadata.json")))
+    let meeting = root.appendingPathComponent(RecorderMeetingDirectory.name(for: previousManifest.sessionID))
+    try FileManager.default.moveItem(at: archive.sessionDirectory, to: meeting)
+
+    // An unavailable or failed detector leaves the full recording usable.
+    let missingModel = voiceActivityModel.deletingLastPathComponent().appendingPathComponent("missing.mlmodelc")
+    let fallback = try SessionProcessor(voiceActivityModelURL: missingModel).run(sessionDirectory: meeting)
+    #expect(fallback.result.frameCount == Int64(microphone.count))
+    #expect(RecordingTrimMap(configuration: fallback.manifest.processing.configuration) == nil)
+
+    let captureBefore = try directoryDigest(meeting.appendingPathComponent("capture"))
+    let trimmed = try SessionProcessor(voiceActivityModelURL: voiceActivityModel).run(sessionDirectory: meeting)
+    let persisted = try RecorderSessionManifestCodec.decode(Data(contentsOf: meeting.appendingPathComponent("metadata.json")))
+    let map = try #require(RecordingTrimMap(configuration: persisted.processing.configuration))
+    #expect(map.ranges.count == 2)
+    #expect(map.frameCount == trimmed.result.frameCount)
+    #expect(map.frameCount < Int64(microphone.count - 50 * timelineSampleRate))
+    let secondClipStart = Int64(2 * pauseFrames + speech.count)
+    #expect(map.ranges.contains { $0.contains(secondClipStart) && $0.contains(secondClipStart + Int64(speech.count) - 1) })
+    #expect(map.outputMilliseconds(forCaptureMilliseconds: 10_000) == 0)
+    #expect(map.outputMilliseconds(forCaptureMilliseconds: 40_000) == Int(map.ranges[0].count) / 48)
+    #expect(try directoryDigest(meeting.appendingPathComponent("capture")) == captureBefore)
+    let request = try FinalRecordingHandoff().request(forSessionAt: meeting)
+    #expect(request.sourceURL == meeting.appendingPathComponent("source.m4a"))
+    #expect(persisted.tracks.finalTrack?.frameCount == map.frameCount)
+    let energy = try #require(try SourceEnergyPreparation.timeline(sessionDirectory: meeting))
+    #expect(energy.isValid)
+    #expect(energy.windows.last?.endMs == Int((map.frameCount + 47) / 48))
+}
+
+@Test func pauseAnalysisKeepsTheWholeRecordingWhenItFindsNoSpeech() throws {
+    let root = try temporaryRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appendingPathComponent("silence.caf")
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48_000))
+    buffer.frameLength = buffer.frameCapacity
+    try #require(buffer.floatChannelData).pointee.update(repeating: 0, count: Int(buffer.frameLength))
+    do {
+        let output = try AVAudioFile(forWriting: url, settings: format.settings)
+        for _ in 0..<18 { try output.write(from: buffer) }
+    }
+    let input = try AVAudioFile(forReading: url)
+    #expect(try MeetingPauseTrimmer.analyze(input, modelURL: voiceActivityModel) == nil)
+}
 
 @Test func theMixIsPublishedAsFortyEightKilohertzMonoAACM4AAndRecordedInTheManifest() throws {
     let root = try temporaryRoot()
@@ -250,7 +315,7 @@ private func mixTestSignal(frames: Int, seed: UInt64, peak: Float = 1) -> [Float
     return samples.map { $0 * scale }
 }
 
-private func writeMixManifest(at directory: URL) throws {
+private func writeMixManifest(at directory: URL, removeLongPauses: Bool = false) throws {
     let manifest = RecorderSessionManifest(
         sessionID: UUID(),
         appBuild: "tests",
@@ -263,7 +328,10 @@ private func writeMixManifest(at directory: URL) throws {
             microphone: AudioDeviceIdentity(uniqueID: "test", name: "Test Microphone")
         ),
         tracks: RecorderTrackCollection(),
-        processing: ProcessingMetadata(state: .pending)
+        processing: ProcessingMetadata(
+            state: .pending,
+            configuration: removeLongPauses ? [RecordingTrimMap.preferenceKey: .boolean(true)] : [:]
+        )
     )
     try AtomicReplaceFileWriter().write(manifest, to: directory.appendingPathComponent("metadata.json"))
 }

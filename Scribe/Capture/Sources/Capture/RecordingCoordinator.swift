@@ -116,6 +116,7 @@ public struct FinalRecordingReadyEvent: Sendable, Equatable {
 public struct RecordingCoordinatorConfiguration: Sendable {
     public let recordingsDirectory: URL
     public let usesMeetingLibrary: Bool
+    public let removeLongPauses: Bool
     public let appBuild: String
     public let macOSVersion: String
     public let selectedApplicationBundleIdentifier: String?
@@ -131,10 +132,12 @@ public struct RecordingCoordinatorConfiguration: Sendable {
         selectedMicrophoneID: String?,
         recordingMode: RecordingMode = .systemAudioAndMicrophone,
         minimumFreeBytes: Int64 = 512 * 1_024 * 1_024,
-        usesMeetingLibrary: Bool = false
+        usesMeetingLibrary: Bool = false,
+        removeLongPauses: Bool = false
     ) {
         self.recordingsDirectory = recordingsDirectory
         self.usesMeetingLibrary = usesMeetingLibrary
+        self.removeLongPauses = removeLongPauses
         self.appBuild = appBuild
         self.macOSVersion = macOSVersion
         self.selectedApplicationBundleIdentifier = selectedApplicationBundleIdentifier
@@ -238,7 +241,8 @@ public actor RecordingCoordinator {
                     Task { await self?.stop(reason: .lowFreeSpace) }
                 },
                 title: title,
-                usesMeetingLibrary: configuration.usesMeetingLibrary
+                usesMeetingLibrary: configuration.usesMeetingLibrary,
+                removeLongPauses: configuration.removeLongPauses
             ))
             activeStore = store
             let capture = captureFactory(configuration, store) { [weak self] event in

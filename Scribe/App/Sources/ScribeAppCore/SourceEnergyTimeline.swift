@@ -1,6 +1,6 @@
 import Foundation
 
-/// Transcript-free source evidence on the final recording's untrimmed timeline.
+/// Transcript-free source evidence on the final recording's timeline.
 public struct SourceEnergyTimeline: Codable, Sendable, Equatable {
     public static let provenance = "source-energy-v1"
     public let version: String

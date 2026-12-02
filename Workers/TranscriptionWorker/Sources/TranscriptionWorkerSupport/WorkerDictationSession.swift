@@ -6,6 +6,12 @@ import Foundation
 import ScribeAppCore
 import os
 
+public enum BundledVoiceActivity {
+    public static var modelURL: URL? {
+        Bundle.module.url(forResource: "silero-vad-unified-256ms-v6.2.1", withExtension: "mlmodelc")
+    }
+}
+
 /// A single ASR manager is retained for the lifetime of the dictation worker,
 /// and so is the optional vocabulary booster once a snapshot needs it.
 /// Batch jobs use their original per-job worker and never enter this actor.
@@ -76,7 +82,7 @@ public actor WorkerDictationSession {
         try await asr.loadModels(loaded)
         // The compiled Silero asset is shipped with the worker. Load it by explicit
         // URL: FluidAudio's convenience path can attempt a runtime download.
-        guard let modelURL = Bundle.module.url(forResource: "silero-vad-unified-256ms-v6.2.1", withExtension: "mlmodelc") else {
+        guard let modelURL = BundledVoiceActivity.modelURL else {
             throw DictationError.invalidRequest("Offline Silero VAD asset is missing from the worker.")
         }
         let vadModel = try MLModel(contentsOf: modelURL)

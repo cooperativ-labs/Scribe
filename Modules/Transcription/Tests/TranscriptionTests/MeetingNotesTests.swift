@@ -617,6 +617,37 @@ final class MeetingNotesLifecycleTests: XCTestCase {
         XCTAssertEqual(lifecycleNotes(lifecycle, draft.id).map(\.text), ["Decision", "Follow up"])
     }
 
+    func testNotesAttachOnTheShortenedRecordingTimeline() async throws {
+        let lifecycle = await makeLifecycle()
+        let (draft, job) = try await recordAndTranscribe(lifecycle, try makeCoordinator(), notes: [
+            MeetingNote(text: "During the break", recordingOffsetMilliseconds: 12_000),
+            MeetingNote(text: "After the break", recordingOffsetMilliseconds: 20_500),
+            MeetingNote(text: "General note"),
+        ])
+        let map = try XCTUnwrap(RecordingTrimMap(ranges: [48_000..<96_000, 960_000..<1_008_000]))
+        var configuration: [String: ManifestJSONValue] = [:]
+        map.record(in: &configuration)
+        let manifest = RecorderSessionManifest(
+            sessionID: draft.recorderSessionID,
+            appBuild: "test",
+            macOSVersion: "test",
+            startedAt: Date(),
+            completionStatus: .complete,
+            capture: CaptureMetadata(
+                state: .complete,
+                scope: CaptureScope(applicationBundleIdentifiers: [], processIdentifiers: []),
+                microphone: AudioDeviceIdentity(uniqueID: "test", name: "Test")
+            ),
+            tracks: RecorderTrackCollection(),
+            processing: ProcessingMetadata(state: .complete, configuration: configuration)
+        )
+        try RecorderSessionManifestCodec.encode(manifest).write(to: job.meetingDirectoryURL.appendingPathComponent("metadata.json"))
+        await reconcile(lifecycle, TranscriptStore(storeDirectoryURL: storeURL))
+
+        let stored = try MeetingNotesSidecarFile.read(meetingDirectory: job.meetingDirectoryURL).notes(shownBy: draft.id)
+        XCTAssertEqual(stored.map(\.recordingOffsetMilliseconds), [1_000, 1_500, nil])
+    }
+
     func testAHalfDoneAttachmentIsCompletedByReconciliation() async throws {
         let lifecycle = await makeLifecycle()
         let transcripts = TranscriptStore(storeDirectoryURL: storeURL)

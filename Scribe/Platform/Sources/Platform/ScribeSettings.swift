@@ -53,6 +53,9 @@ public final class ScribeSettings: ObservableObject {
     @Published public var transcribeWhenFinalRecordingIsReady: Bool {
         didSet { defaults.set(transcribeWhenFinalRecordingIsReady, forKey: Key.transcribeWhenFinalRecordingIsReady) }
     }
+    @Published public var removeLongPauses: Bool {
+        didSet { defaults.set(removeLongPauses, forKey: Key.removeLongPauses) }
+    }
     /// Retains the recorder-owned session directory after its final mix has
     /// been copied into the transcript store. Off by default so successful
     /// transcription handoffs do not keep the raw component tracks forever.
@@ -336,6 +339,7 @@ public final class ScribeSettings: ObservableObject {
         meetingNotesShortcut = Self.loadShortcut(from: defaults, key: Key.meetingNotesShortcut) ?? .defaultMeetingNotes
         pasteTimestampOffsetSeconds = min(max(defaults.object(forKey: Key.pasteTimestampOffsetSeconds) as? Int ?? 30, 0), 300)
         transcribeWhenFinalRecordingIsReady = defaults.object(forKey: Key.transcribeWhenFinalRecordingIsReady) as? Bool ?? false
+        removeLongPauses = defaults.bool(forKey: Key.removeLongPauses)
         keepRecordingFilesForDebugging = defaults.object(forKey: Key.keepRecordingFilesForDebugging) as? Bool ?? false
         microphoneSpeakerPrior = defaults.bool(forKey: "scribe.settings.microphoneSpeakerPrior")
         transcriptionSpeakerCount = RecorderSpeakerCountPreference(
@@ -656,6 +660,7 @@ public final class ScribeSettings: ObservableObject {
         static let pasteTimestampOffsetSeconds = "scribe.settings.pasteTimestampOffsetSeconds"
         static let meetingNotesShortcut = "scribe.settings.meetingNotesShortcut"
         static let transcribeWhenFinalRecordingIsReady = "scribe.settings.transcribeWhenFinalRecordingIsReady"
+        static let removeLongPauses = "scribe.settings.removeLongPauses"
         static let keepRecordingFilesForDebugging = "scribe.settings.keepRecordingFilesForDebugging"
         static let transcriptionSpeakerCount = "scribe.settings.transcriptionSpeakerCount"
         static let meetingDetectionEnabled = "scribe.settings.meetingDetectionEnabled"

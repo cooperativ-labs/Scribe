@@ -1,6 +1,7 @@
 import AVFAudio
 import FLACBridge
 import Foundation
+import os
 import ScribeAppCore
 import WebRTCBridge
 
@@ -13,7 +14,8 @@ import WebRTCBridge
 /// own audio. Two streaming passes keep work bounded at any session length:
 ///
 /// 1. estimate the render-to-capture delay across the whole session;
-/// 2. cancel, mix with conservative fixed gains, and encode directly to AAC M4A.
+/// 2. cancel and mix with fixed gains, then encode to AAC M4A. Opted-in
+///    recordings stage the mixed PCM so the detector can choose the final spans.
 ///
 /// Failure is a first-class outcome. A job that cannot establish a delay while
 /// evidently having an echo to cancel does not publish anything: the originals
@@ -22,6 +24,8 @@ import WebRTCBridge
 public struct MixdownService: Sendable {
     public static let journalReference = "capture/timeline.jsonl"
     public static let outputFileName = "final.m4a"
+    private static let logger = Logger(subsystem: "com.scribe", category: "RecordingMixdown")
+    private let voiceActivityModelURL: URL?
 
     public struct Options: Sendable, Equatable {
         /// Conservative fixed gains. At 0.44 each, two full-scale sources sum to
@@ -49,7 +53,9 @@ public struct MixdownService: Sendable {
         }
     }
 
-    public init() {}
+    public init(voiceActivityModelURL: URL? = nil) {
+        self.voiceActivityModelURL = voiceActivityModelURL
+    }
 
     /// Runs the whole job for a session directory and atomically records the
     /// outcome in `metadata.json`.
@@ -143,8 +149,7 @@ public struct MixdownService: Sendable {
             outputFrameCount: totalFrames
         )
 
-        // Pass 2 — cancel, mix, and encode directly. The conservative fixed gains
-        // make the former scratch-file true-peak pass unnecessary for speech.
+        // Pass 2 — cancel and mix. Only opted-in recordings stage PCM for trimming.
         var systemReader = try blockReader(builder, .system, frames: totalFrames, blockFrames: blockFrames)
         var microphoneReader = try blockReader(builder, .microphone, frames: totalFrames, blockFrames: blockFrames)
         guard let outputFormat = AVAudioFormat(
@@ -161,6 +166,20 @@ public struct MixdownService: Sendable {
             sampleRate: timelineSampleRate,
             channelCount: 1
         )
+        let modelURL = totalFrames >= MeetingPauseTrimmer.minimumPause
+            && manifest.processing.configuration[RecordingTrimMap.preferenceKey] == .boolean(true)
+            ? voiceActivityModelURL : nil
+        let scratchURL = sessionDirectory.appendingPathComponent("capture/.pause-analysis-\(UUID().uuidString).caf")
+        var scratch: AVAudioFile?
+        defer { if modelURL != nil { try? FileManager.default.removeItem(at: scratchURL) } }
+        if modelURL != nil {
+            do {
+                scratch = try AVAudioFile(forWriting: scratchURL, settings: outputFormat.settings,
+                                          commonFormat: .pcmFormatFloat32, interleaved: false)
+            } catch {
+                Self.logger.error("Could not stage pause analysis. Saving the full recording: \(error.localizedDescription, privacy: .public)")
+            }
+        }
         // The system side is held as a flat sample queue rather than a queue of
         // blocks. The canceller's output blocks do not have to line up one-for-one
         // with its input blocks — a measured DSP latency shifts them, and the final
@@ -176,7 +195,9 @@ public struct MixdownService: Sendable {
                 let system = Self.take(block.count, from: &pendingSystem)
                 let mixed = Self.mixBlock(system: system, microphone: block, options: options)
                 for channel in mixed { for sample in channel { samplePeak = max(samplePeak, abs(sample)) } }
-                try write(mixed, format: outputFormat, into: encoder)
+                let buffer = try makeBuffer(mixed, format: outputFormat)
+                if let scratch { try scratch.write(from: buffer) }
+                else { try encoder.write(buffer) }
                 writtenFrames += Int64(mixed[0].count)
             }
         }
@@ -198,10 +219,25 @@ public struct MixdownService: Sendable {
             throw MixdownError.durationMismatch(expectedFrames: totalFrames, actualFrames: writtenFrames)
         }
 
-        let encoded = try encoder.finish()
-        guard encoded.frameCount == totalFrames else {
-            throw MixdownError.durationMismatch(expectedFrames: totalFrames, actualFrames: encoded.frameCount)
+        var trim: RecordingTrimMap?
+        if let modelURL, scratch != nil {
+            scratch = nil
+            let audio = try AVAudioFile(forReading: scratchURL)
+            guard audio.length == totalFrames else {
+                throw MixdownError.durationMismatch(expectedFrames: totalFrames, actualFrames: audio.length)
+            }
+            do {
+                trim = try MeetingPauseTrimmer.analyze(audio, modelURL: modelURL)
+            } catch {
+                Self.logger.error("Pause analysis failed. Saving the full recording: \(error.localizedDescription, privacy: .public)")
+            }
+            try MeetingPauseTrimmer.encode(audio, keeping: trim, into: encoder)
         }
+        let expectedFrames = trim?.frameCount ?? totalFrames
+        guard encoder.framesWritten == expectedFrames else {
+            throw MixdownError.durationMismatch(expectedFrames: expectedFrames, actualFrames: encoder.framesWritten)
+        }
+        let encoded = try encoder.finish()
         let peakGain: Float = 1
         let truePeak = Double(samplePeak)
 
@@ -223,12 +259,12 @@ public struct MixdownService: Sendable {
             timeline: builder.timeline,
             summary: summary,
             result: encoded,
-            manifest: successManifest(manifest, timeline: builder.timeline, summary: summary, encoded: encoded, options: options)
+            manifest: successManifest(manifest, timeline: builder.timeline, summary: summary, encoded: encoded, options: options, trim: trim)
         )
     }
 
-    private func write(_ channels: [[Float]], format: AVAudioFormat, into encoder: AACM4AEncoder) throws {
-        guard let samples = channels.first, !samples.isEmpty else { return }
+    private func makeBuffer(_ channels: [[Float]], format: AVAudioFormat) throws -> AVAudioPCMBuffer {
+        guard let samples = channels.first, !samples.isEmpty else { throw MixdownError.invalidOutputFormat }
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else {
             throw MixdownError.bufferAllocationFailed
         }
@@ -236,7 +272,7 @@ public struct MixdownService: Sendable {
         samples.withUnsafeBufferPointer { source in
             buffer.floatChannelData![0].initialize(from: source.baseAddress!, count: samples.count)
         }
-        try encoder.write(buffer)
+        return buffer
     }
 
     // MARK: - Mixing

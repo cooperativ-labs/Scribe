@@ -67,6 +67,7 @@ public struct SessionStoreConfiguration: Sendable {
     /// durable manifest all address the same recording.
     public let sessionID: UUID?
     public let usesMeetingLibrary: Bool
+    public let removeLongPauses: Bool
     public let appBuild: String
     public let macOSVersion: String
     public let captureScope: CaptureScope
@@ -95,11 +96,13 @@ public struct SessionStoreConfiguration: Sendable {
         freeSpaceProvider: @escaping @Sendable (URL) throws -> Int64 = SessionStore.availableCapacity,
         cleanStopRequester: @escaping @Sendable () -> Void = {},
         title: String? = nil,
-        usesMeetingLibrary: Bool = false
+        usesMeetingLibrary: Bool = false,
+        removeLongPauses: Bool = false
     ) {
         self.recordingsDirectory = recordingsDirectory
         self.sessionID = sessionID
         self.usesMeetingLibrary = usesMeetingLibrary
+        self.removeLongPauses = removeLongPauses
         self.appBuild = appBuild
         self.macOSVersion = macOSVersion
         self.captureScope = captureScope
@@ -185,7 +188,10 @@ public final class SessionStore: @unchecked Sendable {
             completionStatus: .interrupted,
             capture: CaptureMetadata(state: .capturing, scope: configuration.captureScope, microphone: configuration.microphone),
             tracks: RecorderTrackCollection(),
-            processing: ProcessingMetadata(state: .pending),
+            processing: ProcessingMetadata(
+                state: .pending,
+                configuration: configuration.removeLongPauses ? [RecordingTrimMap.preferenceKey: .boolean(true)] : [:]
+            ),
             title: configuration.title
         )
         let manifestURL = directory.appendingPathComponent("metadata.json")

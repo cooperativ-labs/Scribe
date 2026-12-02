@@ -295,6 +295,8 @@ final class ScribeSettingsTests: XCTestCase {
         XCTAssertEqual(firstLaunch.meetingNotesShortcut, .defaultMeetingNotes)
         firstLaunch.meetingNotesShortcut = GlobalShortcut(keyCode: 45, modifiers: 256 | 4096)
         firstLaunch.transcribeWhenFinalRecordingIsReady = true
+        XCTAssertFalse(firstLaunch.removeLongPauses)
+        firstLaunch.removeLongPauses = true
         firstLaunch.keepRecordingFilesForDebugging = true
         firstLaunch.transcriptionSpeakerCount = .known(2)
 
@@ -306,6 +308,7 @@ final class ScribeSettingsTests: XCTestCase {
         XCTAssertEqual(secondLaunch.pasteTimestampShortcut, GlobalShortcut(keyCode: 17, modifiers: 256))
         XCTAssertEqual(secondLaunch.meetingNotesShortcut, GlobalShortcut(keyCode: 45, modifiers: 256 | 4096))
         XCTAssertTrue(secondLaunch.transcribeWhenFinalRecordingIsReady)
+        XCTAssertTrue(secondLaunch.removeLongPauses)
         XCTAssertTrue(secondLaunch.keepRecordingFilesForDebugging)
         XCTAssertEqual(secondLaunch.transcriptionSpeakerCount, .known(2))
     }

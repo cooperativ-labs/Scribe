@@ -18,18 +18,22 @@ extension MixdownService {
         timeline: SessionTimeline,
         summary: MixdownSummary,
         encoded: AACM4AEncodeResult,
-        options: Options
+        options: Options,
+        trim: RecordingTrimMap?
     ) -> RecorderSessionManifest {
         var configuration = timeline.manifestConfiguration
         configuration.merge(manifest.processing.configuration) { new, _ in new }
         configuration["mixdown"] = .object(mixdownConfiguration(summary: summary, options: options))
+        RecordingTrimMap.clear(from: &configuration)
+        trim?.record(in: &configuration)
         let finalTrack = RecorderTrackManifest(
             sourceFormat: AudioSourceFormat(
                 sampleRate: Double(timelineSampleRate),
                 channelCount: 1,
                 formatDescription: "48000 Hz mono AAC-LC in MPEG-4 audio; 64 kbps CBR, original system signal mixed with the echo-cancelled microphone for transcription"
             ),
-            firstMediaTimestampSeconds: timeline.origin.seconds,
+            firstMediaTimestampSeconds: timeline.origin.seconds
+                + Double(trim?.ranges.first?.lowerBound ?? 0) / Double(timelineSampleRate),
             frameCount: encoded.frameCount,
             fileName: encoded.url.lastPathComponent,
             checksum: encoded.sha256,

@@ -239,6 +239,10 @@ public struct ScribeSettingsView: View {
             }
 
             Section("Recordings") {
+                Toggle("Remove long pauses", isOn: $settings.removeLongPauses)
+                Text("For new recordings, shorten the saved audio after recording ends by removing long stretches without speech, such as waiting or typing during a break. Timestamps pasted while recording use the original recording time.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 Toggle("Keep recording files for debugging", isOn: $settings.keepRecordingFilesForDebugging)
                 Text("Scribe saves recordings and transcripts in the Meeting Transcripts folder. Turn this on to keep the original mic and system audio after the recording has been queued for transcription.")
                     .font(.footnote)

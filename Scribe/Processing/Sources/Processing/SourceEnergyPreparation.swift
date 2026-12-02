@@ -12,25 +12,44 @@ public enum SourceEnergyPreparation {
         let manifest = try RecorderSessionManifestCodec.decode(Data(contentsOf: manifestURL))
         guard manifest.processing.state == .complete else { return nil }
         let builder = try TimelineBuilder.plan(sessionDirectory: sessionDirectory)
-        return try timeline(builder: builder)
+        let trim = RecordingTrimMap(configuration: manifest.processing.configuration)
+        if let trim, trim.frameCount != manifest.tracks.finalTrack?.frameCount { return nil }
+        return try timeline(builder: builder, trim: trim)
     }
 
-    static func timeline(builder: TimelineBuilder) throws -> SourceEnergyTimeline? {
+    static func timeline(builder: TimelineBuilder, trim: RecordingTrimMap? = nil) throws -> SourceEnergyTimeline? {
         guard let microphone = try builder.makeReader(for: .microphone),
               let system = try builder.makeReader(for: .system) else { return nil }
-        let frames = max(microphone.frameCount, system.frameCount)
+        let sourceFrames = max(microphone.frameCount, system.frameCount)
+        let frames = trim?.frameCount ?? sourceFrames
+        let ranges = trim?.ranges ?? [0..<sourceFrames]
+        guard ranges.last?.upperBound ?? 0 <= sourceFrames else { return nil }
         let count = Int((frames + 4_799) / 4_800)
         func powers(_ reader: TimelineTrackReader) throws -> (sums: [Double], captured: [Int]) {
             var sums = [Double](repeating: 0, count: count)
             var captured = [Int](repeating: 0, count: count)
-            while let block = try reader.read(maxFrames: 4_800) {
+            var rangeIndex = 0
+            var outputOffset: Int64 = 0
+            while rangeIndex < ranges.count, let block = try reader.read(maxFrames: 4_800) {
                 try Task.checkCancellation()
-                for frame in 0..<block.frameCount {
-                    let bin = Int((block.startFrame + Int64(frame)) / 4_800)
-                    // Mean channel power avoids cancelling stereo channels.
-                    let power = block.channels.reduce(0.0) { $0 + Double($1[frame]) * Double($1[frame]) } / Double(block.channels.count)
-                    sums[bin] += power
-                    if !block.isSilence { captured[bin] += 1 }
+                let blockEnd = block.startFrame + Int64(block.frameCount)
+                while rangeIndex < ranges.count && ranges[rangeIndex].lowerBound < blockEnd {
+                    let range = ranges[rangeIndex]
+                    let start = max(block.startFrame, range.lowerBound)
+                    let end = min(blockEnd, range.upperBound)
+                    if start < end {
+                        for sourceFrame in start..<end {
+                            let frame = Int(sourceFrame - block.startFrame)
+                            let bin = Int((outputOffset + sourceFrame - range.lowerBound) / 4_800)
+                            // Mean channel power avoids cancelling stereo channels.
+                            let power = block.channels.reduce(0.0) { $0 + Double($1[frame]) * Double($1[frame]) } / Double(block.channels.count)
+                            sums[bin] += power
+                            if !block.isSilence { captured[bin] += 1 }
+                        }
+                    }
+                    if blockEnd < range.upperBound { break }
+                    outputOffset += range.upperBound - range.lowerBound
+                    rangeIndex += 1
                 }
             }
             return (sums, captured)

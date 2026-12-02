@@ -207,7 +207,11 @@ public actor ProcessingQueue: ProcessingScheduler {
 /// `scribe-process`. Each phase writes only verified temporaries; final manifest
 /// replacement is the last state transition of that phase.
 public struct SessionProcessor: Sendable {
-    public init() {}
+    private let voiceActivityModelURL: URL?
+
+    public init(voiceActivityModelURL: URL? = nil) {
+        self.voiceActivityModelURL = voiceActivityModelURL
+    }
 
     @discardableResult
     public func run(sessionDirectory: URL) throws -> MixdownResult {
@@ -218,7 +222,7 @@ public struct SessionProcessor: Sendable {
             // producing two additional source FLACs costs time and disk without
             // improving recognition. The standalone exporter remains available
             // for explicit diagnostics and recovery work.
-            return try MixdownService().run(sessionDirectory: sessionDirectory)
+            return try MixdownService(voiceActivityModelURL: voiceActivityModelURL).run(sessionDirectory: sessionDirectory)
         } catch {
             try? markFailed(sessionDirectory: sessionDirectory, error: error)
             throw error
