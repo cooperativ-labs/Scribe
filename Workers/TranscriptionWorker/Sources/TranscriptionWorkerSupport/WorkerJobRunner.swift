@@ -207,7 +207,7 @@ public struct WorkerJobRunner: Sendable {
 
     private func commit<T: Encodable>(_ value: T, to destination: URL) throws {
         let data = try JSONEncoder.workerCheckpoint.encode(value)
-        try AtomicFilePublisher.write(data, to: destination)
+        try AtomicReplaceFileWriter().write(data, to: destination)
     }
 
     private func sha256(of url: URL) -> String {
@@ -333,7 +333,7 @@ private enum PreparedAudio {
                 if status == .endOfStream { break }
             }
         }
-        try AtomicFilePublisher.publish(temporary, to: destination)
+        try AtomicReplaceFileWriter().publish(temporary, to: destination)
         return duration
     }
 }

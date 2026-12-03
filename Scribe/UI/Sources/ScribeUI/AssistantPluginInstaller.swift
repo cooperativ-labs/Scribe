@@ -196,9 +196,6 @@ public struct AssistantPluginInstaller: Sendable {
     var destination: URL {
         switch harness {
         case .chatGPT: environment.home.appending(path: ".codex/plugins/scribe", directoryHint: .isDirectory)
-        // Older Scribe releases stage the Node relay in Integrations/claude
-        // whenever they launch. Keep the native plugin in its own directory so
-        // an older installed app cannot replace its launcher after an update.
         case .claude: integrations.appending(path: "local-plugins/claude", directoryHint: .isDirectory)
         case .cursor: environment.home.appending(path: ".cursor/plugins/local/scribe", directoryHint: .isDirectory)
         }
@@ -267,7 +264,7 @@ public struct AssistantPluginInstaller: Sendable {
         let previous = loadRecord()
         var record = try copyManagedFiles(previous: previous, report: &report)
         do {
-            try await register(record: &record, previous: previous, report: &report)
+            try await register(record: &record, report: &report)
         } catch {
             // Keep what was written, so Remove can still take it away.
             try saveRecord(record)
@@ -384,7 +381,7 @@ public struct AssistantPluginInstaller: Sendable {
 
     // MARK: - Registration
 
-    private func register(record: inout Record, previous: Record?, report: inout Report) async throws {
+    private func register(record: inout Record, report: inout Report) async throws {
         switch harness {
         case .chatGPT:
             let (name, created) = try upsertCodexMarketplace()
@@ -406,16 +403,6 @@ public struct AssistantPluginInstaller: Sendable {
             if desktop {
                 try mergeClaudeDesktopConfig()
                 record.claudeDesktopLauncher = claudeDesktopLauncher.path
-            }
-            // A previous Scribe used Integrations/claude for this marketplace.
-            // Claude Code must forget that source before adding the isolated
-            // one; marketplace update only refreshes the old source in place.
-            if previous?.destination == integrations.appending(path: "claude").path {
-                _ = await environment.run("""
-                command -v claude >/dev/null 2>&1 || exit 0
-                claude plugin uninstall \(AssistantConnectorCommands.pluginID) >/dev/null 2>&1 || true
-                claude plugin marketplace remove \(Self.claudeMarketplace) >/dev/null 2>&1 || true
-                """, [])
             }
             let marketplace = Self.claudeMarketplace, plugin = AssistantConnectorCommands.pluginID
             let result = await environment.run("""

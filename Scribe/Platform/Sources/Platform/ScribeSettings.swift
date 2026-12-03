@@ -390,16 +390,7 @@ public final class ScribeSettings: ObservableObject {
         assistantChatGPTModel = defaults.string(forKey: Key.assistantChatGPTModel)
         assistantChatGPTModelName = defaults.string(forKey: Key.assistantChatGPTModelName)
         assistantAPIProvider = defaults.string(forKey: Key.assistantAPIProvider) ?? "openai"
-        if let models = defaults.dictionary(forKey: Key.assistantAPIModels) as? [String: String] {
-            assistantAPIModels = models
-        } else {
-            // Migrate the old OpenAI choice into the per-provider dictionary.
-            let models = defaults.string(forKey: Key.legacyAssistantAPIKeyModel).map { ["openai": $0] } ?? [:]
-            if !models.isEmpty {
-                defaults.set(models, forKey: Key.assistantAPIModels)
-            }
-            assistantAPIModels = models
-        }
+        assistantAPIModels = defaults.dictionary(forKey: Key.assistantAPIModels) as? [String: String] ?? [:]
         assistantCustomEndpointURL = defaults.string(forKey: Key.assistantCustomEndpointURL) ?? ""
         assistantChatGPTPlan = defaults.string(forKey: Key.assistantChatGPTPlan)
         assistantChatGPTAccountLabel = defaults.string(forKey: Key.assistantChatGPTAccountLabel)
@@ -636,17 +627,6 @@ public final class ScribeSettings: ObservableObject {
         agentFolderError = nil
     }
 
-    /// Executes a short file operation while the persisted security scope is open.
-    public func withRecordingsFolderAccess<Result>(_ operation: (URL) throws -> Result) rethrows -> Result {
-        let didStartAccessing = recordingsFolderURL.startAccessingSecurityScopedResource()
-        defer {
-            if didStartAccessing {
-                recordingsFolderURL.stopAccessingSecurityScopedResource()
-            }
-        }
-        return try operation(recordingsFolderURL)
-    }
-
     private enum Key {
         static let modelsFolderBookmark = "scribe.settings.modelsFolderBookmark"
         static let recordingsFolderBookmark = "scribe.settings.recordingsFolderBookmark"
@@ -690,7 +670,6 @@ public final class ScribeSettings: ObservableObject {
         static let assistantAccountType = "scribe.settings.assistant.accountType"
         static let assistantChatGPTModel = "scribe.settings.assistant.chatGPTModel"
         static let assistantChatGPTModelName = "scribe.settings.assistant.chatGPTModelName"
-        static let legacyAssistantAPIKeyModel = "scribe.settings.assistant.apiKeyModel"
         static let assistantAPIProvider = "scribe.settings.assistant.apiProvider"
         static let assistantAPIModels = "scribe.settings.assistant.apiModels"
         static let assistantCustomEndpointURL = "scribe.settings.assistant.customEndpointURL"

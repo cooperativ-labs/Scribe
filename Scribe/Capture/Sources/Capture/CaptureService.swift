@@ -233,9 +233,7 @@ public final class CaptureService: NSObject, SCStreamOutput, SCStreamDelegate, @
         let microphone = try CaptureSourceResolver.resolveMicrophone(
             uniqueID: configuration.microphoneUniqueID,
             among: await sourceProvider.availableMicrophones(),
-            systemDefault: AVCaptureDevice.default(for: .audio).map {
-                CaptureMicrophoneOption(uniqueID: $0.uniqueID, name: $0.localizedName)
-            }
+            systemDefault: await sourceProvider.systemDefaultMicrophone()
         )
 
         let matchedPIDs = Set(matches.compactMap(\.processIdentifier))

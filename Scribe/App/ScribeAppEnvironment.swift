@@ -662,14 +662,10 @@ final class ScribeAppEnvironment: ObservableObject {
         guard let processingQueue else { return }
         Task { [weak self] in
             guard let self else { return }
-            let legacyRoot = self.settings.recordingsFolderURL
-            let roots = legacyRoot.standardizedFileURL.path == self.meetingLibraryURL.standardizedFileURL.path
-                ? [self.meetingLibraryURL] : [self.meetingLibraryURL, legacyRoot]
-            for root in roots {
-                self.reportRepairedCaptures((try? SessionStore.recoverIncompleteSessions(in: root)) ?? [])
-                let requeued = (try? await processingQueue.recoverSessions(in: root)) ?? []
-                self.adoptedSessionIDs.formUnion(requeued.map(\.id))
-            }
+            let root = self.meetingLibraryURL
+            self.reportRepairedCaptures((try? SessionStore.recoverIncompleteSessions(in: root)) ?? [])
+            let requeued = (try? await processingQueue.recoverSessions(in: root)) ?? []
+            self.adoptedSessionIDs.formUnion(requeued.map(\.id))
             self.refreshRecoveryNotice()
             await processingQueue.runPending()
         }

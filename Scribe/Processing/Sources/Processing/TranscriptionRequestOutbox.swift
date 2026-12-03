@@ -1,15 +1,6 @@
 import Foundation
 import ScribeAppCore
 
-/// Where a verified `TranscriptionRequest` is handed off to.
-///
-/// The recorder never calls the transcription module directly: capture and
-/// cleanup must not wait on transcription, and the module is not required to be
-/// installed. Submission is therefore a one-way handoff behind this protocol.
-public protocol TranscriptionRequestSubmitting: Sendable {
-    func submit(_ request: TranscriptionRequest) async throws
-}
-
 /// A durable, on-disk handoff point for verified transcription requests.
 ///
 /// A request is a fact about a session that has already been published, so it
@@ -17,7 +8,7 @@ public protocol TranscriptionRequestSubmitting: Sendable {
 /// module that is not running yet cannot lose the handoff. Each request is one
 /// atomically written file, and the outbox lives beside the processing queue
 /// rather than inside any session directory, which the recorder owns.
-public actor TranscriptionRequestOutbox: TranscriptionRequestSubmitting {
+public actor TranscriptionRequestOutbox {
     public static let directoryName = ".scribe-transcription-requests"
 
     private let directory: URL

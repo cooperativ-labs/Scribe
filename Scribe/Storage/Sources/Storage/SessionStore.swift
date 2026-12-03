@@ -501,7 +501,7 @@ private final class CAFSegmentWriter {
         let state = ActiveSegmentState(file: active.file, format: active.format, dataByteCount: active.dataByteCount, frameCount: active.frameCount)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        try atomicWrite(try encoder.encode(state), to: checkpointURL)
+        try AtomicReplaceFileWriter().write(try encoder.encode(state), to: checkpointURL)
         try journal.append(["event": "checkpoint", "track": track.rawValue, "file": active.file, "dataByteCount": active.dataByteCount, "frameCount": active.frameCount], forceCheckpoint: true)
     }
 
@@ -675,21 +675,6 @@ public enum SessionDirectoryName {
             trimmed = String(trimmed.prefix(maximumTitleLength)).trimmingCharacters(in: CharacterSet(charactersIn: ". -"))
         }
         return trimmed.isEmpty ? nil : trimmed
-    }
-}
-
-private func atomicWrite(_ data: Data, to url: URL) throws {
-    let temporary = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).tmp")
-    do {
-        try data.write(to: temporary, options: .withoutOverwriting)
-        if FileManager.default.fileExists(atPath: url.path) {
-            _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
-        } else {
-            try FileManager.default.moveItem(at: temporary, to: url)
-        }
-    } catch {
-        try? FileManager.default.removeItem(at: temporary)
-        throw error
     }
 }
 

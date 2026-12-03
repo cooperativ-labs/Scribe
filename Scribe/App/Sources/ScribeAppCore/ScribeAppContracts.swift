@@ -584,15 +584,26 @@ public final class AtomicReplaceFileWriter: @unchecked Sendable {
         let temporaryURL = directoryURL.appendingPathComponent(".\(destinationURL.lastPathComponent).\(UUID().uuidString).tmp")
         do {
             try data.write(to: temporaryURL, options: .withoutOverwriting)
-            if let commitOperation {
-                try commitOperation(temporaryURL, destinationURL)
-            } else if fileManager.fileExists(atPath: destinationURL.path) {
-                _ = try fileManager.replaceItemAt(destinationURL, withItemAt: temporaryURL)
-            } else {
-                try fileManager.moveItem(at: temporaryURL, to: destinationURL)
-            }
         } catch {
             try? fileManager.removeItem(at: temporaryURL)
+            throw error
+        }
+        try publish(temporaryURL, to: destinationURL)
+    }
+
+    /// Moves a file already staged beside `destinationURL` into place, replacing
+    /// any existing file atomically. The staged file is removed on failure.
+    public func publish(_ stagedURL: URL, to destinationURL: URL) throws {
+        do {
+            if let commitOperation {
+                try commitOperation(stagedURL, destinationURL)
+            } else if fileManager.fileExists(atPath: destinationURL.path) {
+                _ = try fileManager.replaceItemAt(destinationURL, withItemAt: stagedURL)
+            } else {
+                try fileManager.moveItem(at: stagedURL, to: destinationURL)
+            }
+        } catch {
+            try? fileManager.removeItem(at: stagedURL)
             throw error
         }
     }

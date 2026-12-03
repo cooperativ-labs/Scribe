@@ -85,16 +85,6 @@ public struct SpeakerIdentityMatcherConfiguration: Sendable, Equatable {
         self.minimumConsistentExcerpts = minimumConsistentExcerpts
         self.matcherVersion = matcherVersion
     }
-
-    /// Strictest local-synthesis point that still named anyone (see
-    /// `docs/feasibility/speaker-identity-calibration.md`). Not a consented-speech lock.
-    public static let localSynthesisStandIn = SpeakerIdentityMatcherConfiguration(
-        automaticThreshold: 0.80,
-        suggestionThreshold: 0.65,
-        minimumMargin: 0.08,
-        minimumConsistentExcerpts: 1,
-        matcherVersion: "speaker-identity-matcher/1"
-    )
 }
 
 public enum SpeakerIdentityAssignmentMethod: String, Sendable, Equatable, Codable {

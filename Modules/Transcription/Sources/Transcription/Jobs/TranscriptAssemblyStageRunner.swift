@@ -481,30 +481,7 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
                     labelSnapshot: person.displayName
                 )
             }
-            let labels: [String: String] = Dictionary(
-                speakers.map { ($0.id, $0.labelSnapshot) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            let segments = transcript.segments.map { segment -> TranscriptSegment in
-                guard let speakerID = segment.speakerID,
-                      let label = labels[speakerID],
-                      label != segment.speakerLabel else { return segment }
-                return TranscriptSegment(
-                    id: segment.id,
-                    speakerID: segment.speakerID,
-                    speakerLabel: label,
-                    startMs: segment.startMs,
-                    endMs: segment.endMs,
-                    text: segment.text,
-                    overlap: segment.overlap,
-                    timingQuality: segment.timingQuality,
-                    speakerConfidence: segment.speakerConfidence,
-                    words: segment.words,
-                    attributionSource: segment.attributionSource,
-                    speakerInference: segment.speakerInference,
-                    unresolvedSpeakerEvidence: segment.unresolvedSpeakerEvidence
-                )
-            }
+            let segments = TranscriptSpeakerLabelEditor.relabeledSegments(transcript.segments, from: speakers)
             let recognized = transcript.replacing(
                 speakers: speakers,
                 segments: segments,

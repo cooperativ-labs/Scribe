@@ -121,11 +121,6 @@ public final class MockRecordingCoordinator: RecordingCoordinating {
         snapshot.permissions = permissions
     }
 
-    /// Applies a folder chosen in Settings so Open Recordings Folder follows it.
-    public func setRecordingsFolder(_ url: URL) {
-        snapshot.recordingsFolderURL = url
-    }
-
     // MARK: Command execution
 
     private func perform(_ command: RecordingCommand) async {

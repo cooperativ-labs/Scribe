@@ -58,26 +58,26 @@ final class MeetingNotesPanelClosePolicyTests: XCTestCase {
 
 // MARK: - Tray pills wrap in the narrow panel
 
-final class HandoffFlowLayoutTests: XCTestCase {
+final class FlowLayoutTests: XCTestCase {
     private let pills = [CGSize(width: 90, height: 24), CGSize(width: 120, height: 24), CGSize(width: 110, height: 24), CGSize(width: 30, height: 24)]
 
     func testWithRoomThePillsStayOnOneLine() {
-        let placements = HandoffFlowLayout.arrange(sizes: pills, width: nil, spacing: 6, lineSpacing: 6)
+        let placements = FlowLayout.arrange(sizes: pills, width: nil, spacing: 6, lineSpacing: 6)
         XCTAssertEqual(placements.map(\.origin.y), [0, 0, 0, 0])
-        XCTAssertEqual(HandoffFlowLayout.bounds(of: placements), CGSize(width: 90 + 120 + 110 + 30 + 18, height: 24))
+        XCTAssertEqual(FlowLayout.bounds(of: placements), CGSize(width: 90 + 120 + 110 + 30 + 18, height: 24))
     }
 
     func testInANarrowPanelThePillsWrapAndNeverOverflow() {
-        let placements = HandoffFlowLayout.arrange(sizes: pills, width: 230, spacing: 6, lineSpacing: 6)
+        let placements = FlowLayout.arrange(sizes: pills, width: 230, spacing: 6, lineSpacing: 6)
         XCTAssertEqual(placements.map(\.origin), [
             CGPoint(x: 0, y: 0), CGPoint(x: 96, y: 0),
             CGPoint(x: 0, y: 30), CGPoint(x: 116, y: 30),
         ])
-        XCTAssertLessThanOrEqual(HandoffFlowLayout.bounds(of: placements).width, 230)
+        XCTAssertLessThanOrEqual(FlowLayout.bounds(of: placements).width, 230)
     }
 
     func testAPillWiderThanThePanelIsGivenThePanelsWidth() {
-        let placements = HandoffFlowLayout.arrange(sizes: [CGSize(width: 50, height: 24), CGSize(width: 500, height: 24)], width: 300, spacing: 6, lineSpacing: 6)
+        let placements = FlowLayout.arrange(sizes: [CGSize(width: 50, height: 24), CGSize(width: 500, height: 24)], width: 300, spacing: 6, lineSpacing: 6)
         XCTAssertEqual(placements[1], .init(origin: CGPoint(x: 0, y: 30), size: CGSize(width: 300, height: 24)))
     }
 }

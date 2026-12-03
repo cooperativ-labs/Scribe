@@ -23,22 +23,8 @@ public struct AudioTimeMapping: Codable, Equatable, Sendable {
         self.workingSampleRate = workingSampleRate
     }
 
-    public var sourceFramesPerWorkingFrame: Double { sourceSampleRate / workingSampleRate }
-
-    public func sourceTime(forWorkingFrame frame: Int64) -> TimeInterval {
-        sourceTime(forWorkingSeconds: Double(frame) / workingSampleRate)
-    }
-
     /// Maps a time on the prepared 16 kHz working file onto the source-media timeline.
     public func sourceTime(forWorkingSeconds seconds: TimeInterval) -> TimeInterval {
         sourceTimelineOffset + seconds - decoderOutputOffset
-    }
-
-    public func workingFrame(forSourceTime time: TimeInterval) -> Int64 {
-        Int64(((time - sourceTimelineOffset + decoderOutputOffset) * workingSampleRate).rounded())
-    }
-
-    public func sourceFrame(forWorkingFrame frame: Int64) -> Double {
-        (Double(frame) / workingSampleRate) * sourceSampleRate
     }
 }

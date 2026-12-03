@@ -165,10 +165,6 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
         return token
     }
 
-    /// Applies a Settings folder selection before the next start. An active
-    /// session retains its already-reserved directory.
-    public func setRecordingsFolder(_ url: URL) { snapshot.recordingsFolderURL = url }
-
     // MARK: Background processing
 
     /// Adds or updates a background job row. Idempotent by ID so the coordinator's

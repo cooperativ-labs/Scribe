@@ -57,8 +57,7 @@ URL, default model, key placeholder, keys page).
 - Settings: the account picker has **ChatGPT account · API key · On this
   Mac**. Under API key, a Provider picker, then the key, the model list and
   a link to that provider's keys page.
-  `assistantAPIModels` stores the model per provider, and the old single
-  `apiKeyModel` setting carries over as OpenAI's model.
+  `assistantAPIModels` stores the model per provider.
 - `AppleIntelligenceAssistant`: `FoundationModels` `SystemLanguageModel`
   on macOS 26 and later, weak-linked so the app still launches on macOS 15.
   Its context window is small (a few thousand tokens), so the source text is

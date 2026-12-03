@@ -30,9 +30,6 @@ Required environment:
 Optional environment:
   SCRIBE_TRANSCRIPTION_WORKER_PATH  A prebuilt helper. Otherwise it is built
                                      from Workers/TranscriptionWorker.
-  SCRIBE_RUNTIME_PAYLOADS_DIR        Local frameworks/dylibs needed by helpers.
-  SCRIBE_LIBFLAC_BUNDLED=1           Requires SCRIBE_NOTICE_LIBFLAC.
-  SCRIBE_MODEL_CATALOG_FILE          Local catalog bundled as a signed resource.
   SCRIBE_RELEASE_ROOT                Scratch output root (default build/release).
 EOF
 }
@@ -128,15 +125,6 @@ check_ffmpeg_versions() {
     || die "ffmpeg and ffprobe must report the same build configuration and library versions"
 }
 check_ffmpeg_versions "$ffmpeg_version" "$ffprobe_version"
-if [[ "${SCRIBE_LIBFLAC_BUNDLED:-0}" == "1" ]]; then
-  require_value SCRIBE_NOTICE_LIBFLAC
-fi
-if [[ -n "${SCRIBE_RUNTIME_PAYLOADS_DIR:-}" ]]; then
-  [[ -d "$SCRIBE_RUNTIME_PAYLOADS_DIR" ]] || die "SCRIBE_RUNTIME_PAYLOADS_DIR is not a directory: $SCRIBE_RUNTIME_PAYLOADS_DIR"
-fi
-if [[ -n "${SCRIBE_MODEL_CATALOG_FILE:-}" ]]; then
-  require_file "$SCRIBE_MODEL_CATALOG_FILE"
-fi
 
 mkdir -p "$release_root" "$distribution_dir"
 rm -rf "$archive_path"
@@ -164,25 +152,7 @@ cmp -s "$model_manifest" "$app_path/Contents/Resources/model_manifest.json" \
   || die "Xcode archive is missing the current transcription model manifest"
 mkdir -p "$helpers_dir" "$frameworks_dir" "$notices_dir"
 
-if [[ -n "${SCRIBE_TRANSCRIPTION_WORKER_PATH:-}" ]]; then
-  require_executable "$SCRIBE_TRANSCRIPTION_WORKER_PATH"
-  worker_path="$SCRIBE_TRANSCRIPTION_WORKER_PATH"
-else
-  echo "Building the transcription helper from its local Swift package…"
-  worker_build_root="$release_root/swiftpm/TranscriptionWorker"
-  swift build --package-path "$repo_root/Workers/TranscriptionWorker" --scratch-path "$worker_build_root" --configuration release --arch arm64
-  # Ask SwiftPM where it put the binary rather than constructing the path. The
-  # layout is a toolchain detail and has already changed once: a build that
-  # succeeds and then cannot be found is indistinguishable from one that failed.
-  worker_bin_dir="$(swift build --package-path "$repo_root/Workers/TranscriptionWorker" --scratch-path "$worker_build_root" --configuration release --arch arm64 --show-bin-path)"
-  worker_path="$worker_bin_dir/TranscriptionWorker"
-  require_executable "$worker_path"
-fi
-ditto "$worker_path" "$helpers_dir/TranscriptionWorker"
-worker_resources="$(dirname "$worker_path")/TranscriptionWorker_TranscriptionWorkerSupport.bundle"
-[[ -d "$worker_resources" ]] || die "Dictation VAD resource bundle is missing beside the worker: $worker_resources"
-ditto "$worker_resources" "$helpers_dir/TranscriptionWorker_TranscriptionWorkerSupport.bundle"
-ditto "$worker_resources" "$app_path/Contents/Resources/TranscriptionWorker_TranscriptionWorkerSupport.bundle"
+bash "$repo_root/Scripts/embed-transcription-worker.sh" "$app_path" "$release_root/swiftpm/TranscriptionWorker"
 manifest_encoder="$(plutil -extract asrRuntime.encoderBundle raw -o - "$model_manifest")"
 worker_handshake="$(printf '%s\n' '{"version":2,"kind":"request","requestID":"release-model-check","payload":{"operation":"handshake"}}' \
   | "$helpers_dir/TranscriptionWorker")" \
@@ -200,17 +170,6 @@ bash "$repo_root/Scripts/embed-ffmpeg-runtime.sh" "$SCRIBE_FFMPEG_PATH" "$SCRIBE
 bash "$repo_root/Scripts/embed-mcp-helper.sh" "$app_path" "$release_root/swiftpm/ScribeMCP"
 bash "$repo_root/Scripts/embed-assistant-connector.sh" "$app_path"
 
-if [[ -n "${SCRIBE_RUNTIME_PAYLOADS_DIR:-}" ]]; then
-  echo "Embedding local helper runtime payloads…"
-  ditto "$SCRIBE_RUNTIME_PAYLOADS_DIR" "$frameworks_dir"
-fi
-
-if [[ -n "${SCRIBE_MODEL_CATALOG_FILE:-}" ]]; then
-  # Model payloads are mutable user data, not signed executable contents. The
-  # catalog is signed with the app and must name checksum-verified local installs.
-  ditto "$SCRIBE_MODEL_CATALOG_FILE" "$app_path/Contents/Resources/ModelCatalog.json"
-fi
-
 copy_notice 'WebRTC.txt' "$SCRIBE_NOTICE_WEBRTC"
 copy_notice 'FluidAudio.txt' "$SCRIBE_NOTICE_FLUIDAUDIO"
 copy_notice 'Parakeet-CTC-110M.txt' "$repo_root/Workers/TranscriptionWorker/Licenses/Parakeet-CTC-110M.txt"
@@ -223,9 +182,6 @@ mkdir -p "$ffmpeg_source_dir"/{Native/FFmpeg/cache,Scripts}
 cp "$ffmpeg_source" "$ffmpeg_source_dir/Native/FFmpeg/cache/"
 cp "$repo_root/Native/FFmpeg/source.env" "$ffmpeg_source_dir/Native/FFmpeg/"
 cp "$repo_root"/Scripts/{build-ffmpeg,embed-ffmpeg-runtime}.sh "$ffmpeg_source_dir/Scripts/"
-if [[ "${SCRIBE_LIBFLAC_BUNDLED:-0}" == "1" ]]; then
-  copy_notice 'libFLAC.txt' "$SCRIBE_NOTICE_LIBFLAC"
-fi
 
 cat > "$notices_dir/README.txt" <<'EOF'
 Scribe Third-Party Notices
@@ -260,9 +216,6 @@ check_ffmpeg_versions "$("$helpers_dir/ffmpeg" -version)" "$("$helpers_dir/ffpro
 for required_notice in WebRTC.txt FluidAudio.txt Parakeet-CC-BY-4.0.txt Diarization-Models.txt FFmpeg.txt; do
   [[ -s "$notices_dir/$required_notice" ]] || die "required bundled notice missing: $required_notice"
 done
-if [[ "${SCRIBE_LIBFLAC_BUNDLED:-0}" == "1" ]]; then
-  [[ -s "$notices_dir/libFLAC.txt" ]] || die "required bundled notice missing: libFLAC.txt"
-fi
 
 if [[ "${signed_app_only:-0}" == 1 ]]; then
   echo "Verified signed app: $app_path"

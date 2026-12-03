@@ -142,25 +142,6 @@ final class ScribeSettingsTests: XCTestCase {
         XCTAssertFalse(stored.keys.contains { $0.localizedCaseInsensitiveContains("token") || $0.localizedCaseInsensitiveContains("secret") })
     }
 
-    func testTheOpenAIKeyModelFromBeforeProvidersIsKept() throws {
-        let suiteName = "ScribeSettingsTests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        defaults.set("apiKey", forKey: "scribe.settings.assistant.accountType")
-        defaults.set("gpt-6-luna", forKey: "scribe.settings.assistant.apiKeyModel")
-
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
-
-        XCTAssertEqual(settings.assistantAccountType, .apiKey)
-        XCTAssertEqual(settings.assistantAPIProvider, "openai")
-        XCTAssertEqual(settings.assistantAPIModels, ["openai": "gpt-6-luna"])
-        defaults.removeObject(forKey: "scribe.settings.assistant.apiKeyModel")
-        let relaunched = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
-        XCTAssertEqual(relaunched.assistantAPIModels, ["openai": "gpt-6-luna"])
-    }
-
     func testAssistantKeyNeverMatchesTheDictationKey() throws {
         let suiteName = "ScribeSettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
