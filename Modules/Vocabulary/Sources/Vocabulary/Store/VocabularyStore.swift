@@ -108,12 +108,6 @@ public final class VocabularyStore: @unchecked Sendable {
         return result
     }
 
-    /// The modification date the settings window compares against to notice a
-    /// change made by another process. `nil` before anything is written.
-    public var lastModified: Date? {
-        (try? fileManager.attributesOfItem(atPath: fileURL.path)[.modificationDate]) as? Date
-    }
-
     // MARK: Term operations
 
     /// Adds a term, or merges aliases into the one already spelled that way.

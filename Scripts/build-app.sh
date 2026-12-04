@@ -86,30 +86,8 @@ if [[ -z "${SCRIBE_FFMPEG_PATH:-}" || -z "${SCRIBE_FFPROBE_PATH:-}" ]] && \
   echo "note: using ffmpeg/ffprobe from PATH; these are not the reviewed pinned builds a release ships."
 fi
 
-# The transcription helper.
-if [[ -n "${SCRIBE_TRANSCRIPTION_WORKER_PATH:-}" ]]; then
-  [[ -x "$SCRIBE_TRANSCRIPTION_WORKER_PATH" ]] || die "SCRIBE_TRANSCRIPTION_WORKER_PATH is not executable"
-  worker_path="$SCRIBE_TRANSCRIPTION_WORKER_PATH"
-else
-  echo "Building the transcription helper (first build is slow; --no-helpers skips it)…"
-  worker_scratch="$repo_root/build/dev/TranscriptionWorker"
-  swift build --package-path "$repo_root/Workers/TranscriptionWorker" \
-    --scratch-path "$worker_scratch" --configuration release --arch arm64
-  # SwiftPM is asked where it put the binary; the layout is a toolchain detail.
-  worker_bin_dir="$(swift build --package-path "$repo_root/Workers/TranscriptionWorker" \
-    --scratch-path "$worker_scratch" --configuration release --arch arm64 --show-bin-path)"
-  worker_path="$worker_bin_dir/TranscriptionWorker"
-  [[ -x "$worker_path" ]] || die "the helper build did not produce $worker_path"
-fi
-
-ditto "$worker_path" "$helpers_dir/TranscriptionWorker"
-# The helper aborts at launch without its SwiftPM resource bundle beside it
-# ("unable to find bundle named TranscriptionWorker_TranscriptionWorkerSupport"),
-# which the release packaging already copies; the assistant QA pass found the
-# development build without it.
-worker_resources="$(dirname "$worker_path")/TranscriptionWorker_TranscriptionWorkerSupport.bundle"
-[[ -d "$worker_resources" ]] || die "the helper's resource bundle is missing beside the worker: $worker_resources"
-ditto "$worker_resources" "$helpers_dir/TranscriptionWorker_TranscriptionWorkerSupport.bundle"
+# The transcription helper (--no-helpers skips it).
+bash "$repo_root/Scripts/embed-transcription-worker.sh" "$app_path" "$repo_root/build/dev/TranscriptionWorker"
 bash "$repo_root/Scripts/embed-ffmpeg-runtime.sh" "$ffmpeg_path" "$ffprobe_path" "$helpers_dir" "$frameworks_dir"
 bash "$repo_root/Scripts/embed-mcp-helper.sh" "$app_path" "$repo_root/build/dev/ScribeMCP"
 bash "$repo_root/Scripts/embed-assistant-connector.sh" "$app_path"

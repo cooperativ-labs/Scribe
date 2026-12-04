@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import ScribeAppCore
 
@@ -67,7 +66,7 @@ public enum PastedTranscriptParser {
             transcriptID: UUID().uuidString, revision: 1, title: title, status: .completeWithWarnings,
             createdAt: ISO8601DateFormatter().string(from: now),
             source: TranscriptSource(filename: "Fireflies transcript.txt", durationMs: segments.map(\.endMs).max()!,
-                                     checksum: SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()),
+                                     checksum: FileContentHash.sha256(of: Data(text.utf8))),
             language: "und", languageSource: .unknown, speakers: speakers, segments: segments,
             processingOptions: ["import_format": .string(format.rawValue)],
             warnings: [TranscriptWarning(code: "import_estimated_timing", message: "Imported from Fireflies without audio. Turn end times and duration are estimated; the last turn is assigned one second.")]

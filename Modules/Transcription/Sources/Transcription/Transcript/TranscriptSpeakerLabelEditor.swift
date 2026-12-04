@@ -211,7 +211,7 @@ public enum TranscriptSpeakerLabelEditor {
     }
 
     /// Keeps every segment's inline label in step with its speaker's snapshot.
-    private static func relabeledSegments(
+    static func relabeledSegments(
         _ segments: [TranscriptSegment],
         from speakers: [TranscriptSpeaker]
     ) -> [TranscriptSegment] {

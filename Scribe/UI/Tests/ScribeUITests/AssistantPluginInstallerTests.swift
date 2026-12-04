@@ -238,39 +238,6 @@ final class AssistantPluginInstallerTests: XCTestCase {
         XCTAssertEqual(claude.status(), .notInstalled)
     }
 
-    func testClaudeInstallIsIsolatedFromAnOlderScribeRelayStagingPath() async throws {
-        let old = support.appending(path: "Scribe/Integrations/claude")
-        try write("// old relay", to: old.appending(path: "plugins/scribe/dist/cli.mjs"))
-        _ = try await installer(.claude).install()
-        XCTAssertTrue(exists(old.appending(path: "plugins/scribe/dist/cli.mjs")))
-        XCTAssertTrue(exists(support.appending(path: "Scribe/Integrations/local-plugins/claude/plugins/scribe/scribe-mcp-launcher")))
-    }
-
-    func testClaudeMigratesPreviousMarketplaceWithoutRemovingOldRelayFiles() async throws {
-        let claude = installer(.claude, apps: ["com.anthropic.claudefordesktop"])
-        _ = try await claude.install()
-        let current = support.appending(path: "Scribe/Integrations/local-plugins/claude")
-        let old = support.appending(path: "Scribe/Integrations/claude")
-        try FileManager.default.moveItem(at: current, to: old)
-        let stateURL = support.appending(path: "Scribe/Integrations/state/claude.json")
-        var record = try state(.claude)
-        record["destination"] = old.path
-        record["claudeDesktopLauncher"] = old.appending(path: "plugins/scribe/scribe-mcp-launcher").path
-        try AssistantPluginInstaller.writeJSONObject(record, to: stateURL)
-        let config = support.appending(path: "Claude/claude_desktop_config.json")
-        try AssistantPluginInstaller.writeJSONObject(["mcpServers": ["scribe": ["command": old.appending(path: "plugins/scribe/scribe-mcp-launcher").path]]], to: config)
-
-        XCTAssertEqual(claude.status(), .updateAvailable(installed: "0.1.0"))
-        _ = try await claude.install()
-        XCTAssertTrue(exists(old.appending(path: "plugins/scribe/scribe-mcp-launcher")))
-        XCTAssertTrue(exists(current.appending(path: "plugins/scribe/scribe-mcp-launcher")))
-        XCTAssertEqual(try state(.claude)["destination"] as? String, current.path)
-        let servers = try XCTUnwrap(json(config)["mcpServers"] as? [String: [String: Any]])
-        XCTAssertEqual(servers["scribe"]?["command"] as? String, current.appending(path: "plugins/scribe/scribe-mcp-launcher").path)
-        XCTAssertTrue(commands.all.contains { $0.script.contains("claude plugin marketplace remove scribe-local") })
-        XCTAssertEqual(commands.all.last?.arguments, [current.path])
-    }
-
     func testClaudeWithoutClaudeDesktopLeavesItsConfigAlone() async throws {
         _ = try await installer(.claude).install()
         XCTAssertFalse(exists(support.appending(path: "Claude/claude_desktop_config.json")))

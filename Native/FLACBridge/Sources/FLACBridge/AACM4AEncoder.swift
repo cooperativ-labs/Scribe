@@ -1,6 +1,5 @@
 import AVFAudio
 import AudioToolbox
-import CryptoKit
 import Darwin
 import Foundation
 
@@ -161,12 +160,10 @@ public final class AACM4AEncoder {
         guard moved == 0 else { throw AACM4AEncoderError.publishFailed(errno: errno, temporaryURL: temporaryURL, finalURL: outputURL) }
     }
 
+    /// Same streaming digest the FLAC encoder publishes; kept as a forwarder so
+    /// callers that only deal in M4A need not name the FLAC type.
     public static func sha256(ofFileAt url: URL) throws -> String {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        try FLACEncoder.sha256(ofFileAt: url)
     }
 }
 

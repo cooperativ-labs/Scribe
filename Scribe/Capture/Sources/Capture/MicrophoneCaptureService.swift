@@ -41,9 +41,7 @@ final class MicrophoneCaptureService: NSObject, AVCaptureAudioDataOutputSampleBu
         let microphone = try CaptureSourceResolver.resolveMicrophone(
             uniqueID: microphoneUniqueID,
             among: await sourceProvider.availableMicrophones(),
-            systemDefault: AVCaptureDevice.default(for: .audio).map {
-                CaptureMicrophoneOption(uniqueID: $0.uniqueID, name: $0.localizedName)
-            }
+            systemDefault: await sourceProvider.systemDefaultMicrophone()
         )
         guard let device = AVCaptureDevice(uniqueID: microphone.uniqueID) else {
             throw CaptureServiceError.microphoneUnavailable(

@@ -158,25 +158,11 @@ public final class VocabularyViewModel {
         }
     }
 
-    public func exportGlossary(to url: URL) {
-        perform {
-            let granted = url.startAccessingSecurityScopedResource()
-            defer { if granted { url.stopAccessingSecurityScopedResource() } }
-            try store.exportText().write(to: url, atomically: true, encoding: .utf8)
-            return "Exported to \(url.lastPathComponent)."
-        }
-    }
-
     /// Reports a failure that happened before the store was reached — a file
     /// panel that could not open the chosen file, typically.
     public func importFailed(_ error: Error) {
         errorMessage = error.localizedDescription
         statusMessage = nil
-    }
-
-    public func dismissMessages() {
-        statusMessage = nil
-        errorMessage = nil
     }
 
     /// One place where a store call becomes either a status line or an error

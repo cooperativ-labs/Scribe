@@ -122,11 +122,6 @@ public struct GlobalShortcut: Codable, Hashable, Sendable, Identifiable {
     private static func unicode(_ value: Int) -> String {
         String(Character(Unicode.Scalar(UInt32(value))!))
     }
-
-    public var usesControl: Bool { modifiers & UInt32(controlKey) != 0 }
-    public var usesOption: Bool { modifiers & UInt32(optionKey) != 0 }
-    public var usesShift: Bool { modifiers & UInt32(shiftKey) != 0 }
-    public var usesCommand: Bool { modifiers & UInt32(cmdKey) != 0 }
 }
 
 /// The coordinator boundary used by both global shortcuts and the future menu.
@@ -190,8 +185,6 @@ public struct HotkeyRegistrationReport: Equatable, Sendable {
         self.activeActions = activeActions
         self.failures = failures
     }
-
-    public var hasConflicts: Bool { !failures.isEmpty }
 
     public var issueDescriptions: [String] {
         HotkeyAction.allCases.compactMap { action in

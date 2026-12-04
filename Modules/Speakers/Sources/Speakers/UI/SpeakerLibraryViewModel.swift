@@ -119,10 +119,6 @@ public final class SpeakerLibraryViewModel {
         await reloading { try await self.store.deleteProfile(profileID: profileID) }
     }
 
-    public func clearError() {
-        errorMessage = nil
-    }
-
     /// Reloads only after a successful write, so a failure's message survives.
     private func reloading(_ work: () async throws -> Void) async {
         guard await perform(work) else { return }

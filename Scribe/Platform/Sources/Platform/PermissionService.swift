@@ -130,8 +130,6 @@ public final class PermissionService: RecordingPermissionProviding, @unchecked S
     private var lastSnapshot: PermissionSnapshot?
     private var revocationHandler: (@Sendable (PermissionRevocation) -> Void)?
     private var monitor: DispatchSourceTimer?
-    private var lastDictationAccess: DictationAccess?
-    private var dictationRevocationHandler: (@Sendable () -> Void)?
 
     public init(
         provider: RecordingPermissionProviding = SystemRecordingPermissions(),
@@ -161,23 +159,8 @@ public final class PermissionService: RecordingPermissionProviding, @unchecked S
         provider.openSystemSettings(pane)
     }
 
-    /// The last snapshot read, without touching the system again.
-    public var lastKnownSnapshot: PermissionSnapshot? { lock.withLock { lastSnapshot } }
-
-    /// Installs the callback used to report a permission that stops being granted.
-    public func observeDictationRevocation(_ handler: @escaping @Sendable () -> Void) {
-        lock.withLock { dictationRevocationHandler = handler }
-    }
-
     public func dictationAccess() -> DictationAccess {
-        let access = DictationAccess.current()
-        let handler = lock.withLock { () -> (@Sendable () -> Void)? in
-            let previous = lastDictationAccess
-            lastDictationAccess = access
-            return previous?.isReady == true && !access.isReady ? dictationRevocationHandler : nil
-        }
-        handler?()
-        return access
+        DictationAccess.current()
     }
 
     @MainActor
