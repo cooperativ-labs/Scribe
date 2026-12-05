@@ -449,13 +449,13 @@ public struct ProcessingMetadata: Codable, Sendable, Equatable {
     /// Stable consumer field. A transcription importer accepts only `.complete`.
     public let state: ProcessingState
     public let dependencyVersions: [String: String]
-    public let configuration: [String: ManifestJSONValue]
+    public let configuration: [String: JSONValue]
     public let resamplingCorrections: [ResamplingCorrection]
     public let delayCorrections: [DelayCorrection]
     public let mixGains: [String: Double]
     public let errors: [ManifestError]
 
-    public init(state: ProcessingState, dependencyVersions: [String: String] = [:], configuration: [String: ManifestJSONValue] = [:], resamplingCorrections: [ResamplingCorrection] = [], delayCorrections: [DelayCorrection] = [], mixGains: [String: Double] = [:], errors: [ManifestError] = []) {
+    public init(state: ProcessingState, dependencyVersions: [String: String] = [:], configuration: [String: JSONValue] = [:], resamplingCorrections: [ResamplingCorrection] = [], delayCorrections: [DelayCorrection] = [], mixGains: [String: Double] = [:], errors: [ManifestError] = []) {
         self.state = state
         self.dependencyVersions = dependencyVersions
         self.configuration = configuration
@@ -498,42 +498,9 @@ public struct ManifestError: Codable, Sendable, Equatable {
     }
 }
 
-public enum ManifestJSONValue: Codable, Sendable, Equatable {
-    case string(String)
-    case number(Double)
-    case boolean(Bool)
-    case array([ManifestJSONValue])
-    case object([String: ManifestJSONValue])
-    case null
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if container.decodeNil() { self = .null }
-        else if let value = try? container.decode(Bool.self) { self = .boolean(value) }
-        else if let value = try? container.decode(Double.self) { self = .number(value) }
-        else if let value = try? container.decode(String.self) { self = .string(value) }
-        else if let value = try? container.decode([ManifestJSONValue].self) { self = .array(value) }
-        else { self = .object(try container.decode([String: ManifestJSONValue].self)) }
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        switch self {
-        case .string(let value): try container.encode(value)
-        case .number(let value): try container.encode(value)
-        case .boolean(let value): try container.encode(value)
-        case .array(let value): try container.encode(value)
-        case .object(let value): try container.encode(value)
-        case .null: try container.encodeNil()
-        }
-    }
-}
-
 public enum RecorderSessionManifestCodec {
     public static func encode(_ manifest: RecorderSessionManifest) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribeManifest
         return try encoder.encode(manifest)
     }
 
@@ -545,7 +512,7 @@ public enum RecorderSessionManifestCodec {
 }
 
 /// The bundled Draft 2020-12 JSON Schema for `metadata.json`.
-public enum RecorderSessionManifestSchema {
+enum RecorderSessionManifestSchema {
     public static var data: Data {
         guard let url = Bundle.module.url(forResource: "RecorderSessionManifest", withExtension: "schema.json"),
               let data = try? Data(contentsOf: url) else {

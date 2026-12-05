@@ -9,14 +9,12 @@ public struct RelayFailure: LocalizedError, Sendable {
     public init(_ message: String, status: Int? = nil) { self.message = message; self.status = status }
 }
 
-/// The same relay.json used by earlier Node releases. A new link is written
-/// through a private temporary file before replacing the previous file.
+/// Saves the Mac's relay link by atomically replacing it with a private file.
 public struct RelayCredentialsStore: Sendable {
     public struct Credentials: Codable, Sendable {
         public let relay: String
         public let owner_id: String
         public let agent_secret: String
-        public let linked_at: String?
     }
 
     public let file: URL
@@ -90,8 +88,7 @@ public actor RelayClient {
               let secret = response["agent_secret"] as? String, !secret.isEmpty else {
             throw RelayFailure("The relay returned an invalid link.")
         }
-        try credentials.write(.init(relay: origin, owner_id: owner, agent_secret: secret,
-                                    linked_at: ISO8601DateFormatter().string(from: .now)))
+        try credentials.write(.init(relay: origin, owner_id: owner, agent_secret: secret))
     }
 
     public func linkCode() async throws -> String {

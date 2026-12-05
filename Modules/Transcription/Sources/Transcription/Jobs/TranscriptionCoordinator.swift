@@ -79,29 +79,12 @@ public actor TranscriptionCoordinator {
         self.now = now
         self.vocabularySnapshot = vocabularySnapshot
         try fileManager.createDirectory(at: configuration.transcriptStoreURL, withIntermediateDirectories: true)
-        let indexed = try Self.readQueueIndex(at: configuration.queueFileURL, fileManager: fileManager)
-        let discovered = Self.discoverRecoverableJobs(in: configuration.transcriptStoreURL, fileManager: fileManager)
-        // Every indexed job also lives in a run directory, so discovery finds it
-        // a second time; keep whichever copy was written last.
-        var recoveredByID = Dictionary((indexed + discovered).map { ($0.id, $0) }) { first, second in
-            second.updatedAt > first.updatedAt ? second : first
-        }
-        for id in recoveredByID.keys {
-            guard var job = recoveredByID[id], !job.state.isTerminal else { continue }
-            // A process that stopped while a stage was executing has no claim to
-            // that incomplete stage.  Its previous checkpoints are durable;
-            // resume starts at the first missing one.
-            job.state = .queued
-            job.failure = nil
-            job.updatedAt = now()
-            try Self.writePersisted(job, fileManager: fileManager, writer: writer)
-            recoveredByID[id] = job
-        }
-        let recovered = recoveredByID.values.filter { !$0.state.isTerminal }.sorted { $0.createdAt < $1.createdAt }
-        let recoveredJobFileURLs = recovered.map(\.jobFileURL)
+        let recovered = try Self.requeuePersistedJobs(
+            configuration: configuration, fileManager: fileManager, writer: writer, now: now
+        )
         self.jobs = Dictionary(uniqueKeysWithValues: recovered.map { ($0.id, $0) })
         self.queue = recovered.map(\.id)
-        try Self.persistQueueIndex(recoveredJobFileURLs, to: configuration.queueFileURL, writer: writer)
+        try Self.persistQueueIndex(recovered.map(\.jobFileURL), to: configuration.queueFileURL, writer: writer)
     }
 
     public func events() -> AsyncStream<Event> {
@@ -191,22 +174,17 @@ public actor TranscriptionCoordinator {
     /// again merely because the application terminated.
     @discardableResult
     public func recoverPendingJobs() throws -> [TranscriptionJob] {
-        var recovered: [TranscriptionJob] = []
-        let meetingDirectories = (try? fileManager.contentsOfDirectory(at: configuration.transcriptStoreURL, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
-        for meeting in meetingDirectories where meeting.lastPathComponent.hasPrefix(SourceSnapshotService.meetingDirectoryPrefix) {
-            let runs = meeting.appendingPathComponent("runs", isDirectory: true)
-            let runDirectories = (try? fileManager.contentsOfDirectory(at: runs, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
-            for run in runDirectories {
-                let file = run.appendingPathComponent("job.json")
-                guard var job = try? readJob(at: file), !job.state.isTerminal else { continue }
-                job.state = .queued
-                job.failure = nil
-                job.updatedAt = now()
-                try write(job)
-                jobs[job.id] = job
-                if !queue.contains(job.id) { queue.append(job.id) }
-                recovered.append(job)
-            }
+        // A running stage can yield the actor, and a terminal transition may
+        // still be newer in memory if its write failed.
+        var excludedIDs = Set(jobs.values.filter { $0.state.isTerminal }.map(\.id))
+        if let activeJobID { excludedIDs.insert(activeJobID) }
+        let recovered = try Self.requeuePersistedJobs(
+            configuration: configuration, fileManager: fileManager, writer: writer, now: now,
+            excluding: excludedIDs
+        )
+        for job in recovered {
+            jobs[job.id] = job
+            if !queue.contains(job.id) { queue.append(job.id) }
         }
         try persistQueueIndex()
         for job in recovered { emit(.queued(job)) }
@@ -513,14 +491,38 @@ public actor TranscriptionCoordinator {
         checkpoint.configurationFingerprint == job.configurationFingerprint
     }
 
+    private static func requeuePersistedJobs(
+        configuration: Configuration,
+        fileManager: FileManager,
+        writer: AtomicReplaceFileWriter,
+        now: () -> Date,
+        excluding excludedIDs: Set<UUID> = []
+    ) throws -> [TranscriptionJob] {
+        let indexed = try readQueueIndex(at: configuration.queueFileURL, fileManager: fileManager)
+        let discovered = discoverRecoverableJobs(in: configuration.transcriptStoreURL, fileManager: fileManager)
+        // A job can appear in both sources. Keep its newest record.
+        let jobs = Dictionary((indexed + discovered).map { ($0.id, $0) }) { first, second in
+            second.updatedAt > first.updatedAt ? second : first
+        }
+        let pending = jobs.values
+            .filter { !$0.state.isTerminal && !excludedIDs.contains($0.id) }
+            .sorted { $0.createdAt < $1.createdAt }
+        return try pending.map { persisted in
+            var job = persisted
+            // Resume at the first missing checkpoint after an interruption.
+            job.state = .queued
+            job.failure = nil
+            job.updatedAt = now()
+            try writePersisted(job, fileManager: fileManager, writer: writer)
+            return job
+        }
+    }
+
     private static func readQueueIndex(at queueFileURL: URL, fileManager: FileManager) throws -> [TranscriptionJob] {
         guard fileManager.fileExists(atPath: queueFileURL.path) else { return [] }
         let decoder = JSONDecoder()
         let index = try decoder.decode(PersistedQueue.self, from: Data(contentsOf: queueFileURL))
-        return index.jobFileURLs.compactMap { file in
-            guard let job = try? readPersistedJob(at: file), !job.state.isTerminal else { return nil }
-            return job
-        }
+        return index.jobFileURLs.compactMap { try? readPersistedJob(at: $0) }
     }
 
     private static func discoverRecoverableJobs(in store: URL, fileManager: FileManager) -> [TranscriptionJob] {
@@ -535,14 +537,8 @@ public actor TranscriptionCoordinator {
         }
     }
 
-    private func readJob(at url: URL) throws -> TranscriptionJob {
-        try Self.readPersistedJob(at: url)
-    }
-
     private static func readPersistedJob(at url: URL) throws -> TranscriptionJob {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(TranscriptionJob.self, from: Data(contentsOf: url))
+        try TranscriptionJobCodec.decode(Data(contentsOf: url))
     }
 
     private func write(_ job: TranscriptionJob) throws {
@@ -565,19 +561,15 @@ public actor TranscriptionCoordinator {
 
     private static func writePersisted(_ job: TranscriptionJob, fileManager: FileManager, writer: AtomicReplaceFileWriter) throws {
         try fileManager.createDirectory(at: job.runDirectoryURL, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let snapshot = job.vocabularySnapshot {
-            try writer.write(encoder.encode(snapshot), to: job.runDirectoryURL.appendingPathComponent("vocabulary.json"))
+            try writer.write(JSONEncoder.scribeManifest.encode(snapshot), to: job.runDirectoryURL.appendingPathComponent("vocabulary.json"))
         }
-        try writer.write(encoder.encode(job), to: job.jobFileURL)
+        try writer.write(TranscriptionJobCodec.encode(job), to: job.jobFileURL)
     }
 
     private static func persistQueueIndex(_ urls: [URL], to queueFileURL: URL, writer: AtomicReplaceFileWriter) throws {
         let index = PersistedQueue(schemaVersion: 1, jobFileURLs: urls)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribePrettySorted
         try writer.write(encoder.encode(index), to: queueFileURL)
     }
 

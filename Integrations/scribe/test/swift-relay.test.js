@@ -1,39 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { access, mkdir, writeFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { fixture } from './fixture.js';
-import { CALLBACK, startRelay } from './relay-fixture.js';
-
-const bin = path.join(process.env.SCRIBE_MCP_BIN_DIR || fileURLToPath(new URL('../../../Workers/ScribeMCP/.build/debug', import.meta.url)), 'scribe-relay-test-client');
-let built = true; try { await access(bin); } catch { built = false; }
-
-function lines(child) {
-  const queued = [], waiting = [];
-  let errors = '';
-  child.stderr.on('data', data => { errors += data.toString(); });
-  createInterface({ input: child.stdout }).on('line', line => {
-    if (waiting.length) waiting.shift()(line); else queued.push(line);
-  });
-  return async prefix => {
-    const deadline = Date.now() + 8000;
-    while (Date.now() < deadline) {
-      const line = queued.length ? queued.shift() : await Promise.race([
-        new Promise(resolve => waiting.push(resolve)),
-        new Promise((_, reject) => setTimeout(() => reject(new Error(`Timed out waiting for ${prefix}; stderr=${errors}`)), 8000)),
-      ]);
-      if (line.startsWith('error:') || line.startsWith('run-error:') || line.startsWith('Relay unavailable')) throw new Error(`${line}; stderr=${errors}`);
-      if (line.startsWith(prefix)) return line;
-    }
-    throw new Error(`Timed out waiting for ${prefix}`);
-  };
-}
+import { CALLBACK, startRelay, startSwiftClient } from './relay-fixture.js';
 
 // Words that live only in a draft's private handoff settings and handoff files.
 // They must never come back through the relay.
@@ -70,18 +43,18 @@ async function synthetic(root) {
   await writeFile(path.join(root, `meeting--${meeting}`, 'handoff.json'), JSON.stringify({ prompt: PROMPT, mcpURL: MCP_URL }));
 }
 
-test('Swift client links, answers the Node relay, revokes and unlinks', { skip: !built && 'build Workers/ScribeMCP first (swift build)' }, async t => {
+test('Swift client requires HTTPS for a relay outside localhost', async t => {
+  const { root } = await fixture(t);
+  await assert.rejects(startSwiftClient(t, 'http://relay.example.test', root), /must be an HTTPS origin/);
+});
+
+test('Swift client links, answers the Node relay, revokes and unlinks', async t => {
   const { root } = await fixture(t);
   await synthetic(root);
   const relay = await startRelay(t, root);
-  const credentials = path.join(root, 'state/relay.json');
-  const child = spawn(bin, [relay.origin, root, credentials], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, PATH: '/usr/bin:/bin' } });
-  t.after(() => { child.stdin.end(); child.kill(); });
-  const next = lines(child);
-  await next('connected');
-  assert.equal((await stat(credentials)).mode & 0o777, 0o600);
-  child.stdin.write('code\n');
-  const code = (await next('code: ')).slice(6);
+  const mac = await startSwiftClient(t, relay.origin, root);
+  assert.equal((await stat(mac.credentials)).mode & 0o777, 0o600);
+  const code = await mac.linkCode();
   assert.match(code, /^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/);
 
   const registration = await fetch(relay.origin + '/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -126,8 +99,8 @@ test('Swift client links, answers the Node relay, revokes and unlinks', { skip: 
   for (const answer of [recent, fetched, viaFetch, searched, research])
     for (const secret of [PROMPT, MCP_URL, 'private-mcp', 'Agent Handoffs', 'drafts/'])
       assert.ok(!JSON.stringify(answer).includes(secret), `relay answer exposed ${secret}`);
-  child.stdin.write('revoke\n'); await next('revoked');
+  await mac.revoke();
   assert.equal((await fetch(relay.origin + '/mcp', { headers: { Authorization: `Bearer ${token}` } })).status, 401);
-  child.stdin.write('unlink\n'); await next('unlinked');
-  await assert.rejects(access(credentials));
+  await mac.unlink();
+  await assert.rejects(access(mac.credentials), { code: 'ENOENT' });
 });

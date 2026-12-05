@@ -11,7 +11,8 @@ usage() {
   cat <<'EOF'
 Usage: Scripts/package-app.sh [--inputs PATH] [--signed-app-only | [--notary-profile NAME] [--output PATH] [--dmg-output PATH]]
 
---inputs PATH  Source a local release-input environment file before validation.
+--inputs PATH  Source a trusted local release-input file before validation;
+               values in the file override the inherited environment.
 --signed-app-only  Stop after verifying the local Developer ID-signed app.
 --notary-profile NAME  Override the notarytool keychain profile from inputs.
 --output PATH  Write the notarized Scribe.zip archive to PATH.
@@ -19,7 +20,7 @@ Usage: Scripts/package-app.sh [--inputs PATH] [--signed-app-only | [--notary-pro
 
 Required environment:
   DEVELOPER_ID_APPLICATION  Developer ID Application signing identity.
-  DEVELOPER_TEAM_ID         Apple Developer team identifier.
+  APPLE_TEAM_ID             Apple Developer team identifier.
   NOTARYTOOL_PROFILE        Keychain profile for notarization (or pass
                             --notary-profile). Optional with --signed-app-only.
   SCRIBE_FFMPEG_PATH        Reviewed, pinned local ffmpeg executable.
@@ -101,7 +102,7 @@ source "$repo_root/Native/FFmpeg/source.env"
 ffmpeg_source="$repo_root/Native/FFmpeg/cache/ffmpeg-$FFMPEG_VERSION.tar.xz"
 
 for command in xcodebuild swift codesign xcrun ditto find file grep readlink cmp plutil sed shasum; do require_command "$command"; done
-for variable in DEVELOPER_ID_APPLICATION DEVELOPER_TEAM_ID SCRIBE_FFMPEG_PATH SCRIBE_FFPROBE_PATH; do require_value "$variable"; done
+for variable in DEVELOPER_ID_APPLICATION APPLE_TEAM_ID SCRIBE_FFMPEG_PATH SCRIBE_FFPROBE_PATH; do require_value "$variable"; done
 if [[ "${signed_app_only:-0}" != 1 ]]; then
   for command in diskutil spctl unzip; do require_command "$command"; done
   [[ -n "$notarytool_profile" ]] || die "NOTARYTOOL_PROFILE is required; see Scripts/release-inputs.example.env"
@@ -144,7 +145,7 @@ xcodebuild \
   ONLY_ACTIVE_ARCH=NO \
   CODE_SIGN_STYLE=Manual \
   CODE_SIGN_IDENTITY="$DEVELOPER_ID_APPLICATION" \
-  DEVELOPMENT_TEAM="$DEVELOPER_TEAM_ID" \
+  DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
   archive
 
 [[ -d "$app_path" ]] || die "Xcode archive did not contain Scribe.app"

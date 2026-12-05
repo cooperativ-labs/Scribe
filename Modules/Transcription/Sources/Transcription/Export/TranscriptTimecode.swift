@@ -14,12 +14,23 @@ public enum TranscriptTimecode {
     }
 
     public static func string(fromMilliseconds milliseconds: Int, separator: FractionSeparator = .dot) -> String {
+        format(milliseconds, separator: separator)
+    }
+
+    /// `HH:MM:SS` with fractional seconds discarded, as used in MCP transcript lines.
+    public static func wholeSecondsString(fromMilliseconds milliseconds: Int) -> String {
+        format(milliseconds, separator: nil)
+    }
+
+    private static func format(_ milliseconds: Int, separator: FractionSeparator?) -> String {
         let clamped = max(0, milliseconds)
-        let hours = clamped / 3_600_000
+        let hours = Int64(clamped / 3_600_000)
         let minutes = (clamped % 3_600_000) / 60_000
         let seconds = (clamped % 60_000) / 1_000
-        let fraction = clamped % 1_000
-        return String(format: "%02d:%02d:%02d%@%03d", hours, minutes, seconds, separator.rawValue, fraction)
+        if let separator {
+            return String(format: "%02lld:%02d:%02d%@%03d", hours, minutes, seconds, separator.rawValue, clamped % 1_000)
+        }
+        return String(format: "%02lld:%02d:%02d", hours, minutes, seconds)
     }
 
     /// The `[start --> end]` range used by the TXT format.

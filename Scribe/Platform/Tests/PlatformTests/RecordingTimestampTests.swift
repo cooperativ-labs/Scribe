@@ -7,6 +7,10 @@ final class RecordingTimestampTests: XCTestCase {
         XCTAssertEqual(RecordingTimestamp.elapsedText(0), "00:00")
         XCTAssertEqual(RecordingTimestamp.elapsedText(83), "01:23")
         XCTAssertEqual(RecordingTimestamp.elapsedText(3_723), "1:02:03")
+        XCTAssertEqual(RecordingTimestamp.elapsedText(milliseconds: -1_001), "00:00")
+        XCTAssertEqual(RecordingTimestamp.elapsedText(milliseconds: 3_599_999), "59:59")
+        XCTAssertEqual(RecordingTimestamp.elapsedText(milliseconds: 3_600_000), "1:00:00")
+        XCTAssertEqual(RecordingTimestamp.elapsedText(milliseconds: 83_999, includeHours: true), "0:01:23")
     }
 
     func testPastableTextFollowsTheRecordingClock() {

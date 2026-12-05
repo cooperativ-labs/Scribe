@@ -157,7 +157,7 @@ public enum MeetingNotesText {
     /// The gutter's figure: `05:50`, `1:02:03`, or `--:--` for an untimed note.
     public static func stampText(_ offsetMilliseconds: Int?) -> String {
         guard let offsetMilliseconds else { return "--:--" }
-        return RecordingTimestamp.elapsedText(TimeInterval(offsetMilliseconds) / 1000)
+        return RecordingTimestamp.elapsedText(milliseconds: offsetMilliseconds)
     }
 
     /// What VoiceOver says for a note's stamp: "Note at 5 minutes, 50 seconds".

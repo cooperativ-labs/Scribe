@@ -1,4 +1,5 @@
 import Foundation
+import ScribeAppCore
 
 /// Writes the file-upload envelope accepted by Knowledgebase's transcript importer.
 ///
@@ -101,7 +102,7 @@ public enum KnowledgebaseTranscriptExporter {
         ])
     }
 
-    private static func value(_ value: TranscriptJSONValue) -> ExportJSON {
+    private static func value(_ value: JSONValue) -> ExportJSON {
         switch value {
         case .string(let text): .string(text)
         case .number(let number):

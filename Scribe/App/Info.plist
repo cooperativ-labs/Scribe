@@ -2,46 +2,40 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleDevelopmentRegion</key>
-    <string>$(DEVELOPMENT_LANGUAGE)</string>
-    <key>CFBundleExecutable</key>
-    <string>$(EXECUTABLE_NAME)</string>
-    <key>CFBundleIconFile</key>
-    <string>AppIcon</string>
-    <key>CFBundleIconName</key>
-    <string>AppIcon</string>
-    <key>CFBundleIdentifier</key>
-    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
-    <key>CFBundleInfoDictionaryVersion</key>
-    <string>6.0</string>
-    <key>CFBundleName</key>
-    <string>$(PRODUCT_NAME)</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>0.2612042028.0</string>
-    <key>CFBundleVersion</key>
-    <string>0.2612042028.0</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>15.0</string>
-    <key>LSUIElement</key>
-    <false/>
-    <!--
-        The Voice Assistant's custom endpoint is usually Ollama or LM Studio on
-        this Mac over plain http (localhost, 127.0.0.1, a .local name), which
-        App Transport Security would otherwise refuse. Servers elsewhere still
-        need https; nothing else is exempted.
-    -->
-    <key>NSAppTransportSecurity</key>
-    <dict>
-        <key>NSAllowsLocalNetworking</key>
-        <true/>
-    </dict>
-    <key>NSCalendarsFullAccessUsageDescription</key>
-    <string>Scribe reads the meeting on your calendar when a recording starts so the recording and its transcript can be named after it.</string>
-    <key>NSAppleEventsUsageDescription</key>
-    <string>Scribe reads a browser's open tab addresses to tell whether a tab is on one of your meeting websites, such as meet.google.com.</string>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>Scribe records your microphone so it can create a local meeting recording.</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.2612050808.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.2612050808.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.0</string>
+	<key>LSUIElement</key>
+	<false/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Scribe reads a browser's open tab addresses to tell whether a tab is on one of your meeting websites, such as meet.google.com.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Scribe reads the meeting on your calendar when a recording starts so the recording and its transcript can be named after it.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Scribe records your microphone so it can create a local meeting recording.</string>
 </dict>
 </plist>

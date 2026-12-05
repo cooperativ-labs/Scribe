@@ -11,22 +11,14 @@ info_plist="$repo_root/Scribe/App/Info.plist"
 timestamp="$(date -u +%y%m%d%H%M)"
 next_version="0.${timestamp}.0"
 
-if ! perl -0ne 'exit(!m{<key>CFBundleShortVersionString</key>\s*<string>[0-9]+(?:\.[0-9]+){0,2}</string>})' "$info_plist"; then
-  echo "Could not find CFBundleShortVersionString in $info_plist" >&2
-  exit 1
-fi
-if ! perl -0ne 'exit(!m{<key>CFBundleVersion</key>\s*<string>[0-9]+(?:\.[0-9]+){0,2}</string>})' "$info_plist"; then
-  echo "Could not find CFBundleVersion in $info_plist" >&2
-  exit 1
-fi
-if grep -Fq "<string>$next_version</string>" "$info_plist"; then
+marketing_version="$(plutil -extract CFBundleShortVersionString raw -o - "$info_plist")"
+build_version="$(plutil -extract CFBundleVersion raw -o - "$info_plist")"
+if [[ "$marketing_version" == "$next_version" || "$build_version" == "$next_version" ]]; then
   echo "Refusing to reuse version $next_version; run again after the minute changes." >&2
   exit 1
 fi
 
-NEXT_VERSION="$next_version" perl -0pi -e '
-  s{(<key>CFBundleShortVersionString</key>\s*<string>)[0-9]+(?:\.[0-9]+){0,2}(</string>)}{$1 . $ENV{NEXT_VERSION} . $2}e;
-  s{(<key>CFBundleVersion</key>\s*<string>)[0-9]+(?:\.[0-9]+){0,2}(</string>)}{$1 . $ENV{NEXT_VERSION} . $2}e;
-' "$info_plist"
+plutil -replace CFBundleShortVersionString -string "$next_version" "$info_plist"
+plutil -replace CFBundleVersion -string "$next_version" "$info_plist"
 
 echo "Updated Scribe marketing and build versions to $next_version"

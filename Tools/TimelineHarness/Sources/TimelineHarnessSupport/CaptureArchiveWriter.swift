@@ -181,7 +181,13 @@ public final class CaptureArchiveWriter {
     }
 }
 
-extension Data {
+private extension Data {
+    mutating func appendASCII(_ value: String) { append(contentsOf: value.utf8) }
+    mutating func appendUInt16LE(_ value: UInt16) { append(contentsOf: [UInt8(value & 0xFF), UInt8(value >> 8)]) }
+    mutating func appendUInt32LE(_ value: UInt32) {
+        append(contentsOf: (0..<4).map { UInt8((value >> (8 * UInt32($0))) & 0xFF) })
+    }
+
     mutating func appendUInt16BE(_ value: UInt16) { append(contentsOf: [UInt8(value >> 8), UInt8(value & 0xFF)]) }
     mutating func appendUInt32BE(_ value: UInt32) {
         append(contentsOf: (0..<4).reversed().map { UInt8((value >> (8 * UInt32($0))) & 0xFF) })

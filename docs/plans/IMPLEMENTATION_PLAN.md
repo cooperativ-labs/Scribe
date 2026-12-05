@@ -1,5 +1,7 @@
 # Local Meeting Audio Recorder — Implementation Plan
 
+> **Historical plan:** This is the Local Meeting Audio Recorder implementation plan as originally written; it may not match the current code.
+
 Build the MVP in two stages: first prove reliable dual-track capture and offline echo cancellation; then add the menu-bar workflow and release hardening. The principal technical risk is preserving local speech while removing speaker bleed across different audio devices.
 
 This is a greenfield plan for the currently empty Scribe repository. Decisions below are proposed implementation defaults; performance and audio-quality targets are acceptance goals, not measured results.

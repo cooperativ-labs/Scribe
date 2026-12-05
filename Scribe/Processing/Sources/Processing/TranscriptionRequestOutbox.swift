@@ -24,9 +24,7 @@ public actor TranscriptionRequestOutbox {
     /// Idempotent by request ID: re-submitting the same request rewrites the
     /// same file rather than queueing the meeting twice.
     public func submit(_ request: TranscriptionRequest) throws {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribeManifest
         try AtomicReplaceFileWriter().write(
             encoder.encode(request),
             to: directory.appendingPathComponent("\(request.requestID.uuidString).json")

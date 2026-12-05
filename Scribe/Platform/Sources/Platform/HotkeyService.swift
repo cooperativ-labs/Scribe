@@ -32,7 +32,7 @@ public struct GlobalShortcut: Codable, Hashable, Sendable, Identifiable {
 
     /// Character AppKit menus use for `NSMenuItem.keyEquivalent`. Empty when the
     /// key has no menu equivalent, in which case the menu shows no shortcut.
-    public var keyEquivalentCharacter: String {
+    var keyEquivalentCharacter: String {
         Self.keys[keyCode]?.equivalent ?? ""
     }
 

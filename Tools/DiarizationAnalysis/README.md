@@ -4,6 +4,10 @@
 
 Requirements: macOS, Swift/Xcode, Python 3, installed Scribe models. Excerpt generation also uses `ffmpeg`. Model download/build access is separate from inference: all meeting audio stays local. Keep raw outputs, transcripts, clips and embeddings in a private directory outside tracked source.
 
+Benchmark references and frozen runs are private inputs. Set
+`SCRIBE_BENCHMARK_DATA_DIR` to their local root and recover the references and
+place the runs as described in [benchmark input setup](../../benchmark-files/README.md).
+
 ## Build and pin before running
 
 Never infer an executable's version from `Package.resolved`. Rebuild the current worker in an isolated scratch path, then record its SHA-256. `benchmark.py` also rejects FluidAudio output that lacks the expected engine revision. The revision field alone still does not replace the build step.
@@ -17,7 +21,7 @@ swift build --package-path Workers/TranscriptionWorker --scratch-path "$EVAL/wor
   --build-system swiftbuild -c release --product ASRBenchmark
 ```
 
-For this Swift build system, executables are under `worker-build/out/Products/Release`. Confirm the actual build output path on your toolchain. The worker pin is FluidAudio `21493f8dac5a97e65742e6ff26f42f164c2fda0f` (0.17.4).
+For this Swift build system, executables are under `worker-build/out/Products/Release`. Confirm the actual build output path on your toolchain. The worker pins FluidAudio 0.18.3; see `Workers/TranscriptionWorker/Package.swift` and its resolved revision for the exact source pin.
 
 Build the public SpeakerKit SDK in a separate checkout of `https://github.com/argmaxinc/argmax-oss-swift.git`, at commit `ea872ffd35705aa757f33033500b9b0d40bd38df`, with `swift build -c release --product argmax-cli`. Its executable is `.build/release/argmax-cli`.
 
@@ -155,8 +159,8 @@ reading rows and their main-speaker words; `display_asides` reports the separate
 aside, word, and source-segment counts. Asides are excluded from the main row's
 single-word count, but their canonical words remain in speaker scoring and the
 historical `paragraphs` metrics. Rebuild the host to include aside metrics.
-The supplied `benchmark-files/BENCHMARK CALL - Paragraphs.json` can also be passed
-as `--reference` for untimed text alignment. Its row counts provide a readability
+The private local copy of `BENCHMARK CALL - Paragraphs.json` can also be passed
+as `--reference` for untimed text alignment. See [benchmark input setup](../../benchmark-files/README.md) for its location. Its row counts provide a readability
 comparison, not a paragraph-boundary precision/recall score.
 
 ## Excerpt review and checks

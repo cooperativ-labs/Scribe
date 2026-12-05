@@ -90,7 +90,7 @@ final class ScribeAppEnvironment: ObservableObject {
     init() {
         // Load the opt-in flag before any startup messages can be emitted.
         _ = MessageDebugLog.shared
-        let settings = ScribeSettings(createDefaultRecordingsFolder: false)
+        let settings = ScribeSettings()
         let permissions = PermissionService()
         self.settings = settings
         self.permissions = permissions
@@ -126,7 +126,6 @@ final class ScribeAppEnvironment: ObservableObject {
             },
             recordingTitleProvider: calendar,
             timestampOffset: { TimeInterval(settings.pasteTimestampOffsetSeconds) },
-            usesMeetingLibrary: true,
             removeLongPauses: { settings.removeLongPauses }
         )
         self.coordinator = coordinator

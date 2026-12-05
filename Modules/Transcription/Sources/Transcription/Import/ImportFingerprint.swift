@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import ScribeAppCore
+import ScribeFileHash
 
 /// Streaming content hashing shared by the importer and the snapshot service.
 ///
@@ -11,15 +12,7 @@ public enum FileContentHash {
     /// Reads the file in 1 MiB chunks so a multi-gigabyte recording never has to
     /// be resident in memory to be identified.
     public static func sha256(ofFileAt url: URL) throws -> (digest: String, byteCount: Int64) {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        var byteCount: Int64 = 0
-        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
-            hasher.update(data: chunk)
-            byteCount += Int64(chunk.count)
-        }
-        return (hasher.finalize().scribeHexString, byteCount)
+        try FileSHA256.hash(at: url)
     }
 
     public static func sha256(of data: Data) -> String {

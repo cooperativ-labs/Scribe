@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from types import SimpleNamespace
 
-from quality import ROOT, compare, digest, read, sha256, verify_bundle, write
+from quality import ROOT, compare, corpus_path, digest, read, sha256, verify_bundle, write
 from wder import optimal_mapping
 
 REVISION = '41540ea237350afe5117a082b5c28eda642d0612'
@@ -135,11 +135,11 @@ def main():
     variants_by_recording = {}
     preserved_inputs = {}
     for entry in manifest['corpus']['recordings']:
-        key = entry['id']; run = pathlib.Path(entry['run'])
+        key = entry['id']; run = corpus_path(entry['run'])
         preserved_inputs[key] = {str(p): sha256(p) for p in run.iterdir() if p.is_file()}
         assert sha256(run/'prepared.wav') == manifest['recordings'][key]['inputs']['prepared.wav']
         for role, p in entry['references'].items():
-            assert sha256(ROOT/p) == entry['reference_sha256'][role]
+            assert sha256(corpus_path(p)) == entry['reference_sha256'][role]
         with (private/(key+'-inference.log')).open('w') as log:
             subprocess.run([str(binary),str(run/'prepared.wav'),str(source/'Workers/TranscriptionWorker/model_manifest.json'),
                             str(args.models),str(private/(key+'-inference'))], stdout=log, stderr=subprocess.STDOUT, check=True)

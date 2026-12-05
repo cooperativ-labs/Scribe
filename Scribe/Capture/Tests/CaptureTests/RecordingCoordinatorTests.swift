@@ -212,18 +212,6 @@ import Testing
         #expect(sessions.count == 50)
     }
 
-    @Test func launchRecoveryFindsAnUncleanSession() async throws {
-        let root = temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = try SessionStore.create(configuration: storeConfiguration(root: root))
-        let coordinator = makeCoordinator(root: root, capture: FakeCapture())
-
-        let recovered = try await coordinator.recoverIncompleteSessions()
-        #expect(recovered.map(\.sessionID) == [store.manifest.sessionID])
-        let manifest = try RecorderSessionManifestCodec.decode(Data(contentsOf: store.manifestURL))
-        #expect(manifest.capture.state == .interrupted)
-    }
-
     @Test func microphoneOnlyStartsWithMicrophonePermissionAlone() async throws {
         let root = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -260,16 +248,6 @@ import Testing
             permissions: GrantedPermissions(),
             captureFactory: { _, _, _ in capture },
             freeSpace: { _ in Int64.max }
-        )
-    }
-
-    private func storeConfiguration(root: URL) -> SessionStoreConfiguration {
-        SessionStoreConfiguration(
-            recordingsDirectory: root,
-            appBuild: "tests",
-            macOSVersion: "tests",
-            captureScope: CaptureScope(applicationBundleIdentifiers: ["com.example.Meeting"], processIdentifiers: [1]),
-            microphone: AudioDeviceIdentity(uniqueID: "mic", name: "Test mic")
         )
     }
 

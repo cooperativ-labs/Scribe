@@ -2,7 +2,7 @@
 
 The real-Mac gate for the recorder's capture core. It drives the shipping
 `PermissionService`, `CaptureService` and `SessionStore` — not a copy of them —
-and checks the exit criteria for IMPLEMENTATION_PLAN.md section 3:
+and checks the exit criteria for docs/plans/IMPLEMENTATION_PLAN.md section 3:
 
 - both tracks delivered audio,
 - no buffer was dropped,
@@ -57,10 +57,10 @@ every 60 s with per-track buffer counts, dropped buffers and peak queued bytes.
 
 ## The menu-bar flow gate
 
-`flow` is the real-Mac gate for IMPLEMENTATION_PLAN.md section 6 and milestone 4.
+`flow` is the real-Mac gate for docs/plans/IMPLEMENTATION_PLAN.md section 6 and milestone 4.
 It drives the **shipping** menu-bar path — `LiveRecordingCoordinator`,
 `ProcessingQueue`, `FinalRecordingHandoff` and `TranscriptionRequestOutbox`, wired
-the way `ScribeAppEnvironment` wires them — by submitting the same
+against the same meeting-library layout as `ScribeAppEnvironment` — by submitting the same
 `RecordingCommand` values the menu buttons and the global shortcuts submit. It is
 not a reimplementation of the app's behaviour, so a pass here is a pass for the
 menu.
@@ -80,8 +80,9 @@ It checks the whole chain in order:
   during capture depends on.
 - Background processing runs *after* capture has closed and reports a terminal
   outcome, so the recorder is startable again while it works.
-- Open Recordings Folder resolves to the configured folder.
-- `final.m4a` passes the handoff gate — recognized schema version, processing
+- Open Recordings Folder resolves to the configured meeting library.
+- The recording is stored in its `meeting--recorder-<session-id>` directory.
+- `source.m4a` passes the handoff gate — recognized schema version, processing
   state `complete`, file present, checksum matching the manifest — and becomes a
   `TranscriptionRequest` whose provenance names the session that was just
   recorded.

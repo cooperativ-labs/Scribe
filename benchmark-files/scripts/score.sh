@@ -13,12 +13,14 @@ ROOT=${0:A:h:h:h}
 RECORDING=${1:?usage: score.sh <recording-id> [diarization.json]}
 case $RECORDING in
   cab)
-    RUN="$ROOT/benchmark-files/CAB/meeting--cecb678e89d2e0bc89c9687e1c980d5b/runs/C465C5EC-6EFF-4C43-A472-2EB2367BFA78"
-    REF="$ROOT/benchmark-files/CAB/BENCHMARK CALL - Transcrpt segments.json"
-    OUT="$ROOT/benchmark-files/CAB/results" ;;
+    DATA=${SCRIBE_BENCHMARK_DATA_DIR:?Set SCRIBE_BENCHMARK_DATA_DIR to your private benchmark input directory}
+    RUN="$DATA/runs/cab/meeting--cecb678e89d2e0bc89c9687e1c980d5b/runs/C465C5EC-6EFF-4C43-A472-2EB2367BFA78"
+    REF="$DATA/references/cab/BENCHMARK CALL - Transcrpt segments.json"
+    OUT="$DATA/results/cab" ;;
   *) print -u2 "Unknown recording: $RECORDING"; exit 2 ;;
 esac
 [[ -f $RUN/prepared.wav ]] || { print -u2 "Snapshot missing: $RUN (see benchmark-files/README.md)"; exit 1; }
+[[ -f $REF ]] || { print -u2 "Private reference missing: $REF (see benchmark-files/README.md for recovery instructions)"; exit 1; }
 DIARIZATION=${2:-$RUN/diarization.json}
 LABEL=${3:-${${DIARIZATION:t}:r}}
 

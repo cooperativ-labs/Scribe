@@ -56,5 +56,5 @@ MESON_VERSION="1.7.2"
 NINJA_VERSION="1.11.1.4"
 
 # Deployment target for the produced static library. Matches the macOS 15
-# floor in IMPLEMENTATION_PLAN.md section 1.
+# floor in docs/plans/IMPLEMENTATION_PLAN.md section 1.
 MACOS_DEPLOYMENT_TARGET="15.0"

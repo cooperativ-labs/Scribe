@@ -1,4 +1,4 @@
-import Foundation
+import Platform
 
 /// A complete, non-overlapping partition of the source duration for the
 /// transport's speaker-coloured track. Silence and unknown speech are neutral.
@@ -37,12 +37,6 @@ enum TranscriptSpeakerTimeline {
     }
 
     static func timeLabel(_ milliseconds: Int, includeHours: Bool) -> String {
-        let seconds = max(0, milliseconds) / 1_000
-        let hours = seconds / 3_600
-        let minutes = includeHours ? (seconds % 3_600) / 60 : seconds / 60
-        if includeHours {
-            return String(format: "%d:%02d:%02d", hours, minutes, seconds % 60)
-        }
-        return String(format: "%d:%02d", minutes, seconds % 60)
+        RecordingTimestamp.elapsedText(milliseconds: milliseconds, includeHours: includeHours)
     }
 }

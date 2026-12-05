@@ -10,11 +10,11 @@
   "recordings": [
     {
       "id": "latest",
-      "run": "/Users/jake/Meeting Transcripts/meeting--68b03b5a278897e877fc4ec8b2f12784/runs/487F2364-3579-4814-B06A-C4B3967DA074",
+      "run": "$SCRIBE_BENCHMARK_DATA_DIR/runs/latest/meeting--68b03b5a278897e877fc4ec8b2f12784/runs/487F2364-3579-4814-B06A-C4B3967DA074",
       "canonical_sha256": "61fa4b95ef8cd9106e8450d81b8a865a851d3671c3d46c1ec5f4240e801074ff",
       "references": {
-        "segments": "benchmark-files/Jake <> Neah/GroundTruth - Segements.json",
-        "paragraphs": "benchmark-files/Jake <> Neah/GroundTruth - paragraph.json"
+        "segments": "$SCRIBE_BENCHMARK_DATA_DIR/references/latest/GroundTruth - Segements.json",
+        "paragraphs": "$SCRIBE_BENCHMARK_DATA_DIR/references/latest/GroundTruth - paragraph.json"
       },
       "reference_sha256": {
         "segments": "02798ac0ba922bd0b12de0bde286291bfda783d27a3c06a706d86f4d0a33c532",
@@ -23,11 +23,11 @@
     },
     {
       "id": "cab",
-      "run": "/Users/jake/Development/Tooling/Scribe/benchmark-files/CAB/meeting--cecb678e89d2e0bc89c9687e1c980d5b/runs/C465C5EC-6EFF-4C43-A472-2EB2367BFA78",
+      "run": "$SCRIBE_BENCHMARK_DATA_DIR/runs/cab/meeting--cecb678e89d2e0bc89c9687e1c980d5b/runs/C465C5EC-6EFF-4C43-A472-2EB2367BFA78",
       "canonical_sha256": "9e7a1140737c0716400af2496e6d344ad35933e338332366f0e9d372dc40ed25",
       "references": {
-        "segments": "benchmark-files/CAB/BENCHMARK CALL - Transcrpt segments.json",
-        "paragraphs": "benchmark-files/CAB/BENCHMARK CALL - Paragraphs.json"
+        "segments": "$SCRIBE_BENCHMARK_DATA_DIR/references/cab/BENCHMARK CALL - Transcrpt segments.json",
+        "paragraphs": "$SCRIBE_BENCHMARK_DATA_DIR/references/cab/BENCHMARK CALL - Paragraphs.json"
       },
       "reference_sha256": {
         "segments": "cf9664ca8970c228360ae374870659826db4d4a0262bea702495a06166677eb5",

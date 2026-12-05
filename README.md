@@ -183,13 +183,17 @@ mise run version
 ```
 
 Review and commit that version change before releasing. Then copy `.env.example`
-to `.env`, add the installed Developer ID identity plus the Apple ID,
-app-specific password, and team ID used to create the `notarytool` profile.
+to `.env`, and add the Apple ID and app-specific password used to create the
+`notarytool` profile.
 Create `Scripts/release-inputs.local.env` from
-`Scripts/release-inputs.example.env` and fill in the reviewed artifact and
-notice paths. The guarded release command refuses a dirty worktree, configures
+`Scripts/release-inputs.example.env` and fill in the Developer ID identity,
+team ID, profile name, and reviewed artifact and notice paths. The guarded release command refuses a dirty worktree, configures
 the keychain profile, notarizes and validates the archive, then tags, pushes,
 and publishes the GitHub release:
+
+If upgrading an existing local inputs file, rename `DEVELOPER_TEAM_ID` to
+`APPLE_TEAM_ID` there. Move any signing identity, team ID, and profile settings
+from `.env` into that file; `.env` retains only the Apple account credentials.
 
 ```sh
 mise run release

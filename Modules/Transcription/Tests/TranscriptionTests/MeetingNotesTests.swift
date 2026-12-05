@@ -69,6 +69,7 @@ final class MeetingNotesTextTests: XCTestCase {
 
     func testStampsReadAsTimesAndSpeakAsWords() {
         XCTAssertEqual(MeetingNotesText.stampText(350_000), "05:50")
+        XCTAssertEqual(MeetingNotesText.stampText(350_999), TranscriptSpeakerTimeline.timeLabel(350_999, includeHours: false))
         XCTAssertEqual(MeetingNotesText.stampText(3_723_000), "1:02:03", "long recordings show hours")
         XCTAssertEqual(MeetingNotesText.stampText(nil), "--:--")
         XCTAssertEqual(MeetingNotesText.accessibilityLabel(350_000), "Note at 5 minutes, 50 seconds")
@@ -625,7 +626,7 @@ final class MeetingNotesLifecycleTests: XCTestCase {
             MeetingNote(text: "General note"),
         ])
         let map = try XCTUnwrap(RecordingTrimMap(ranges: [48_000..<96_000, 960_000..<1_008_000]))
-        var configuration: [String: ManifestJSONValue] = [:]
+        var configuration: [String: JSONValue] = [:]
         map.record(in: &configuration)
         let manifest = RecorderSessionManifest(
             sessionID: draft.recorderSessionID,

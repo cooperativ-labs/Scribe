@@ -138,12 +138,12 @@ struct TranscriptionModelInstallerTests {
         let suite = "ModelFolderTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: fixture.root, modelManifestURL: fixture.manifestURL)
+        let settings = ScribeSettings(defaults: defaults, modelManifestURL: fixture.manifestURL)
         #expect(settings.modelsFolderURL.path.hasSuffix("Library/Application Support/Scribe/Models"))
         settings.modelInstaller.cancel()
         settings.vocabularyInstaller.cancel()
         try settings.setModelsFolder(fixture.destination)
-        let relaunched = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: fixture.root, modelManifestURL: fixture.manifestURL)
+        let relaunched = ScribeSettings(defaults: defaults, modelManifestURL: fixture.manifestURL)
         #expect(relaunched.modelsFolderURL == fixture.destination.standardizedFileURL)
         relaunched.modelInstaller.cancel()
         relaunched.vocabularyInstaller.cancel()

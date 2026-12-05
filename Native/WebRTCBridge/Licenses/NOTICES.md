@@ -2,7 +2,7 @@
 
 Scribe links a pinned build of the WebRTC Audio Processing Module. This
 directory holds the licence and attribution files that must ship with the
-application (IMPLEMENTATION_PLAN.md section 5: "Include dependency notices and
+application (docs/plans/IMPLEMENTATION_PLAN.md section 5: "Include dependency notices and
 licenses in the app bundle"). Copy the whole directory into the bundle's
 resources; do not ship the library without it.
 

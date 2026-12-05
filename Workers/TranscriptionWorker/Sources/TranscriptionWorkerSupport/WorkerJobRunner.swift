@@ -1,8 +1,8 @@
 import ScribeInference
 @preconcurrency import AVFoundation
-import CryptoKit
 import Foundation
 import ScribeAppCore
+import ScribeFileHash
 
 /// Runs one transcription request as independently committed checkpoints.
 ///
@@ -51,7 +51,7 @@ public struct WorkerJobRunner: Sendable {
     /// error; no transcript-sized value is returned over stdout.
     public func run(
         requestID: String,
-        payload: [String: WorkerJSONValue],
+        payload: [String: JSONValue],
         isCancelled: @escaping CancellationCheck,
         emit: @escaping Emitter
     ) async {
@@ -79,7 +79,7 @@ public struct WorkerJobRunner: Sendable {
         } catch let cancellation as Cancellation {
             emit(WorkerEnvelope.error(requestID: requestID, code: "cancelled", message: cancellation.localizedDescription, details: .object([
                 "stage": .string(cancellation.afterStage),
-                "checkpointsPreserved": .bool(true),
+                "checkpointsPreserved": .boolean(true),
             ])))
         } catch let setup as ModelSetupError {
             emit(WorkerEnvelope.error(requestID: requestID, code: "model_setup_incomplete", message: setup.localizedDescription))
@@ -197,10 +197,11 @@ public struct WorkerJobRunner: Sendable {
     }
 
     private func stageResult(requestID: String, stage: String, status: String = "complete", resultURL: URL? = nil) -> WorkerEnvelope {
-        var payload: [String: WorkerJSONValue] = ["stage": .string(stage), "status": .string(status)]
+        var payload: [String: JSONValue] = ["stage": .string(stage), "status": .string(status)]
         if let resultURL {
             payload["resultPath"] = .string(resultURL.lastPathComponent)
-            payload["sha256"] = .string(sha256(of: resultURL))
+            let checksum = try? FileSHA256.hash(at: resultURL)
+            payload["sha256"] = .string(checksum?.digest ?? "unavailable")
         }
         return WorkerEnvelope(kind: .stageResult, requestID: requestID, payload: .object(payload))
     }
@@ -208,11 +209,6 @@ public struct WorkerJobRunner: Sendable {
     private func commit<T: Encodable>(_ value: T, to destination: URL) throws {
         let data = try JSONEncoder.workerCheckpoint.encode(value)
         try AtomicReplaceFileWriter().write(data, to: destination)
-    }
-
-    private func sha256(of url: URL) -> String {
-        guard let data = try? Data(contentsOf: url, options: [.mappedIfSafe]) else { return "unavailable" }
-        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     private func testPauseIfNeeded(_ job: Job) async throws {
@@ -238,7 +234,7 @@ private struct Job {
     let testStageDelayMilliseconds: Int
     let testCrashDuringStage: String?
 
-    init(payload: [String: WorkerJSONValue]) throws {
+    init(payload: [String: JSONValue]) throws {
         guard let sourcePath = payload["sourcePath"]?.stringValue else { throw WorkerJobRunner.Error.missingValue("sourcePath") }
         guard let runPath = payload["runDirectory"]?.stringValue else { throw WorkerJobRunner.Error.missingValue("runDirectory") }
         guard sourcePath.hasPrefix("/"), runPath.hasPrefix("/") else { throw WorkerJobRunner.Error.invalidPath("sourcePath and runDirectory must be absolute local paths.") }

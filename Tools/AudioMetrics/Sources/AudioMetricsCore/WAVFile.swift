@@ -1,6 +1,7 @@
 import Foundation
 
-/// A decoded PCM WAV file held as deinterleaved, normalized ``Double`` channels in -1...1.
+/// A decoded WAV file held as deinterleaved ``Double`` channels.
+/// Integer PCM is normalized and IEEE float samples retain their original range.
 public struct WAVFile: Sendable {
     public let sampleRate: Int
     public let channels: [[Double]]
@@ -45,6 +46,60 @@ public enum WAVError: Error, CustomStringConvertible {
 }
 
 extension WAVFile {
+    /// Writes interleaved 32-bit IEEE float samples without quantization.
+    public static func writeFloat32(channels: [[Float]], sampleRate: Int, to url: URL) throws {
+        try write(channels: channels, sampleRate: sampleRate, formatCode: 3, to: url) { $0.bitPattern }
+    }
+
+    /// Writes interleaved 16-bit PCM using the fixture generator's quantization.
+    public static func writePCM16(channels: [[Double]], sampleRate: Int, to url: URL) throws {
+        try write(channels: channels, sampleRate: sampleRate, formatCode: 1, to: url) { value in
+            let sample = max(-1, min(1, value))
+            return sample <= -1 ? Int16.min : Int16((sample * 32767).rounded())
+        }
+    }
+
+    private static func write<Sample, Encoded: FixedWidthInteger>(
+        channels: [[Sample]],
+        sampleRate: Int,
+        formatCode: UInt16,
+        to url: URL,
+        encode: (Sample) -> Encoded
+    ) throws {
+        guard let frameCount = channels.first?.count, channels.allSatisfy({ $0.count == frameCount }) else {
+            throw WAVError.unsupported("WAV requires at least one channel and equal frame counts")
+        }
+        let sampleWidth = MemoryLayout<Encoded>.size
+        let frameStride = channels.count * sampleWidth
+        guard sampleRate > 0, let blockAlign = UInt16(exactly: frameStride),
+              sampleRate <= Int(UInt32.max) / frameStride,
+              frameCount <= (Int(UInt32.max) - 36) / frameStride else {
+            throw WAVError.unsupported("Sample rate, channel count or data size exceeds RIFF/WAVE limits")
+        }
+        let byteCount = frameCount * frameStride
+
+        var data = Data()
+        data.reserveCapacity(44 + byteCount)
+        data.append(contentsOf: "RIFF".utf8)
+        data.appendLE(UInt32(36 + byteCount))
+        data.append(contentsOf: "WAVEfmt ".utf8)
+        data.appendLE(UInt32(16))
+        data.appendLE(formatCode)
+        data.appendLE(UInt16(channels.count))
+        data.appendLE(UInt32(sampleRate))
+        data.appendLE(UInt32(sampleRate * frameStride))
+        data.appendLE(blockAlign)
+        data.appendLE(UInt16(sampleWidth * 8))
+        data.append(contentsOf: "data".utf8)
+        data.appendLE(UInt32(byteCount))
+        for frame in 0..<frameCount {
+            for channel in channels {
+                data.appendLE(encode(channel[frame]))
+            }
+        }
+        try data.write(to: url, options: .atomic)
+    }
+
     public static func read(contentsOf url: URL) throws -> WAVFile {
         let bytes = [UInt8](try Data(contentsOf: url))
         let path = url.lastPathComponent
@@ -139,6 +194,13 @@ extension WAVFile {
         default:
             throw WAVError.unsupported("\(path) uses unsupported format \(formatCode) at \(bits) bits")
         }
+    }
+}
+
+private extension Data {
+    mutating func appendLE<T: FixedWidthInteger>(_ value: T) {
+        var littleEndian = value.littleEndian
+        Swift.withUnsafeBytes(of: &littleEndian) { append(contentsOf: $0) }
     }
 }
 

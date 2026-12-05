@@ -1,4 +1,5 @@
 import AppKit
+import Assist
 import Foundation
 import Platform
 import ScribeAppCore
@@ -369,12 +370,6 @@ enum LatchCommand {
 // MARK: - Finding the tools
 
 /// Finds `latch` and the coding agents on this Mac.
-///
-/// An application launched from Finder has a short, system `PATH`, and every
-/// agent worth offering installs somewhere else: a version manager, a user bin
-/// directory, Homebrew. Well-known locations are checked first because that
-/// costs nothing; only when something is still missing is the person's login
-/// shell asked, which is the one place that knows where their tools live.
 struct AgentToolLocator: Sendable {
     struct InstalledAgent: Sendable {
         let agent: TranscriptAgent
@@ -396,27 +391,15 @@ struct AgentToolLocator: Sendable {
         TranscriptAgent(id: "cursor-agent", displayName: "Cursor Agent", commandLabel: "cursor-agent"),
     ]
 
-    /// Checked before the login shell, most specific first.
-    static let searchDirectories = [
-        "~/.local/bin",
-        "/opt/homebrew/bin",
-        "/usr/local/bin",
-        "~/.bun/bin",
-        "~/.cargo/bin",
-        "/usr/bin",
-    ]
+    private let executableLocator: ExecutableLocator
+
+    init(executableLocator: ExecutableLocator = ExecutableLocator()) {
+        self.executableLocator = executableLocator
+    }
 
     func locate() async -> Tools {
         await Task.detached(priority: .userInitiated) {
-            var found: [String: URL] = [:]
-            let wanted = ["latch"] + Self.catalog.map(\.commandLabel)
-            for command in wanted {
-                if let url = Self.wellKnownURL(for: command) { found[command] = url }
-            }
-            let missing = wanted.filter { found[$0] == nil }
-            if !missing.isEmpty {
-                for (command, url) in Self.loginShellURLs(for: missing) { found[command] = url }
-            }
+            let found = executableLocator.locate(["latch"] + Self.catalog.map(\.commandLabel))
             return Tools(
                 latchURL: found["latch"],
                 agents: Self.catalog.compactMap { agent in
@@ -424,50 +407,6 @@ struct AgentToolLocator: Sendable {
                 }
             )
         }.value
-    }
-
-    private static func wellKnownURL(for command: String) -> URL? {
-        for directory in searchDirectories {
-            let url = URL(fileURLWithPath: (directory as NSString).expandingTildeInPath, isDirectory: true)
-                .appendingPathComponent(command)
-            if FileManager.default.isExecutableFile(atPath: url.path) { return url }
-        }
-        return nil
-    }
-
-    /// Asks a login shell where the remaining commands are. One shell answers
-    /// for all of them, and a shell that hangs or answers with something that
-    /// is not an executable file simply contributes nothing.
-    private static func loginShellURLs(for commands: [String]) -> [String: URL] {
-        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        let script = commands
-            .map { "printf '%s\\t%s\\n' \($0) \"$(command -v \($0) 2>/dev/null)\"" }
-            .joined(separator: "; ")
-
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: shell)
-        process.arguments = ["-lc", script]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        do {
-            try process.run()
-        } catch {
-            return [:]
-        }
-        let output = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-
-        var resolved: [String: URL] = [:]
-        for line in String(decoding: output, as: UTF8.self).split(separator: "\n") {
-            let parts = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
-            guard parts.count == 2, !parts[1].isEmpty else { continue }
-            let path = String(parts[1]).trimmingCharacters(in: .whitespaces)
-            guard path.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: path) else { continue }
-            resolved[String(parts[0])] = URL(fileURLWithPath: path)
-        }
-        return resolved
     }
 }
 

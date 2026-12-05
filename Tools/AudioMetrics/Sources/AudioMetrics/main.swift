@@ -3,6 +3,9 @@ import Foundation
 
 private let usageText = """
 Usage: audio-metrics --fixture DIRECTORY [--processed FILE] [options]
+       audio-metrics --wav-first-channel FILE
+
+The WAV mode writes the first channel as raw little-endian Float64 samples to stdout.
 
 Computes the implementation-plan section 8 audio-quality metrics for a processed microphone
 track against a generated fixture and its ground-truth sidecar, and writes a machine-readable
@@ -100,6 +103,17 @@ private func write(_ text: String, to handle: FileHandle) {
 }
 
 do {
+    let command = CommandLine.arguments.dropFirst()
+    if command.first == "--wav-first-channel" {
+        guard command.count == 2, let path = command.last else {
+            throw ToolError.usage("--wav-first-channel requires exactly one WAV path")
+        }
+        let wav = try WAVFile.read(contentsOf: URL(fileURLWithPath: path))
+        let samples = (wav.channels.first ?? []).map { $0.bitPattern.littleEndian }
+        try FileHandle.standardOutput.write(contentsOf: samples.withUnsafeBytes { Data($0) })
+        exit(0)
+    }
+
     let arguments = try parse()
     let report = try AudioMetricsAnalyzer.analyze(
         fixtureDirectory: arguments.fixture!,

@@ -164,6 +164,18 @@ public struct TranscriptionJob: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
+enum TranscriptionJobCodec {
+    static func encode(_ job: TranscriptionJob) throws -> Data {
+        try JSONEncoder.scribeManifest.encode(job)
+    }
+
+    static func decode(_ data: Data) throws -> TranscriptionJob {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(TranscriptionJob.self, from: data)
+    }
+}
+
 public enum TranscriptionCoordinatorError: Error, Sendable, Equatable {
     case unknownJob(UUID)
     case sourceSnapshotFailed(String)

@@ -1,4 +1,5 @@
 import Foundation
+import ScribeAppCore
 
 /// The versioned, source-relative transcript consumed by review and export features.
 public struct CanonicalTranscript: Codable, Sendable, Equatable, Identifiable {
@@ -20,7 +21,7 @@ public struct CanonicalTranscript: Codable, Sendable, Equatable, Identifiable {
     public let speakers: [TranscriptSpeaker]
     public let segments: [TranscriptSegment]
     public let subtitleCueMappings: [SubtitleCueMapping]?
-    public let processingOptions: [String: TranscriptJSONValue]
+    public let processingOptions: [String: JSONValue]
     public let engineRevisions: [String: String]
     public let warnings: [TranscriptWarning]
 
@@ -34,7 +35,7 @@ public struct CanonicalTranscript: Codable, Sendable, Equatable, Identifiable {
         speakers: [TranscriptSpeaker]? = nil,
         segments: [TranscriptSegment]? = nil,
         subtitleCueMappings: [SubtitleCueMapping]?? = nil,
-        processingOptions: [String: TranscriptJSONValue]? = nil
+        processingOptions: [String: JSONValue]? = nil
     ) -> CanonicalTranscript {
         CanonicalTranscript(
             schemaVersion: schemaVersion,
@@ -105,7 +106,7 @@ public struct CanonicalTranscript: Codable, Sendable, Equatable, Identifiable {
         speakers: [TranscriptSpeaker],
         segments: [TranscriptSegment],
         subtitleCueMappings: [SubtitleCueMapping]? = nil,
-        processingOptions: [String: TranscriptJSONValue] = [:],
+        processingOptions: [String: JSONValue] = [:],
         engineRevisions: [String: String] = [:],
         warnings: [TranscriptWarning] = []
     ) {
@@ -428,42 +429,9 @@ public struct TranscriptWarning: Codable, Sendable, Equatable {
     }
 }
 
-/// A JSON-safe value for persisted processing options without narrowing future option types.
-public enum TranscriptJSONValue: Codable, Sendable, Equatable {
-    case string(String)
-    case number(Double)
-    case boolean(Bool)
-    case array([TranscriptJSONValue])
-    case object([String: TranscriptJSONValue])
-    case null
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if container.decodeNil() { self = .null }
-        else if let value = try? container.decode(Bool.self) { self = .boolean(value) }
-        else if let value = try? container.decode(Double.self) { self = .number(value) }
-        else if let value = try? container.decode(String.self) { self = .string(value) }
-        else if let value = try? container.decode([TranscriptJSONValue].self) { self = .array(value) }
-        else { self = .object(try container.decode([String: TranscriptJSONValue].self)) }
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        switch self {
-        case .string(let value): try container.encode(value)
-        case .number(let value): try container.encode(value)
-        case .boolean(let value): try container.encode(value)
-        case .array(let value): try container.encode(value)
-        case .object(let value): try container.encode(value)
-        case .null: try container.encodeNil()
-        }
-    }
-}
-
 public enum CanonicalTranscriptCodec {
     public static func encode(_ transcript: CanonicalTranscript) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribePrettySorted
         return try encoder.encode(transcript)
     }
 

@@ -15,7 +15,7 @@ import pathlib
 import statistics
 import subprocess
 
-from benchmark import sha
+from wder import sha256
 from compare import assign, lexical, segments, legacy_sentence_segments
 
 
@@ -63,8 +63,8 @@ def main():
     a = p.parse_args()
     a.private_output.mkdir(parents=True, exist_ok=True)
     reference = json.loads(a.reference.read_text())
-    output = dict(schema_version=1, reference_sha256=sha(a.reference),
-                  asr_transcript_sha256=sha(a.transcript),
+    output = dict(schema_version=1, reference_sha256=sha256(a.reference),
+                  asr_transcript_sha256=sha256(a.transcript),
                   human_audio_annotation=False, held_out_accuracy_coverage=0, runs=[])
     for run in sorted(a.meetings.glob('*/runs/*')):
         if not (run/'words.json').exists():
@@ -100,7 +100,7 @@ def main():
             bench = diar['benchmark']
             row = dict(recording=run.parent.parent.name, reference_available=is_reference,
                        source_duration_seconds=canonical['source']['duration_ms']/1000,
-                       source_canonical_revision=canonical['revision'], source_canonical_sha256=sha(run/'canonical-transcript.json'),
+                       source_canonical_revision=canonical['revision'], source_canonical_sha256=sha256(run/'canonical-transcript.json'),
                        audio_sha256=bench['audio_sha256'], engine=engine, mode=mode,
                        revision=bench['revision'], binary_sha256=bench['binary_sha256'],
                        process_wall_seconds=round(bench['process_wall_seconds'], 3),

@@ -1,4 +1,5 @@
 import Foundation
+import ScribeAppCore
 
 /// Host-side copy of the worker's Parakeet adapter transcript.
 ///
@@ -89,8 +90,7 @@ public enum WorkerASRTranscriptCodec {
     }
 
     public static func encode(_ transcript: WorkerASRTranscript) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribePrettySorted
         return try encoder.encode(transcript)
     }
 }

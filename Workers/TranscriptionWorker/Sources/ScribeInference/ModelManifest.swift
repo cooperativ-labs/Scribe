@@ -1,5 +1,5 @@
-import CryptoKit
 import Foundation
+import ScribeFileHash
 
 public struct ModelManifest: Codable, Sendable {
     public struct Asset: Codable, Sendable {
@@ -72,15 +72,13 @@ public struct ModelManifest: Codable, Sendable {
                     continue
                 }
                 do {
-                    let data = try Data(contentsOf: fileURL, options: [.mappedIfSafe])
-                    if let expectedBytes = file.bytes, data.count != expectedBytes {
-                        failures.append(.init(assetID: asset.id, path: fileURL.path, reason: "size mismatch (expected \(expectedBytes), found \(data.count))"))
+                    let checksum = try file.sha256.map { _ in try FileSHA256.hash(at: fileURL) }
+                    let byteCount = try checksum?.byteCount ?? Int64(Data(contentsOf: fileURL, options: [.mappedIfSafe]).count)
+                    if let expectedBytes = file.bytes, byteCount != expectedBytes {
+                        failures.append(.init(assetID: asset.id, path: fileURL.path, reason: "size mismatch (expected \(expectedBytes), found \(byteCount))"))
                     }
-                    if let expectedSHA256 = file.sha256 {
-                        let actual = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-                        if actual != expectedSHA256.lowercased() {
-                            failures.append(.init(assetID: asset.id, path: fileURL.path, reason: "SHA-256 mismatch"))
-                        }
+                    if let expectedSHA256 = file.sha256, checksum?.digest != expectedSHA256.lowercased() {
+                        failures.append(.init(assetID: asset.id, path: fileURL.path, reason: "SHA-256 mismatch"))
                     }
                 } catch {
                     failures.append(.init(assetID: asset.id, path: fileURL.path, reason: "unreadable: \(error.localizedDescription)"))

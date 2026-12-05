@@ -38,7 +38,7 @@ private struct FakeTitleProvider: RecordingTitleProviding {
 private func makeSettings() throws -> (ScribeSettings, cleanup: () -> Void) {
     let suiteName = "MeetingDetectionTests-\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suiteName))
-    let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
+    let settings = ScribeSettings(defaults: defaults)
     return (settings, { defaults.removePersistentDomain(forName: suiteName) })
 }
 
@@ -120,7 +120,7 @@ private let slack = MeetingApplication.catalog.first { $0.id == "slack" }!
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let first = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
+        let first = ScribeSettings(defaults: defaults)
         first.setMeetingDetection(false, for: slack)
         first.meetingDetectionEnabled = false
         first.stopRecordingWhenMeetingEnds = true
@@ -129,7 +129,7 @@ private let slack = MeetingApplication.catalog.first { $0.id == "slack" }!
         #expect(first.addMeetingDomain("   ") == nil)
         first.removeMeetingDomain("meet.google.com")
 
-        let second = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
+        let second = ScribeSettings(defaults: defaults)
         #expect(!second.meetingDetectionEnabled)
         #expect(second.stopRecordingWhenMeetingEnds)
         #expect(!second.isMeetingDetectionEnabled(for: slack))
@@ -138,7 +138,7 @@ private let slack = MeetingApplication.catalog.first { $0.id == "slack" }!
 
         second.setMeetingDetection(true, for: slack)
         second.resetMeetingDomains()
-        let third = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
+        let third = ScribeSettings(defaults: defaults)
         #expect(third.isMeetingDetectionEnabled(for: slack))
         #expect(third.meetingDomains == ["meet.google.com"])
     }

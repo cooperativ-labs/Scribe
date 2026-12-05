@@ -17,13 +17,12 @@ public struct ResponsesClient: Sendable {
     }
 
     public func respond(model: String, instructions: String, input: String, timeout: TimeInterval = 60) async throws -> ResponsesResult {
-        var request = URLRequest(url: baseURL.appending(path: "responses"))
-        request.httpMethod = "POST"
-        request.timeoutInterval = timeout
-        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body(model: model, instructions: instructions, input: input))
+        let request = try URLRequest.streamingJSONPost(
+            url: baseURL.appending(path: "responses"),
+            body: body(model: model, instructions: instructions, input: input),
+            timeout: timeout,
+            headers: headers
+        )
         return try await transport.stream(request, decoder: ResponsesStreamDecoder(requestedModel: model))
     }
 

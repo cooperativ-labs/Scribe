@@ -142,7 +142,7 @@ public struct TranscriptReviewFile: Identifiable, Equatable, Sendable {
         }
         guard let transcript else { return jobState.displayName }
         var parts: [String] = []
-        if let date = Self.parsedDate(transcript.createdAt) {
+        if let date = TranscriptDate.parse(transcript.createdAt) {
             let formatter = DateFormatter()
             formatter.locale = locale
             formatter.timeZone = timeZone
@@ -157,20 +157,12 @@ public struct TranscriptReviewFile: Identifiable, Equatable, Sendable {
 
     /// When the transcript was made, the date the sidebar shows.
     public var createdDate: Date? {
-        transcript.flatMap { Self.parsedDate($0.createdAt) }
+        transcript.flatMap { TranscriptDate.parse($0.createdAt) }
     }
 
     /// Minutes and seconds with hours only past the hour: "42:17", "1:02:05".
     public static func lengthLabel(milliseconds: Int) -> String {
         TranscriptSpeakerTimeline.timeLabel(milliseconds, includeHours: milliseconds >= 3_600_000)
-    }
-
-    private static func parsedDate(_ text: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: text) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: text)
     }
 
     /// Replaces the stored transcript with a newer revision, keeping identity and job state.

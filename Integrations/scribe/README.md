@@ -75,8 +75,7 @@ CLI for that (see [ChatGPT and Claude web through your own tunnel](#chatgpt-and-
 `Scripts/build-app.sh` and `Scripts/package-app.sh` embed the package through
 `Scripts/embed-assistant-connector.sh` without npm. It runs after
 `Scripts/embed-mcp-helper.sh` and embeds the local plugin with the app's own
-`Contents/Helpers/scribe-mcp-launcher`. The app contains no Node relay CLI.
-The embedded package
+`Contents/Helpers/scribe-mcp-launcher`. The embedded package
 names the hosted relay, `https://scribe.ovld.ai/mcp`, so the tab's relay address
 defaults to it; set `SCRIBE_CONNECTOR_URL` to another relay's `/mcp` URL, or to
 an empty string for no default.
@@ -87,10 +86,16 @@ Node.js 22 or newer is required. From this directory:
 
 ```sh
 npm ci
+npm run build:swift
 npm test
 npm run build
 npm run package -- --launcher ../../Workers/ScribeMCP/.build/debug/scribe-mcp-launcher
 ```
+
+The Swift build requires Xcode. If you have prebuilt Swift executables, set
+`SCRIBE_MCP_BIN_DIR` to the directory containing `scribe-relay-test-client`,
+`scribe-mcp`, and `scribe-mcp-launcher`. The relay integration tests require
+`scribe-relay-test-client` and fail if it is missing.
 
 Tests use synthetic transcripts and the official MCP client across both
 transports. A marketplace-install test follows ChatGPT's path from the
@@ -98,12 +103,15 @@ packaged `mcp.json` URL through discovery, CIMD client identity, link-code
 consent, token exchange, profile and retrieval, refresh, and disconnect for
 two owners. They cover OAuth consent, PKCE, resource binding, RFC 9207 `iss`,
 token refresh and revocation, filesystem boundaries, edits, search and
-pagination. Relay tests run two linked Macs against one relay. They check that
+pagination. Relay tests run the app's Swift relay client against the hosted
+Node service locally, with separate libraries for two simulated Macs. They check that
 each token reads only its own owner's library, that link codes work once, that
 one Mac cannot answer another's calls, that unknown or widened calls are
 refused, and that the relay handles an offline Mac, grant revocation and
-unlink. No private
-meeting text is needed. `npm run build` bundles dependencies into `dist/cli.mjs`.
+unlink. The fixtures contain synthetic meeting text. `npm run build` bundles
+dependencies and the shared catalog into `dist/cli.mjs`. Build from the
+repository checkout so Swift's catalog is available. The resulting relay bundle
+does not need the Swift source tree at runtime.
 `npm run package -- --launcher <path>` writes:
 
 - `dist/packages/claude/plugins/scribe`, the [local plugin](#local-plugin-claude-code-codex-and-chatgpt-desktop-cursor)
@@ -123,12 +131,10 @@ using npm. Do not run
 Scribe.app ships the local server as a native helper, so a local plugin needs
 neither Node nor a copy of the server:
 
-- `Contents/Helpers/scribe-mcp` serves the same stdio MCP surface as
-  `node dist/cli.mjs stdio`: the same tools, input and output schemas, paging,
-  prompt, viewer resource and icon. It reads the library through Scribe's own
-  `TranscriptStore` (`Modules/Transcription`), within the same filesystem
-  boundary as `src/store.js`, honors `SCRIBE_TRANSCRIPTS_DIR` with the same
-  `~/Meeting Transcripts` default, and is read-only.
+- `Contents/Helpers/scribe-mcp` is the stdio server. It reads through Scribe's
+  own `TranscriptStore` (`Modules/Transcription`). Set
+  `SCRIBE_TRANSCRIPTS_DIR` to select a library. The default is
+  `~/Meeting Transcripts`.
 - `Contents/Helpers/scribe-mcp-launcher` is what plugin manifests run. At every
   start it finds Scribe.app through LaunchServices by bundle identifier
   (`com.scribe.app`), never a stored path, so moving or updating the app cannot
@@ -148,18 +154,17 @@ swift build && swift test
 SCRIBE_MCP_HELPER=.build/debug/scribe-mcp SCRIBE_TRANSCRIPTS_DIR=… .build/debug/scribe-mcp-launcher
 ```
 
-`test/conformance.test.js` drives both servers with the official MCP client
-over stdio against one synthetic library, the Swift one through the launcher
-on a `PATH` without Node, and requires identical tool lists, schemas, prompts,
-resources and results. It runs whenever `Workers/ScribeMCP/.build/debug` holds
-both executables (or `SCRIBE_MCP_BIN_DIR` names a directory that does), and is
-skipped otherwise, so build the Swift package before relying on `npm test`.
+[Swift's `tools.json`](../../Workers/ScribeMCP/Sources/ScribeMCPCore/Resources/tools.json)
+is the source for tool names, descriptions, metadata, and input and output
+schemas. The Swift helper embeds it. The Node HTTP server publishes the same
+definitions with OAuth metadata and derives its runtime validators from the
+JSON Schema. The catalog also defines `scribe_profile`, which is available
+only over authenticated HTTP.
 
-**The Node `stdio` command is now for development only.** It remains the quick
-way to try a change to the tools before porting it, and the conformance test
-keeps it honest, but installed plugins run the launcher. Change both
-servers together, including `Workers/ScribeMCP/Sources/ScribeMCPCore/Resources/tools.json`,
-which holds the tool definitions exactly as the Node server lists them.
+`npm test` includes the Swift launcher and Node HTTP catalog conformance
+checks. For these checks alone, run `npm run test:conformance`. Both commands
+fail if the Swift helper or launcher is missing. Build them with
+`npm run build:swift` or point `SCRIBE_MCP_BIN_DIR` at a prebuilt directory.
 
 ## Local plugin (Claude Code, Codex and ChatGPT desktop, Cursor)
 
@@ -204,8 +209,12 @@ launcher inside the tree under those rules; and that the Codex manifest, read
 back in Agent Plugins form, validates against the Agent Plugins 1.0.0 schema
 (`test/schemas/`) and OpenAI's listing limits.
 
-A launcher is required. The app build copies checked-in plugin manifests from
-`local-plugin-template/` and checks them against package output in the Node suite.
+A launcher is required. The plugin and marketplace manifests are checked in
+under `local-plugin-template/`; edit them there. The app build and
+`npm run package` both copy those files, so the app build needs no npm. The Node
+suite checks that the package matches them and that the manifests agree on name
+and version. The Codex server is named `scribe-local` so it cannot collide with
+a Scribe Relay server configured as `scribe`.
 
 Scribe's Settings → Assistants → **On this Mac** installs, updates and removes
 it for each harness (see [From the Scribe app](#from-the-scribe-app)). To
@@ -226,8 +235,8 @@ cp -R dist/packages/claude/plugins/scribe ~/.cursor/plugins/local/scribe
 Restart the harness and check that `scribe` is connected (`/mcp` in Claude
 Code, `codex mcp list`, Cursor's MCP settings). Ask for your most recent
 transcript or use the `scribe-transcripts` skill. For a temporary Claude Code
-session from a checkout, `claude --plugin-dir /absolute/path/to/Scribe/Integrations/scribe`
-is a development-only Node server path.
+session, pass the packaged plugin directory with
+`claude --plugin-dir "$PWD/dist/packages/claude/plugins/scribe"`.
 
 Overlord's marketplace keeps a copy of this plugin at
 `Overlord/marketplace/plugins/scribe`. Regenerate it from this package
@@ -273,8 +282,11 @@ individual grants for callers using it directly.
 
 ## ChatGPT and Claude web through your own tunnel
 
-To avoid a shared relay, run the bridge yourself. The Mac must stay awake and
-the bridge must keep running. Remote clients cannot read a localhost URL.
+To run your own bridge, keep the Mac awake and the bridge running.
+The bridge uses the Swift MCP helper from `/Applications/Scribe.app` for each
+transcript request. For another installation or a checkout build, set
+`SCRIBE_MCP_HELPER` to the absolute path of its executable `scribe-mcp`.
+Remote clients need a public HTTPS URL.
 Provide an HTTPS reverse proxy or tunnel to `127.0.0.1:8766`, and preserve the
 public `Host` header. For a development tunnel, for example, `ngrok http 8766`
 produces an HTTPS origin.
@@ -350,7 +362,7 @@ reconnecting.
 Packaging validates the result: schema fields, `./` asset paths inside the
 plugin, a remote HTTPS `/mcp` server with no embedded headers, skill front
 matter, and no app ID. The same `--url` writes `connector.json` into the Claude
-package, so the bundled CLI and Scribe's Settings default to the same relay.
+package so Scribe's Settings default to the relay named by the ChatGPT package.
 Omit `--url` and neither is produced. The link and listing URLs are optional;
 unset ones are left out.
 
@@ -435,8 +447,8 @@ whose link code was entered. Run one process per state directory.
 State is stored in mode-0600 `oauth-state.json` beside the owner key. Access and
 refresh tokens are hashed; registered confidential-client credentials, when
 used, are private state. Back up and protect that directory as credentials. On
-the relay, the owner revokes from the Mac (`revoke`, `unlink`, or the Settings
-buttons), and this takes effect on the next request. For the self-hosted bridge,
+the relay, the owner uses **Disconnect All Assistants** or **Unlink This Mac**
+in Scribe's Settings, and this takes effect on the next request. For the self-hosted bridge,
 to disconnect every client, stop the bridge, remove `oauth-state.json`, then
 restart and reconnect clients. Rotate the owner key separately if it was exposed.
 Client-side disconnect may not call revocation; deleting server state is the
@@ -448,11 +460,11 @@ Configuration:
 | Variable | Default / purpose |
 | --- | --- |
 | `SCRIBE_TRANSCRIPTS_DIR` | `~/Meeting Transcripts` |
+| `SCRIBE_MCP_HELPER` | Override the Swift helper executable for the self-hosted bridge or launcher |
 | `SCRIBE_MCP_STATE_DIR` | `~/Library/Application Support/Scribe/MCP` |
 | `SCRIBE_MCP_PORT` | `8766` (loopback only) |
 | `SCRIBE_PUBLIC_URL` | Required canonical HTTPS origin for `http` and `relay` |
 | `SCRIBE_OAUTH_REDIRECT_URIS` | JSON array of exact approved OAuth callback URLs (required for `http`; `relay` defaults to ChatGPT's and Claude's stable callbacks) |
-| `SCRIBE_RELAY_URL` | Relay origin for `connect` and `link` when it is not given as an argument |
 | `SCRIBE_RELAY_STATE_DIR`, `SCRIBE_BIND_HOST`, `SCRIBE_TRUST_PROXY` | Relay operation; see docs/remote-access.md |
 | `SCRIBE_REVIEWER_CODE`, `OPENAI_APPS_CHALLENGE`, `SCRIBE_PUBLISHER`, `SCRIBE_CONTACT_EMAIL` | Plugins Directory review; see docs/directory-submission.md |
 
@@ -474,7 +486,7 @@ After installing in each real client:
    errors. Confirm the model can work without widget support in Claude Code.
 5. Deny OAuth once, reconnect successfully, then disconnect/revoke and confirm
    the old token cannot read transcripts.
-6. Through the relay: link two Macs (or two state directories). Confirm each
+6. Through the relay, link two Macs from Scribe's Settings. Confirm each
    assistant sees only the library whose link code approved it. Put one Mac to
    sleep and confirm the "not connected" error. Unlink it and confirm that
    its connections stop.

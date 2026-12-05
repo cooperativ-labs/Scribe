@@ -221,9 +221,7 @@ public struct TranscriptStore: Sendable {
         )
         try CanonicalTranscriptValidator.validate(combined.transcript)
 
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribeManifest
 
         let previous = first.run.job
         let sourceURL = meeting.appending(path: snapshotName)
@@ -255,7 +253,7 @@ public struct TranscriptStore: Sendable {
             updatedAt: now,
             vocabularySnapshot: previous.vocabularySnapshot
         )
-        try writer.write(try encoder.encode(job), to: stagedRun.appending(path: "job.json"))
+        try writer.write(try TranscriptionJobCodec.encode(job), to: stagedRun.appending(path: "job.json"))
         try writer.write(try CanonicalTranscriptCodec.encode(combined.transcript), to: stagedRun.appending(path: TranscriptRunArtifact.canonicalTranscript))
         if !combined.suggestions.isEmpty {
             let record = SpeakerRecognitionRecord(
@@ -337,7 +335,7 @@ public struct TranscriptStore: Sendable {
         )) ?? []
         return contents.compactMap { runDirectory in
             guard let data = try? Data(contentsOf: runDirectory.appending(path: "job.json")),
-                  let job = try? Self.decodeJob(data) else { return nil }
+                  let job = try? TranscriptionJobCodec.decode(data) else { return nil }
             return StoredTranscriptRun(job: job, transcript: transcript(forRunAt: runDirectory))
         }
     }
@@ -363,12 +361,6 @@ public struct TranscriptStore: Sendable {
 
     /// The worker's decoded copy of the source, written into each run directory.
     static let preparedAudioFileName = "prepared.wav"
-
-    private static func decodeJob(_ data: Data) throws -> TranscriptionJob {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(TranscriptionJob.self, from: data)
-    }
 }
 
 public enum TranscriptStoreError: LocalizedError, Equatable, Sendable {
@@ -462,7 +454,7 @@ public extension TranscriptStore {
                 // identity, since historical stores name the directory differently.
                 guard UUID(uuidString: entry) != nil,
                       let jobData = Self.readConfined("\(folder)/\(entry)/job.json", root: root, limit: maximumFileBytes),
-                      let job = try? Self.decodeJob(jobData),
+                      let job = try? TranscriptionJobCodec.decode(jobData),
                       let data = Self.readConfined("\(folder)/\(entry)/\(TranscriptRunArtifact.canonicalTranscript)", root: root, limit: maximumFileBytes),
                       let transcript = transcriptCache.transcript(decoding: data, from: "\(folder)/\(entry)") else {
                     skipped += 1

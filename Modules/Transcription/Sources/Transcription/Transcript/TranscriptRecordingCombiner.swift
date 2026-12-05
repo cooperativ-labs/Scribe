@@ -1,4 +1,5 @@
 import Foundation
+import ScribeAppCore
 
 /// Joins the transcripts of two recordings of the same call into one, as if
 /// the second had been recorded straight after the first.
@@ -301,7 +302,7 @@ public enum TranscriptRecordingCombiner {
         return .complete
     }
 
-    private static func part(_ source: TranscriptSource, offsetMs: Int, transcriptID: String) -> TranscriptJSONValue {
+    private static func part(_ source: TranscriptSource, offsetMs: Int, transcriptID: String) -> JSONValue {
         .object([
             "transcript_id": .string(transcriptID),
             "filename": .string(source.filename),

@@ -1,14 +1,15 @@
 # capture-coexistence
 
 The capture-coexistence gate for
-[TRANSCRIPTION_IMPLEMENTATION_PLAN.md](../../TRANSCRIPTION_IMPLEMENTATION_PLAN.md)
+[docs/plans/TRANSCRIPTION_IMPLEMENTATION_PLAN.md](../../docs/plans/TRANSCRIPTION_IMPLEMENTATION_PLAN.md)
 section 11: *no additional capture gaps in a controlled two-hour recording test
 with queued transcription; enforce recording priority if resource contention
 appears.*
 
 It drives the shipping objects, not copies of them:
 
-- `SessionStore` archives real CAF segments through the real timeline journal.
+- `SessionStore` archives real CAF segments through the real timeline journal in
+  the same meeting library used by the transcription store.
 - `ProcessingQueue` is the real `ProcessingScheduler`.
 - `TranscriptionCoordinator` asks that scheduler for permission exactly as
   `TranscriptionHostService` does in the app, and its host stages —

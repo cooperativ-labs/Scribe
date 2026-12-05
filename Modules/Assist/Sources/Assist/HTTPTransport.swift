@@ -75,6 +75,21 @@ extension HTTPURLResponse {
     }
 }
 
+extension URLRequest {
+    /// A JSON POST whose answer is read as server-sent events. `headers` are
+    /// applied first, so they cannot replace `Content-Type` or `Accept`.
+    static func streamingJSONPost(url: URL, body: [String: Any], timeout: TimeInterval = 60, headers: [String: String] = [:]) throws -> URLRequest {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = timeout
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+}
+
 /// Reads one wire format's server-sent events into a result.
 protocol StreamDecoder {
     associatedtype Output

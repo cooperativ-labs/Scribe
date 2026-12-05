@@ -138,7 +138,7 @@ try canceller.processCaptureBlock(captureBlock, into: &cleanedBlock)
 let metrics = canceller.metrics()
 ```
 
-Defaults follow IMPLEMENTATION_PLAN.md section 5: 48 kHz, stereo render input,
+Defaults follow docs/plans/IMPLEMENTATION_PLAN.md section 5: 48 kHz, stereo render input,
 mono capture, AEC3 on, and automatic gain control and noise suppression off, so
 that a measured change in the capture signal is attributable to AEC3 alone.
 

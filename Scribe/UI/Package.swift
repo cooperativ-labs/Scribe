@@ -17,7 +17,7 @@ let package = Package(
     targets: [
         .target(
             name: "ScribeUI",
-            dependencies: ["Platform", .product(name: "ScribeMCPCore", package: "ScribeMCP"), .product(name: "Vocabulary", package: "Vocabulary"), .product(name: "Dictation", package: "Dictation"), .product(name: "Assist", package: "Assist")]
+            dependencies: ["Platform", .product(name: "ScribeFileHash", package: "Platform"), .product(name: "ScribeMCPCore", package: "ScribeMCP"), .product(name: "Vocabulary", package: "Vocabulary"), .product(name: "Dictation", package: "Dictation"), .product(name: "Assist", package: "Assist")]
         ),
         .testTarget(name: "ScribeUITests", dependencies: [
             "ScribeUI", "Platform",

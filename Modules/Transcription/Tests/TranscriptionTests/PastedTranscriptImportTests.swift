@@ -62,6 +62,29 @@ final class PastedTranscriptImportTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
     }
 
+    func testImportWritesSortedJobJSONAndReloadsLegacyCompactJSON() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = TranscriptStore(storeDirectoryURL: root)
+        let imported = try StoredPastedTranscriptImporter(store: store)
+            .importTranscript(sample, format: .fireflies, title: "Introductions")
+        let run = try XCTUnwrap(store.runs().first)
+        let jobURL = run.runDirectoryURL.appending(path: "job.json")
+        let written = try Data(contentsOf: jobURL)
+        let formatted = String(decoding: written, as: UTF8.self)
+        XCTAssertTrue(formatted.hasPrefix("{\n  \"checkpoints\""))
+        XCTAssertEqual(written, try TranscriptionJobCodec.encode(run.job))
+
+        let legacyEncoder = JSONEncoder()
+        legacyEncoder.dateEncodingStrategy = .iso8601
+        let legacy = try legacyEncoder.encode(run.job)
+        XCTAssertFalse(legacy.contains(0x0A))
+        try legacy.write(to: jobURL)
+
+        let reloaded = TranscriptStore(storeDirectoryURL: root).latestRunPerSource().map(TranscriptReviewFile.init)
+        XCTAssertEqual(reloaded, [imported])
+    }
+
     @MainActor
     func testImportPersistsReloadsSelectsAndRoutesToAgentWithoutAudio() async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

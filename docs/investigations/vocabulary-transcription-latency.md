@@ -166,7 +166,7 @@ cat > "$probe_dir/vocabulary.json" <<'JSON'
 {"revision":"synthetic-v1","terms":[{"text":"Livmarli","aliases":["Liv Marley","live Marley","live marly","Liv mar lee"]},{"text":"Cooperativ","aliases":["cooperative"]},{"text":"Neah","aliases":["Nia","near"]}]}
 JSON
 products=build/release/swiftpm/TranscriptionWorker/out/Products/Release
-python3 Scripts/benchmark-vocabulary-latency.py \
+python3 Tools/VocabularyBenchmarks/benchmark-vocabulary-latency.py \
   --worker "$products/TranscriptionWorker" \
   --manifest Workers/TranscriptionWorker/model_manifest.json \
   --models Workers/TranscriptionWorker/models \
@@ -194,7 +194,7 @@ swiftc -O -parse-as-library \
   -I "$worker_build/checkouts/FluidAudio/Sources/MachTaskSelfWrapper/include" \
   -I "$worker_build/artifacts/fluidaudio/NemoTextProcessing/NemoTextProcessing.xcframework/macos-arm64_x86_64/Headers/CNemoTextProcessing" \
   -module-cache-path "$probe_dir/module-cache" \
-  Scripts/benchmark-vocabulary-setup.swift \
+  Tools/VocabularyBenchmarks/benchmark-vocabulary-setup.swift \
   "$products/FluidAudio.o" "$products/ScribeInference.o" \
   "$products/FastClusterWrapper.o" "$products/MachTaskSelfWrapper.o" \
   -L "$products" -ltext_processing_rs -lc++ -o "$probe_dir/setup-probe"

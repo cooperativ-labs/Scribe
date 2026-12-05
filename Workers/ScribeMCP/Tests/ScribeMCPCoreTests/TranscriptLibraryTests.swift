@@ -42,8 +42,8 @@ struct TranscriptLibraryTests {
                 source: TranscriptSource(filename: "planning.wav", durationMs: 60_000, checksum: "sha"), language: "en",
                 languageSource: .detected,
                 speakers: [TranscriptSpeaker(id: "speaker_1", identityAssignment: .manual, labelSnapshot: "Updated name")],
-                segments: [TranscriptSegment(id: "segment_1", speakerID: "speaker_1", speakerLabel: "Old name", startMs: 1000,
-                                             endMs: 2000, text: text, overlap: false, timingQuality: .asrWord)]))
+                segments: [TranscriptSegment(id: "segment_1", speakerID: "speaker_1", speakerLabel: "Old name", startMs: 1_500,
+                                             endMs: 2_999, text: text, overlap: false, timingQuality: .asrWord)]))
         }
     }
 
@@ -82,10 +82,10 @@ struct TranscriptLibraryTests {
         #expect(try list(library) { $0.query = "[query]" }["total"] == .int(1))
         #expect(try list(library) { $0.query = "UPDATED NAME" }["total"] == .int(2))
         #expect(try list(library) { $0.query = "Old transcript" }["total"] == .int(0))
-        #expect(try list(library) { $0.before = TranscriptLibrary.parseDate("2026-09-20T10:00:00Z") }["total"] == .int(1))
+        let cutoff = try #require(TranscriptDate.parse("2026-09-20T10:00:00Z"))
+        #expect(try list(library) { $0.before = cutoff }["total"] == .int(1))
         let result = try get(library, current.id)
-        #expect(result["text"]?.stringValue?.contains("00:00:01") == true)
-        #expect(result["text"]?.stringValue?.contains("Updated name") == true)
+        #expect(result["text"] == .string("[00:00:01–00:00:02] Updated name: Literal [query] ships Friday."))
         let encoded = ScribeServer.json(.object(result))
         #expect(!encoded.contains("Old name") && !encoded.contains("planning.wav") && !encoded.contains("must/not"))
     }
@@ -144,6 +144,8 @@ struct TranscriptLibraryTests {
             try ScribeServer.call(name, arguments: arguments, library: library)
         }
         #expect(try call("scribe_recent_transcripts", ["limit": 1.0]).objectValue?["total"] == .int(1))
+        #expect(try call("scribe_recent_transcripts", ["after": "2026-09-20T12:00:00.001+02:00"]).objectValue?["total"] == .int(0))
+        #expect(try call("scribe_recent_transcripts", ["after": "2026-09-20T12:00:00.000+02:00"]).objectValue?["total"] == .int(1))
         #expect(try call("scribe_search_transcripts", ["query": "  friday  "]).objectValue?["total"] == .int(1))
         #expect(try call("fetch", ["id": .string(run.id.uppercased())]).objectValue?["id"] == .string(run.id))
         for (name, arguments) in [("scribe_recent_transcripts", ["limit": 51]), ("scribe_recent_transcripts", ["offset": 1.5] as [String: Value]),
@@ -159,11 +161,14 @@ struct TranscriptLibraryTests {
         let library = fixture.library
         #expect(ScribeServer.relayAnswer(method: "list", args: [:], library: library)["result"]?.objectValue?["total"] == 1)
         #expect(ScribeServer.relayAnswer(method: "get", args: ["id": .string(run.id)], library: library)["result"]?.objectValue?["text"]?.stringValue?.contains("Friday") == true)
-        for (method, args) in [("delete", [:]), ("list", ["root": "/"]), ("list", ["limit": 5000]),
+        for (method, args) in [("delete", [:]), ("constructor", [:]), ("snapshot", [:]),
+                               ("list", ["root": "/"]), ("list", ["limit": 5000]),
                                ("get", ["id": "../../etc/passwd"])] as [(String, [String: Value])] {
             let answer = ScribeServer.relayAnswer(method: method, args: args, library: library)
             #expect(answer["error"] != nil && answer["result"] == nil)
         }
+        let stale = ScribeServer.relayAnswer(method: "get", args: ["id": .string(run.id), "revision": 7], library: library)
+        #expect(stale["error"]?.stringValue?.contains("changed") == true && stale["result"] == nil)
     }
 
     @Test func notesAreReturnedApartFromThePagedTextAndMatchedByNote() throws {

@@ -104,16 +104,16 @@ public actor DictationEngine {
     }
 
     /// Only text and aliases cross to the helper; notes stay in the library.
-    static func warmPayload(_ snapshot: VocabularySnapshot) -> [String: WorkerJSONValue] {
+    static func warmPayload(_ snapshot: VocabularySnapshot) -> [String: JSONValue] {
         guard !snapshot.isEmpty else { return [:] }
-        var vocabulary: [String: WorkerJSONValue] = [
+        var vocabulary: [String: JSONValue] = [
             "terms": .array(snapshot.terms.map { .object(["text": .string($0.text), "aliases": .array($0.aliases.map { .string($0) })]) }),
         ]
         if let revision = snapshot.revision { vocabulary["revision"] = .string(revision) }
         return ["vocabulary": .object(vocabulary)]
     }
 
-    private func recordWarm(_ response: [String: WorkerJSONValue], snapshot: VocabularySnapshot, pid: Int32?) {
+    private func recordWarm(_ response: [String: JSONValue], snapshot: VocabularySnapshot, pid: Int32?) {
         let booster = response["vocabularyBooster"]?.objectValue
         if let readiness = booster?["readiness"]?.stringValue {
             boosterReadiness = readiness
@@ -247,7 +247,7 @@ public actor DictationEngine {
             await endRequest()
             throw WorkerFailure(code: "worker_unavailable", message: "Dictation helper is unavailable.")
         }
-        var payload: [String: WorkerJSONValue] = [
+        var payload: [String: JSONValue] = [
             "vocabularyPath": .string("vocabulary.json"),
             "audioPath": .string(audioURL.path),
             "runDirectory": .string(runDirectoryURL.path),
@@ -286,7 +286,7 @@ public actor DictationEngine {
         }
     }
 
-    private func recordDictation(_ response: [String: WorkerJSONValue], snapshot: VocabularySnapshot, worker: WorkerClient) async {
+    private func recordDictation(_ response: [String: JSONValue], snapshot: VocabularySnapshot, worker: WorkerClient) async {
         let booster = response["vocabularyBooster"]?.objectValue
         let readiness = booster?["readiness"]?.stringValue
         let source = booster?["source"]?.stringValue

@@ -2,7 +2,7 @@
 
 `audio-metrics` measures a processed microphone track against a synthetic fixture and its
 `ground-truth.json` sidecar, and prints a machine-readable JSON report whose `gates` block maps
-directly onto the [implementation plan](../../IMPLEMENTATION_PLAN.md) section 8 table. It has no
+directly onto the [implementation plan](../../docs/plans/IMPLEMENTATION_PLAN.md) section 8 table. It has no
 dependencies beyond the Swift standard library and Foundation, and reads 8/16/24/32-bit PCM and
 32/64-bit float WAV files.
 

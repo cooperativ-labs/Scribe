@@ -60,7 +60,7 @@ final class WorkerIntegrationTests: XCTestCase {
         try await client.startRun(.init(
             sourceURL: try fixtureURL(),
             runDirectoryURL: runDirectory,
-            additionalOptions: ["testMode": .bool(true), "testStageDelayMilliseconds": .number(3_000)]
+            additionalOptions: ["testMode": .boolean(true), "testStageDelayMilliseconds": .number(3_000)]
         ))
 
         var sawPrepare = false
@@ -90,7 +90,7 @@ final class WorkerIntegrationTests: XCTestCase {
     func testARealWorkerFailureLeavesTheJobRetryableFromItsCompletedStage() async throws {
         // The helper's guarded crash hook leaves abruptly part-way through the
         // transcription stage, after the prepare checkpoint is committed.
-        let runner = try makeStageRunner(additionalRunOptions: ["testMode": .bool(true), "testCrashDuringStage": .string("transcribe")])
+        let runner = try makeStageRunner(additionalRunOptions: ["testMode": .boolean(true), "testCrashDuringStage": .string("transcribe")])
         let store = root.appending(path: "Meeting Transcripts", directoryHint: .isDirectory)
         let coordinator = try TranscriptionCoordinator(configuration: .init(transcriptStoreURL: store), stageRunner: runner)
         let job = try await coordinator.enqueue(.init(sourceURL: try fixtureURL(), modelProfileID: "parakeet-v3"))
@@ -112,7 +112,7 @@ final class WorkerIntegrationTests: XCTestCase {
     // MARK: - Helpers
 
     private func makeStageRunner(
-        additionalRunOptions: [String: WorkerJSONValue] = ["testMode": .bool(true)]
+        additionalRunOptions: [String: JSONValue] = ["testMode": .boolean(true)]
     ) throws -> WorkerStageRunner {
         WorkerStageRunner(
             configuration: .init(

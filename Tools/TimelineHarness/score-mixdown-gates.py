@@ -33,29 +33,9 @@ CONVERGENCE_SECONDS = 2.0
 SAMPLE_RATE = 48000
 
 
-def read_wav_mono(path):
-    with open(path, "rb") as handle:
-        data = handle.read()
-    index, channels, bits, payload = 12, 1, 16, b""
-    while index + 8 <= len(data):
-        chunk = data[index:index + 4]
-        size = struct.unpack("<I", data[index + 4:index + 8])[0]
-        if chunk == b"fmt ":
-            channels = struct.unpack("<H", data[index + 10:index + 12])[0]
-            bits = struct.unpack("<H", data[index + 22:index + 24])[0]
-        elif chunk == b"data":
-            payload = data[index + 8:index + 8 + size]
-            break
-        index += 8 + size + (size & 1)
-    if bits == 16:
-        frames = len(payload) // (2 * channels)
-        samples = struct.unpack("<%dh" % (frames * channels), payload[:frames * channels * 2])
-        return [samples[i * channels] / 32768.0 for i in range(frames)]
-    if bits == 32:
-        frames = len(payload) // (4 * channels)
-        samples = struct.unpack("<%df" % (frames * channels), payload[:frames * channels * 4])
-        return [samples[i * channels] for i in range(frames)]
-    raise SystemExit("unsupported WAV bit depth %d in %s" % (bits, path))
+def read_first_channel(metrics, path):
+    samples = subprocess.check_output([metrics, "--wav-first-channel", path])
+    return struct.unpack("<%dd" % (len(samples) // 8), samples)
 
 
 def energy_db(samples):
@@ -212,7 +192,7 @@ def score_synthetic(work, metrics, fixtures):
     return failures
 
 
-def score_real(work):
+def score_real(work, metrics):
     try:
         with open("%s/real.json" % work) as handle:
             cases = json.load(handle)["cases"]
@@ -230,8 +210,8 @@ def score_real(work):
             failures.append(case["case"])
             continue
         lead = case.get("microphoneLeadFrames", 0)
-        source = read_wav_mono("%s/microphone.wav" % case["fixtureDirectory"])
-        cleaned = read_wav_mono(case["cleanedMicrophone"])[lead:]
+        source = read_first_channel(metrics, "%s/microphone.wav" % case["fixtureDirectory"])
+        cleaned = read_first_channel(metrics, case["cleanedMicrophone"])[lead:]
         count = min(len(source), len(cleaned))
         before = energy_db(source[skip:count])
         after = energy_db(cleaned[skip:count])
@@ -242,7 +222,7 @@ def score_real(work):
             f"{'n/a' if delay is None else '%7.2f' % (delay / 48.0)}  {cell(before, 8, 2)}  {cell(after, 9, 2)}  {cell(change, 9, 2)}"
         )
         if case["delaySamples"] is not None:
-            reference = read_wav_mono("%s/system.wav" % case["fixtureDirectory"])
+            reference = read_first_channel(metrics, "%s/system.wav" % case["fixtureDirectory"])
             # Microphone sample i lines up with reference sample i + lead - delay.
             shift = lead - case["delaySamples"]
             before_corr = reference_correlation(reference, source, shift, skip)
@@ -267,7 +247,7 @@ def score_real(work):
 
 
 def main(work, metrics, fixtures="Tests/Fixtures/Generated"):
-    failures = score_synthetic(work, metrics, fixtures) + score_real(work)
+    failures = score_synthetic(work, metrics, fixtures) + score_real(work, metrics)
     print()
     print("gates: echo-energy reduction >= 20 dB after convergence on far-end-reaching cases;")
     print("       local-speech level change < 1 dB on near-end-only cases; every published mix")

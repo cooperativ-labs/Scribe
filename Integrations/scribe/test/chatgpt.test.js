@@ -48,7 +48,7 @@ async function install(relay, mac, { clientID = CHATGPT_CLIENT_METADATA, callbac
   assert.equal(page.headers.get('referrer-policy'), 'same-origin');
   assert.match(html, new RegExp(`<h1>Connect ${name} to Scribe</h1>`));
   assert.match(html, /No link code yet\?/);
-  const { code: linkCode } = await mac.account.linkCode();
+  const linkCode = await mac.linkCode();
   const approved = await fetch(relay.origin + '/consent', { method: 'POST', redirect: 'manual', headers: { Origin: relay.origin },
     body: new URLSearchParams({ request: html.match(/name="request" value="([^"]+)"/)[1], decision: 'allow', link_code: linkCode }) });
   const callback = new URL(approved.headers.get('location'));
@@ -96,7 +96,7 @@ test('a marketplace install reaches each owner library through the packaged endp
   const bobProfile = (await bobChat.callTool({ name: 'scribe_profile', arguments: {} })).structuredContent;
   assert.match(aliceProfile.id, /^[0-9a-f]{32}$/);
   assert.notEqual(aliceProfile.id, bobProfile.id);
-  assert.ok(!aliceProfile.id.includes(alice.account.linked().owner_id), 'the profile ID does not reveal the owner ID');
+  assert.ok(!aliceProfile.id.includes(alice.linked.owner_id), 'the profile ID does not reveal the owner ID');
 
   // Retrieval: each install reads only its own owner's library.
   const recent = await aliceChat.callTool({ name: 'scribe_recent_transcripts', arguments: {} });
@@ -110,15 +110,15 @@ test('a marketplace install reaches each owner library through the packaged endp
     refresh_token: aliceTokens.refresh_token, resource: relay.origin + '/mcp' })).json();
   const again = await connectClient(t, relay, refreshed.access_token);
   assert.equal((await again.callTool({ name: 'scribe_profile', arguments: {} })).structuredContent.id, aliceProfile.id);
-  assert.equal((await alice.account.grants()).grants[0].client_name, 'ChatGPT');
+  assert.equal((await alice.grants()).grants[0].client_name, 'ChatGPT');
 
   // Disconnecting in ChatGPT revokes the grant; Bob's connection is untouched.
   assert.equal((await form(relay.origin, '/revoke', { client_id: CHATGPT_CLIENT_METADATA, token: refreshed.refresh_token })).status, 200);
   assert.equal((await fetch(relay.origin + '/mcp', { headers: { Authorization: `Bearer ${refreshed.access_token}` } })).status, 401);
-  assert.equal((await alice.account.grants()).grants.length, 0);
+  assert.equal((await alice.grants()).grants.length, 0);
   assert.equal((await bobChat.callTool({ name: 'scribe_recent_transcripts', arguments: {} })).isError, undefined);
   // Disconnecting from the Mac ends Bob's.
-  await bob.account.revoke();
+  await bob.revoke();
   assert.equal((await fetch(relay.origin + '/mcp', { headers: { Authorization: `Bearer ${bobTokens.access_token}` } })).status, 401);
 });
 
@@ -130,7 +130,7 @@ test('the ChatGPT desktop app signs in as its native client on a loopback callba
   const tokens = await install(relay, mac, { clientID: CODEX_CLIENT_METADATA, callbackURL: 'http://127.0.0.1:53682/callback', name: 'Codex' });
   const client = await connectClient(t, relay, tokens.access_token);
   assert.deepEqual((await client.callTool({ name: 'scribe_recent_transcripts', arguments: {} })).structuredContent.transcripts.map(item => item.title), ['Alice planning']);
-  assert.equal((await mac.account.grants()).grants[0].client_name, 'Codex');
+  assert.equal((await mac.grants()).grants[0].client_name, 'Codex');
   // Any loopback port, but only the allowed path, host and scheme.
   for (const redirect of ['http://127.0.0.1:53682/other', 'http://attacker.example:53682/callback', 'https://127.0.0.1:53682/callback']) {
     assert.equal(relay.provider.allowedRedirect(redirect), false, redirect);

@@ -10,7 +10,7 @@ import Storage
 /// validate the buffer, copy its samples out, and describe its format. The
 /// retained block buffer is released before this type returns, so **no no-copy
 /// audio pointer ever outlives its backing sample buffer** -- the rule
-/// IMPLEMENTATION_PLAN.md section 2 states, and the reason nothing downstream is
+/// docs/plans/IMPLEMENTATION_PLAN.md section 2 states, and the reason nothing downstream is
 /// handed a `CMSampleBuffer`.
 ///
 /// ScreenCaptureKit normally supplies float32 with anywhere from one to three
@@ -21,7 +21,7 @@ import Storage
 public enum CaptureBufferCopy {
     /// Reads the buffer's own format description. Every buffer is inspected; the
     /// stream's requested configuration is never assumed to be what arrived.
-    public static func inspectFormat(_ sampleBuffer: CMSampleBuffer) -> PCMFormat? {
+    static func inspectFormat(_ sampleBuffer: CMSampleBuffer) -> PCMFormat? {
         guard let description = CMSampleBufferGetFormatDescription(sampleBuffer),
               let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee else { return nil }
         return format(from: asbd)

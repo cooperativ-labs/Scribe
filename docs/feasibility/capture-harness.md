@@ -73,7 +73,7 @@ QoS class of the callback that delivered it.
 
 ## Run report
 
-Target from IMPLEMENTATION_PLAN.md section 7, milestone 1: a real system/microphone pair from a
+Target from docs/plans/IMPLEMENTATION_PLAN.md section 7, milestone 1: a real system/microphone pair from a
 meeting application, at least five minutes, on macOS 15.
 
 | Item | Result |

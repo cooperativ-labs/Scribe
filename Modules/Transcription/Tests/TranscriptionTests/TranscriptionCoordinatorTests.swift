@@ -83,6 +83,64 @@ final class TranscriptionCoordinatorTests: XCTestCase {
         XCTAssertEqual(pendingIDs, [job.id])
     }
 
+    func testExplicitRecoveryMergesIndexedAndDiscoveredJobs() async throws {
+        struct QueueIndex: Codable {
+            let schemaVersion: Int
+            let jobFileURLs: [URL]
+        }
+
+        let store = root.appendingPathComponent("Meeting Transcripts", isDirectory: true)
+        let configuration = TranscriptionCoordinator.Configuration(transcriptStoreURL: store)
+        let coordinator = try TranscriptionCoordinator(configuration: configuration, stageRunner: RecordingRunner())
+        let source = root.appendingPathComponent("meeting.flac")
+        let request = TranscriptionRequest(sourceURL: source, modelProfileID: "parakeet-v3")
+        let createdAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let jobs = [
+            "indexed-only",
+            "Meeting Transcripts/meeting--indexed/runs/duplicate",
+            "Meeting Transcripts/meeting--unindexed/runs/discovered",
+        ].enumerated().map { index, directory in
+            TranscriptionJob(
+                request: request,
+                sourceSnapshotURL: source,
+                runDirectoryURL: root.appendingPathComponent(directory),
+                sourceFingerprint: "source",
+                modelFingerprint: "model",
+                configurationFingerprint: "configuration",
+                state: .transcribing,
+                createdAt: createdAt.addingTimeInterval(Double(index))
+            )
+        }
+        for job in jobs { try write(job) }
+        let index = QueueIndex(schemaVersion: 1, jobFileURLs: Array(jobs.prefix(2).map(\.jobFileURL)))
+        try JSONEncoder().encode(index).write(to: configuration.queueFileURL)
+
+        let recovered = try await coordinator.recoverPendingJobs()
+        XCTAssertEqual(recovered.map(\.id), jobs.map(\.id))
+        XCTAssertEqual(recovered.map(\.state), [.queued, .queued, .queued])
+        let pending = await coordinator.pendingJobs()
+        XCTAssertEqual(pending.map(\.id), jobs.map(\.id))
+        let savedIndex = try JSONDecoder().decode(QueueIndex.self, from: Data(contentsOf: configuration.queueFileURL))
+        XCTAssertEqual(savedIndex.jobFileURLs, jobs.map(\.jobFileURL))
+    }
+
+    func testExplicitRecoveryLeavesTheActiveStageAlone() async throws {
+        let store = root.appendingPathComponent("Meeting Transcripts", isDirectory: true)
+        let source = root.appendingPathComponent("meeting.flac")
+        try Data("audio bytes".utf8).write(to: source)
+        let runner = RecoveryCheckingRunner()
+        let coordinator = try TranscriptionCoordinator(configuration: .init(transcriptStoreURL: store), stageRunner: runner)
+        await runner.connect(to: coordinator)
+        let job = try await coordinator.enqueue(.init(sourceURL: source, modelProfileID: "parakeet-v3"))
+
+        await coordinator.runPending()
+
+        let stateAfterRecovery = await runner.stateAfterRecovery
+        let completed = await coordinator.job(id: job.id)
+        XCTAssertEqual(stateAfterRecovery, .preparing)
+        XCTAssertEqual(completed?.state, .complete)
+    }
+
     func testActiveCaptureDefersQueuedWorkUntilItEnds() async throws {
         let store = root.appendingPathComponent("Meeting Transcripts", isDirectory: true)
         let source = root.appendingPathComponent("meeting.flac")
@@ -242,9 +300,7 @@ final class TranscriptionCoordinatorTests: XCTestCase {
 
     private func write(_ job: TranscriptionJob) throws {
         try FileManager.default.createDirectory(at: job.runDirectoryURL, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(job).write(to: job.jobFileURL)
+        try TranscriptionJobCodec.encode(job).write(to: job.jobFileURL)
     }
 }
 
@@ -264,6 +320,21 @@ private actor RecordingRunner: TranscriptionStageRunning {
 }
 
 private struct TestFailure: LocalizedError { var errorDescription: String? { "intentional test failure" } }
+
+private actor RecoveryCheckingRunner: TranscriptionStageRunning {
+    private weak var coordinator: TranscriptionCoordinator?
+    private(set) var stateAfterRecovery: TranscriptionJobState?
+
+    func connect(to coordinator: TranscriptionCoordinator) { self.coordinator = coordinator }
+
+    func run(stage: TranscriptionJobState, job: TranscriptionJob) async throws -> TranscriptionStageOutput {
+        if stage == .preparing, let coordinator {
+            _ = try await coordinator.recoverPendingJobs()
+            stateAfterRecovery = await coordinator.job(id: job.id)?.state
+        }
+        return .init()
+    }
+}
 
 private actor BoundaryCancellingRunner: TranscriptionStageRunning {
     private let cancellationStage: TranscriptionJobState

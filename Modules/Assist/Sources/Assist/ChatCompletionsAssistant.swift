@@ -38,21 +38,15 @@ public struct ChatCompletionsAssistant: APIKeyAssistant {
 
     public func respond(to request: AssistRequest) async throws -> AssistResponse {
         try validateCustomBaseURL()
-        var urlRequest = authorized(baseURL.appending(path: "chat/completions"))
-        urlRequest.httpMethod = "POST"
-        urlRequest.timeoutInterval = 60
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        urlRequest.httpBody = try JSONSerialization.data(withJSONObject: body(
-            instructions: AssistPrompt.system(template: systemPrompt, applicationName: request.applicationName),
-            input: AssistPrompt.input(for: request)
-        ))
-        do {
-            let result = try await transport.stream(urlRequest, decoder: ChatCompletionsStreamDecoder(requestedModel: model))
-            return try result.validatedAssistResponse()
-        } catch let error as ResponsesError {
-            throw APIKeyErrors.map(error, provider: provider, model: model)
-        }
+        return try await streamedAnswer(
+            to: request,
+            systemPrompt: systemPrompt,
+            url: baseURL.appending(path: "chat/completions"),
+            headers: authorizationHeaders,
+            transport: transport,
+            decoder: ChatCompletionsStreamDecoder(requestedModel: model),
+            body: body(instructions:input:)
+        )
     }
 
     public func availableModels() async throws -> [AssistModel] {
@@ -97,12 +91,15 @@ public struct ChatCompletionsAssistant: APIKeyAssistant {
 
     /// A local server that takes no key is sent no Authorization header at all;
     /// some refuse a bearer token they cannot check.
+    private var authorizationHeaders: [String: String] {
+        var headers = provider.attributionHeaders
+        if !apiKey.isEmpty { headers["Authorization"] = "Bearer \(apiKey)" }
+        return headers
+    }
+
     private func authorized(_ url: URL) -> URLRequest {
         var request = URLRequest(url: url)
-        if !apiKey.isEmpty {
-            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        }
-        for (name, value) in provider.attributionHeaders { request.setValue(value, forHTTPHeaderField: name) }
+        for (name, value) in authorizationHeaders { request.setValue(value, forHTTPHeaderField: name) }
         return request
     }
 

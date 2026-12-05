@@ -124,7 +124,7 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
     public func captureStarted(sessionID: UUID, startedAt: Date, title: String?, sessionName: String) async -> MeetingDraft {
         liveCapture = LiveCaptureState(sessionID: sessionID, startedAt: startedAt)
         let handoff = preferences.map(MeetingHandoffSettings.init(seededFrom:)) ?? MeetingHandoffSettings()
-        let defaultTitle = Self.nonEmpty(title) ?? sessionName
+        let defaultTitle = nonEmpty(title) ?? sessionName
         let (draft, _) = await store.open(sessionID: sessionID, defaultTitle: defaultTitle, handoff: handoff, now: startedAt)
         await refresh(draft.id)
         return draft
@@ -278,7 +278,7 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
     // MARK: - Editing
 
     public func setTitle(draftID: UUID, title: String?, basedOnRevision: Int, previousTitle: String?) async throws -> MeetingDraftSummary? {
-        let title = Self.nonEmpty(title)
+        let title = nonEmpty(title)
         do {
             try await store.update(id: draftID, expectedRevision: basedOnRevision) { $0.title = title }
         } catch MeetingDraftStore.StoreError.staleRevision {
@@ -738,10 +738,5 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
         facts.handoff.agentID = draft.handoff.agentID
         facts.notes = draft.notes.map { MeetingNote(id: $0.id, text: "", recordingOffsetMilliseconds: nil) }
         return facts
-    }
-
-    private static func nonEmpty(_ text: String?) -> String? {
-        guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
-        return trimmed
     }
 }

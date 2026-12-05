@@ -9,7 +9,7 @@
  *
  * All audio is deinterleaved 32-bit float, one pointer per channel, and every
  * call moves exactly one 10 ms block. At 48 kHz that is 480 frames per channel,
- * which is what IMPLEMENTATION_PLAN.md section 5 requires.
+ * which is what docs/plans/IMPLEMENTATION_PLAN.md section 5 requires.
  *
  * Threading: an instance is not thread-safe. The render and capture calls may
  * be made from different threads only if the caller serializes them; the

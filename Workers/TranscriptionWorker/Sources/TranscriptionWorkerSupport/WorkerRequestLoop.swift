@@ -60,7 +60,7 @@ public final class WorkerRequestLoop: @unchecked Sendable {
             if envelope.kind == .cancel {
                 state.cancel(envelope.requestID)
                 writer.write(WorkerEnvelope(kind: .stageResult, requestID: envelope.requestID, payload: .object([
-                    "stage": .string("cancel"), "accepted": .bool(true),
+                    "stage": .string("cancel"), "accepted": .boolean(true),
                 ])))
             } else {
                 state.enqueue(envelope)
@@ -83,7 +83,7 @@ public final class WorkerRequestLoop: @unchecked Sendable {
             writer.write(WorkerEnvelope(version: envelope.version, kind: .stageResult, requestID: envelope.requestID, payload: .object([
                 "stage": .string("handshake"), "protocolVersion": .number(Double(envelope.version)),
                 "workerVersion": .string("0.2.0"), "networking": .string("disabled"),
-                "runtimeDownloads": .bool(false), "telemetry": .bool(false), "fluidAudio": .string(OfflineDiarizationAdapter.fluidAudioVersion),
+                "runtimeDownloads": .boolean(false), "telemetry": .boolean(false), "fluidAudio": .string(OfflineDiarizationAdapter.fluidAudioVersion),
                 "asrEncoderBundle": .string(OfflineModelLoader.asrEncoderBundle),
             ])))
         case "validate_assets":
@@ -142,7 +142,7 @@ public final class WorkerRequestLoop: @unchecked Sendable {
                 message: "The manifest must disable telemetry and runtime downloads."
             ))
         } catch let ModelSetupError.report(report) {
-            let details = (try? WorkerJSONValue.encoding(report)) ?? .object([:])
+            let details = (try? JSONValue.encoding(report)) ?? .object([:])
             writer.write(WorkerEnvelope.error(
                 requestID: requestID,
                 code: "model_setup_incomplete",
@@ -158,7 +158,7 @@ public final class WorkerRequestLoop: @unchecked Sendable {
     /// transcription run. It reuses the exact diarization embedding stack and
     /// its pinned assets, but never spends time loading Parakeet or writing ASR
     /// checkpoints for excerpts the person has already confirmed.
-    private func extractEmbedding(requestID: String, payload: [String: WorkerJSONValue]) {
+    private func extractEmbedding(requestID: String, payload: [String: JSONValue]) {
         let semaphore = DispatchSemaphore(value: 0)
         Task {
             defer { semaphore.signal() }

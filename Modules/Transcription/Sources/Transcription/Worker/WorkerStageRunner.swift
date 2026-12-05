@@ -55,7 +55,7 @@ public actor WorkerStageRunner: TranscriptionStageRunning {
     /// Extra `run` payload values; the integration test uses the helper's
     /// guarded deterministic mode through this.
     private let sourceEnergyPreparation: (@Sendable (TranscriptionJob) async throws -> Void)?
-    private let additionalRunOptions: [String: WorkerJSONValue]
+    private let additionalRunOptions: [String: JSONValue]
     private var sessions: [UUID: Session] = [:]
 
     public init(
@@ -63,7 +63,7 @@ public actor WorkerStageRunner: TranscriptionStageRunning {
         hostStageRunner: (any TranscriptionStageRunning)? = nil,
         installationProvider: (@Sendable () async throws -> WorkerInstallation)? = nil,
         sourceEnergyPreparation: (@Sendable (TranscriptionJob) async throws -> Void)? = nil,
-        additionalRunOptions: [String: WorkerJSONValue] = [:],
+        additionalRunOptions: [String: JSONValue] = [:],
         eventHandler: (@Sendable (TranscriptionEvent) -> Void)? = nil
     ) {
         self.configuration = configuration

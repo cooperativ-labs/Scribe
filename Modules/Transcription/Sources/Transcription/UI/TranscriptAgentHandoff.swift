@@ -125,17 +125,12 @@ public struct TranscriptAgentRequest: Equatable, Sendable {
         self.delivery = delivery
         self.transcript = transcript
         self.agent = agent
-        self.model = Self.nonEmpty(model)
+        self.model = nonEmpty(model)
         self.effort = agent.supportsEffort ? effort : nil
         self.folder = folder
-        self.mcpURL = Self.nonEmpty(mcpURL)
-        self.instruction = Self.nonEmpty(instruction) ?? Self.defaultInstruction
-        self.notes = notes.filter { Self.nonEmpty($0.text) != nil }
-    }
-
-    private static func nonEmpty(_ text: String?) -> String? {
-        guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
-        return trimmed
+        self.mcpURL = nonEmpty(mcpURL)
+        self.instruction = nonEmpty(instruction) ?? Self.defaultInstruction
+        self.notes = notes.filter { nonEmpty($0.text) != nil }
     }
 }
 

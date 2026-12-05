@@ -82,7 +82,7 @@ final class TranscriptViewModelTests: XCTestCase {
         )
         let viewModel = TranscriptViewModel(files: [file], playback: PlaybackSpy())
 
-        XCTAssertEqual(viewModel.lengthText, "0:10")
+        XCTAssertEqual(viewModel.lengthText, "00:10")
         XCTAssertEqual(viewModel.speakerCountText, "1 speaker")
         XCTAssertEqual(viewModel.languageName, Locale.current.localizedString(forIdentifier: "en"))
         XCTAssertNotEqual(viewModel.languageName, "en")
@@ -111,7 +111,7 @@ final class TranscriptViewModelTests: XCTestCase {
         // ICU abbreviates September as "Sep" or "Sept" depending on the OS release.
         let detail = complete.sidebarDetail(locale: british, timeZone: utc)
         XCTAssertTrue(detail.hasPrefix("Thu 3 Sep"), detail)
-        XCTAssertTrue(detail.hasSuffix(" · 0:10"), detail)
+        XCTAssertTrue(detail.hasSuffix(" · 00:10"), detail)
         XCTAssertFalse(complete.isInProgress)
 
         let queued = TranscriptReviewFile(sourceSnapshotURL: URL(fileURLWithPath: "/tmp/queued.m4a"), transcript: nil, jobState: .queued)

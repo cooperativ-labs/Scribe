@@ -16,7 +16,7 @@ public struct WorkerFailure: Error, Sendable, Equatable {
     /// Stages whose durable result files were committed before the failure.
     public let completedStages: [String]
     public let checkpointsPreserved: Bool
-    public let details: [String: WorkerJSONValue]
+    public let details: [String: JSONValue]
 
     public init(
         code: String,
@@ -24,7 +24,7 @@ public struct WorkerFailure: Error, Sendable, Equatable {
         stage: String? = nil,
         completedStages: [String] = [],
         checkpointsPreserved: Bool = false,
-        details: [String: WorkerJSONValue] = [:]
+        details: [String: JSONValue] = [:]
     ) {
         self.code = code
         self.message = message
@@ -91,7 +91,7 @@ public struct WorkerRunRequest: Sendable, Equatable {
     /// Extra payload values. The production helper refuses its test-only keys
     /// unless its own test environment variable is set, so this cannot weaken a
     /// shipped build.
-    public var additionalOptions: [String: WorkerJSONValue]
+    public var additionalOptions: [String: JSONValue]
 
     public init(
         requestID: String = UUID().uuidString,
@@ -99,7 +99,7 @@ public struct WorkerRunRequest: Sendable, Equatable {
         runDirectoryURL: URL,
         knownSpeakerCount: Int? = nil,
         maximumSpeakerCount: Int? = nil,
-        additionalOptions: [String: WorkerJSONValue] = [:]
+        additionalOptions: [String: JSONValue] = [:]
     ) {
         self.requestID = requestID
         self.sourceURL = sourceURL
@@ -241,7 +241,7 @@ public actor WorkerClient {
     /// Sends one `run` request. Its events are pulled with `nextRunEvent()`.
     public func startRun(_ request: WorkerRunRequest) throws {
         try start()
-        var payload: [String: WorkerJSONValue] = [
+        var payload: [String: JSONValue] = [
             "operation": .string("run"),
             "sourcePath": .string(request.sourceURL.path),
             "runDirectory": .string(request.runDirectoryURL.path),
@@ -265,13 +265,13 @@ public actor WorkerClient {
         requestID: String = UUID().uuidString
     ) async throws -> WorkerExtractedEmbedding {
         try start()
-        let encodedRanges: [WorkerJSONValue] = ranges.map { range in
+        let encodedRanges: [JSONValue] = ranges.map { range in
             .object([
                 "startSeconds": .number(range.startSeconds),
                 "endSeconds": .number(range.endSeconds),
             ])
         }
-        var payload: [String: WorkerJSONValue] = [
+        var payload: [String: JSONValue] = [
             "operation": .string("extract_embedding"),
             "sourcePath": .string(sourceURL.path),
             "ranges": .array(encodedRanges),
@@ -326,9 +326,9 @@ public actor WorkerClient {
     /// are launched with --mode dictation and do not use batch run events.
     public func dictationCommand(
         _ operation: String,
-        payload: [String: WorkerJSONValue] = [:],
+        payload: [String: JSONValue] = [:],
         requestID: String = UUID().uuidString
-    ) async throws -> [String: WorkerJSONValue] {
+    ) async throws -> [String: JSONValue] {
         guard ["warm", "dictate", "unload"].contains(operation) else {
             throw WorkerFailure(code: WorkerFailure.protocolErrorCode, message: "Unsupported dictation command.")
         }
@@ -546,7 +546,7 @@ public actor WorkerClient {
         )
     }
 
-    private func progress(from payload: [String: WorkerJSONValue]) -> TranscriptionProgress? {
+    private func progress(from payload: [String: JSONValue]) -> TranscriptionProgress? {
         guard let completed = payload["completedUnits"]?.integerValue,
               let total = payload["totalUnits"]?.integerValue, total > 0 else { return nil }
         return TranscriptionProgress(completedUnits: completed, totalUnits: total)

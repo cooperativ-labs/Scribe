@@ -39,9 +39,7 @@ final class VoiceAssistantAccountTests: XCTestCase {
         let suiteName = "VoiceAssistantAccountTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
         let stores = Dictionary(uniqueKeysWithValues: AssistProvider.allCases.map { ($0, InMemorySecretStore()) })
         let account = VoiceAssistantAccount(
             codex: CodexAppServer(executableURL: nil),
@@ -80,9 +78,7 @@ final class VoiceAssistantAccountTests: XCTestCase {
         let suiteName = "VoiceAssistantAccountTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
         let account = VoiceAssistantAccount(codex: CodexAppServer(executableURL: nil), apiKeyStore: { _ in InMemorySecretStore() })
         settings.assistantAccountType = .privateCloud
         account.refreshPrivateCloudStatus()
@@ -100,9 +96,7 @@ final class VoiceAssistantAccountTests: XCTestCase {
         let suiteName = "VoiceAssistantAccountTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
         let stores = Dictionary(uniqueKeysWithValues: AssistProvider.allCases.map { ($0, InMemorySecretStore()) })
         let account = VoiceAssistantAccount(
             codex: CodexAppServer(executableURL: nil),
@@ -146,9 +140,7 @@ final class VoiceAssistantAccountTests: XCTestCase {
         let suiteName = "VoiceAssistantAccountTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
         let account = VoiceAssistantAccount(
             codex: CodexAppServer(executableURL: nil),
             apiKeyStore: { _ in InMemorySecretStore() }
@@ -171,7 +163,7 @@ final class VoiceAssistantAccountTests: XCTestCase {
         XCTAssertFalse(account.isReady(settings: settings))
         XCTAssertEqual(account.setupMessage(settings: settings), "Choose a model on your endpoint to use Voice Assistant.")
 
-        let relaunched = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let relaunched = ScribeSettings(defaults: defaults)
         XCTAssertNil(relaunched.assistantAPIModels[AssistProvider.custom.rawValue])
         XCTAssertEqual(relaunched.assistantCustomEndpointURL, "http://localhost:1234/v1")
     }
@@ -180,8 +172,7 @@ final class VoiceAssistantAccountTests: XCTestCase {
         let suiteName = "VoiceAssistantAccountTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
         settings.assistantAPIProvider = "retired-lab"
         XCTAssertEqual(VoiceAssistantAccount.provider(settings: settings), .openAI)
     }

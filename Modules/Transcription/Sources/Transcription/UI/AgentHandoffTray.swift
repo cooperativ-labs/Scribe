@@ -421,7 +421,7 @@ private struct HandoffOverflowPill: View {
 
     var body: some View {
         let mcpURL = viewModel.handoffSettings(for: target).mcpURL
-        let isInvalid = !TranscriptViewModel.isAcceptableMCPURL(mcpURL)
+        let isInvalid = !MeetingHandoffSettings.isAcceptableMCPURL(mcpURL)
         HandoffPillButton(
             title: "",
             systemImage: "ellipsis",

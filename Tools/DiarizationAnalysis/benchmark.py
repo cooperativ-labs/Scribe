@@ -5,19 +5,11 @@ Raw outputs stay in --output. No ASR, grouping, source writes, or audio uploads.
 SpeakerKit requires predownloaded models; its exclusive reconciliation stays OFF.
 """
 import argparse
-import hashlib
 import json
 import pathlib
 import subprocess
 import time
-
-
-def sha(path):
-    digest = hashlib.sha256()
-    with path.open('rb') as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b''):
-            digest.update(block)
-    return digest.hexdigest()
+from wder import sha256
 
 
 def main():
@@ -36,8 +28,8 @@ def main():
             mode = 'automatic' if count is None else 'exact-two'
             key = f'{run.parent.parent.name}-{a.engine}-{mode}'
             audio = run / 'prepared.wav'
-            common = dict(engine=a.engine, revision=a.revision, binary_sha256=sha(a.binary),
-                          audio_sha256=sha(audio), known_speaker_count=count)
+            common = dict(engine=a.engine, revision=a.revision, binary_sha256=sha256(a.binary),
+                          audio_sha256=sha256(audio), known_speaker_count=count)
             log = a.output / f'{key}.log'
             if a.engine == 'fluid':
                 if not a.manifest:

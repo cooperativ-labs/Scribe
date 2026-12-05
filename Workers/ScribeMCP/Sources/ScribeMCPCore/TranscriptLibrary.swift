@@ -45,7 +45,7 @@ public struct TranscriptLibrary: Sendable {
         let needle = request.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let matches = latest.filter { run in
             let t = run.transcript
-            if let date = Self.parseDate(t.createdAt) {
+            if request.after != nil || request.before != nil, let date = TranscriptDate.parse(t.createdAt) {
                 if let after = request.after, date < after { return false }
                 if let before = request.before, date >= before { return false }
             }
@@ -153,16 +153,12 @@ public struct TranscriptLibrary: Sendable {
     }
 
     static func text(of transcript: CanonicalTranscript) -> String {
-        let labels = Dictionary(transcript.speakers.map { ($0.id, $0.labelSnapshot) }, uniquingKeysWith: { _, last in last })
+        let labels = TranscriptSpeakerLabels(transcript)
         return transcript.segments.map { segment in
-            let speaker = segment.speakerID.flatMap { labels[$0] } ?? segment.speakerLabel
-            return "[\(timecode(segment.startMs))–\(timecode(segment.endMs))] \(speaker): \(segment.text)"
+            let start = TranscriptTimecode.wholeSecondsString(fromMilliseconds: segment.startMs)
+            let end = TranscriptTimecode.wholeSecondsString(fromMilliseconds: segment.endMs)
+            return "[\(start)–\(end)] \(labels.label(for: segment)): \(segment.text)"
         }.joined(separator: "\n")
-    }
-
-    private static func timecode(_ ms: Int) -> String {
-        let seconds = ms / 1000
-        return String(format: "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
     }
 
     /// Up to 80 code units before the match and 200 from it, on word boundaries,
@@ -188,17 +184,4 @@ public struct TranscriptLibrary: Sendable {
         let range = (text as NSString).range(of: needle, options: .literal)
         return range.location == NSNotFound ? nil : range.location
     }
-
-    static func parseDate(_ string: String) -> Date? {
-        ISO8601DateFormatter.internet.date(from: string) ?? ISO8601DateFormatter.fractional.date(from: string)
-    }
-}
-
-extension ISO8601DateFormatter {
-    nonisolated(unsafe) static let internet = ISO8601DateFormatter()
-    nonisolated(unsafe) static let fractional: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
 }

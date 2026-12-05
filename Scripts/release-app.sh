@@ -15,9 +15,10 @@ Usage: Scripts/release-app.sh [--inputs PATH]
 --inputs PATH  Local release-input environment file passed to package-app.sh.
                Defaults to Scripts/release-inputs.local.env.
 
-The root .env supplies DEVELOPER_ID_APPLICATION, NOTARYTOOL_PROFILE, APPLE_ID,
-APPLE_APP_SPECIFIC_PASSWORD, and APPLE_TEAM_ID. Copy .env.example; never
-commit .env or release-inputs.local.env.
+The inputs file supplies DEVELOPER_ID_APPLICATION, APPLE_TEAM_ID, and
+NOTARYTOOL_PROFILE. The root .env supplies APPLE_ID and
+APPLE_APP_SPECIFIC_PASSWORD; environment values take precedence over .env.
+Copy the example files and never commit the local files.
 EOF
 }
 
@@ -52,18 +53,24 @@ while (($#)); do
 done
 
 [[ -f "$inputs_file" ]] || die "release inputs are missing: $inputs_file"
+# The trusted local inputs file is the sole source of signing configuration.
+# shellcheck disable=SC1090
+source "$inputs_file"
+for name in DEVELOPER_ID_APPLICATION NOTARYTOOL_PROFILE APPLE_TEAM_ID; do
+  [[ -n "${!name:-}" ]] || die "$name is required; see Scripts/release-inputs.example.env"
+done
 
 env_file="$repo_root/.env"
 [[ -f "$env_file" ]] || die "missing $env_file; copy .env.example and fill its values"
-for name in DEVELOPER_ID_APPLICATION NOTARYTOOL_PROFILE APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+for name in APPLE_ID APPLE_APP_SPECIFIC_PASSWORD; do
   if [[ -z "${!name:-}" ]]; then
     export "$name=$(load_env_value "$name" "$env_file")"
   fi
   [[ -n "${!name:-}" ]] || die "$name is required; see .env.example"
 done
 
-version="$(sed -nE '/<key>CFBundleShortVersionString<\/key>/ { n; s#^[[:space:]]*<string>([0-9]+\.[0-9]+\.[0-9]+)</string>[[:space:]]*$#\1#p; }' Scribe/App/Info.plist)"
-[[ -n "$version" ]] || die "could not read Scribe's version from Scribe/App/Info.plist"
+version="$(plutil -extract CFBundleShortVersionString raw -o - Scribe/App/Info.plist)" || die "could not read Scribe's version from Scribe/App/Info.plist"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid Scribe version: $version"
 tag="v$version"
 
 branch="$(git branch --show-current)"

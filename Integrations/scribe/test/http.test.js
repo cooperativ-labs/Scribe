@@ -7,9 +7,9 @@ import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createHTTPApp } from '../src/http.js';
-import { TranscriptLibrary } from '../src/store.js';
+import { LocalLibrary } from '../src/local-library.js';
 import { ScribeOAuthProvider } from '../src/auth.js';
-import { fixture } from './fixture.js';
+import { fixture, swiftBinDir } from './fixture.js';
 
 test('HTTP OAuth consent, PKCE, scopes, resource binding, persistence, refresh and revocation', async t => {
   const { root, add } = await fixture(t); await add();
@@ -18,7 +18,11 @@ test('HTTP OAuth consent, PKCE, scopes, resource binding, persistence, refresh a
   const origin = `http://127.0.0.1:${listener.address().port}`;
   const redirect = 'https://chatgpt.com/connector/oauth/test-scribe';
   const config = { origin, ownerKey: randomBytes(32).toString('hex'), redirectURIs: [redirect], stateFile: path.join(root, 'oauth.json') };
-  const { app } = createHTTPApp(new TranscriptLibrary(root), config); listener.on('request', app);
+  const library = new LocalLibrary({
+    command: path.join(swiftBinDir, 'scribe-mcp'),
+    env: { SCRIBE_TRANSCRIPTS_DIR: root },
+  });
+  const { app } = createHTTPApp(library, config); listener.on('request', app);
   const form = async (route, values) => fetch(origin + route, { method: 'POST', redirect: 'manual', body: new URLSearchParams(values) });
   const register = async uri => fetch(origin + '/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: '<script>evil</script>', redirect_uris: [uri], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], scope: 'transcripts.read' }) });
   const unauthorized = await fetch(origin + '/mcp'); assert.equal(unauthorized.status, 401); assert.match(unauthorized.headers.get('www-authenticate'), /oauth-protected-resource\/mcp/);

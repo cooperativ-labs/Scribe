@@ -7,7 +7,7 @@ import path from 'node:path';
 // per-user manifest, and no account-specific plugin_asdk_app ID (.app.json) is used.
 
 export const PLUGIN_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json';
-export const MCP_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json';
+const MCP_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json';
 const VERSION = '0.1.0';
 const json = (file, value) => writeFile(file, JSON.stringify(value, null, 2) + '\n');
 
@@ -20,7 +20,7 @@ const httpsURL = (value, label, { mcp = false } = {}) => {
   return url.href;
 };
 
-export const PUBLISHER = 'Cooperativ Labs';
+const PUBLISHER = 'Cooperativ Labs';
 
 // The relay serves its own public pages (src/site.js, src/legal.js), so a package
 // built for a relay links to that relay's pages unless told otherwise.

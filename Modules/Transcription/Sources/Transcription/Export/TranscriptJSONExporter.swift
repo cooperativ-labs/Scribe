@@ -1,4 +1,5 @@
 import Foundation
+import ScribeAppCore
 
 /// Writes the canonical schema as the JSON export document.
 ///
@@ -137,7 +138,7 @@ public enum TranscriptJSONExporter {
         return .integer(Int(raw))
     }
 
-    private static func value(_ value: TranscriptJSONValue) -> ExportJSON {
+    private static func value(_ value: JSONValue) -> ExportJSON {
         switch value {
         case .string(let text): return .string(text)
         case .number(let raw): return number(from: raw)

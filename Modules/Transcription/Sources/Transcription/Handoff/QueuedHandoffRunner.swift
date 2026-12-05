@@ -416,62 +416,47 @@ public final class QueuedHandoffRunner: MeetingSendControlling {
     }
 
     /// The send as the draft describes it now, resolved against what is
-    /// installed and connected now. Mirrors the tray's own resolution: an
-    /// unset folder means the first connected one still there.
+    /// installed and connected now, the same way the tray resolves it.
     static func snapshot(
         of draft: MeetingDraft,
         runID: UUID,
         notes: MeetingNotesContent,
         environment: TranscriptAgentEnvironment
     ) -> Result<MeetingSendSnapshot, SnapshotProblem> {
-        if let reason = environment.unavailableReason { return .failure(.init(message: reason)) }
-        let settings = draft.handoff
-        guard let agentID = settings.agentID else {
-            return .failure(.init(message: "No agent was chosen, so nothing was sent."))
-        }
-        guard let agent = environment.agents.first(where: { $0.id == agentID }) else {
-            return .failure(.init(message: "\(agentID) is no longer installed on this Mac, so nothing was sent."))
-        }
-        let folder: TranscriptAgentFolder?
-        switch settings.folder {
-        case .unset: folder = environment.folders.first(where: \.isReachable) ?? environment.folders.first
-        case .none: folder = nil
-        case .folder(let id):
-            guard let chosen = environment.folders.first(where: { $0.id == id }) else {
-                return .failure(.init(message: "The folder chosen for this is no longer connected, so nothing was sent."))
-            }
-            folder = chosen
-        }
-        if let folder, !folder.isReachable {
-            return .failure(.init(message: "\(folder.displayName) is no longer where it was, so nothing was sent."))
-        }
-        guard TranscriptViewModel.isAcceptableMCPURL(settings.mcpURL) else {
-            return .failure(.init(message: "The MCP URL is not a web address, so nothing was sent."))
+        let resolved: MeetingHandoffSettings.Resolved
+        switch draft.handoff.resolve(in: environment) {
+        case .success(let value): resolved = value
+        case .failure(let problem): return .failure(.init(message: message(for: problem)))
         }
         guard case .editable(let notes) = notes else {
             return .failure(.init(message: "The notes could not be read, so nothing was sent."))
         }
-        // The same trimming and defaults a manual send's request applies.
-        let effort = agent.supportsEffort ? settings.effort.flatMap(TranscriptAgentEffort.init(rawValue:)) : nil
         return .success(MeetingSendSnapshot(
             runID: runID,
-            agentID: agent.id,
-            agentName: agent.displayName,
-            agentCommandLabel: agent.commandLabel,
-            model: nonEmpty(settings.model),
-            effort: effort?.rawValue,
-            folderID: folder?.id,
-            folderPath: folder?.url.standardizedFileURL.path,
-            folderName: folder?.displayName,
-            mcpURL: nonEmpty(settings.mcpURL),
-            instruction: nonEmpty(settings.prompt) ?? TranscriptAgentRequest.defaultInstruction,
+            agentID: resolved.agent.id,
+            agentName: resolved.agent.displayName,
+            agentCommandLabel: resolved.agent.commandLabel,
+            model: resolved.model,
+            effort: resolved.effort?.rawValue,
+            folderID: resolved.folder?.id,
+            folderPath: resolved.folder?.url.standardizedFileURL.path,
+            folderName: resolved.folder?.displayName,
+            mcpURL: resolved.mcpURL,
+            instruction: resolved.instruction,
             notes: notes.filter { nonEmpty($0.text) != nil }
         ))
     }
 
-    private static func nonEmpty(_ text: String?) -> String? {
-        guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
-        return trimmed
+    /// A queued send's failure, worded for a notice about a send that did not happen.
+    private static func message(for problem: MeetingHandoffSettings.Problem) -> String {
+        switch problem {
+        case .unavailable(let reason): reason
+        case .noAgentChosen: "No agent was chosen, so nothing was sent."
+        case .agentNotInstalled(let agentID): "\(agentID) is no longer installed on this Mac, so nothing was sent."
+        case .folderNotConnected: "The folder chosen for this is no longer connected, so nothing was sent."
+        case .folderUnreachable(let folder): "\(folder.displayName) is no longer where it was, so nothing was sent."
+        case .invalidMCPURL: "The MCP URL is not a web address, so nothing was sent."
+        }
     }
 
     /// "Claude Code in tough-leaf", from the settings alone: a held send's

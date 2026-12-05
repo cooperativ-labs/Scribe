@@ -218,6 +218,35 @@ public protocol APIKeyAssistant: TextAssistant {
     func availableModels() async throws -> [AssistModel]
 }
 
+extension APIKeyAssistant {
+    /// Sends the prompt as one streamed POST and returns the checked answer,
+    /// with failures in the terms Settings shows. `body` builds the provider's
+    /// payload from the system instructions and the user input.
+    func streamedAnswer<Decoder: StreamDecoder>(
+        to request: AssistRequest,
+        systemPrompt: String?,
+        url: URL,
+        headers: [String: String],
+        transport: HTTPTransport,
+        decoder: Decoder,
+        body: (_ instructions: String, _ input: String) -> [String: Any]
+    ) async throws -> AssistResponse where Decoder.Output == ResponsesResult {
+        let urlRequest = try URLRequest.streamingJSONPost(
+            url: url,
+            body: body(
+                AssistPrompt.system(template: systemPrompt, applicationName: request.applicationName),
+                AssistPrompt.input(for: request)
+            ),
+            headers: headers
+        )
+        do {
+            return try await transport.stream(urlRequest, decoder: decoder).validatedAssistResponse()
+        } catch let error as ResponsesError {
+            throw APIKeyErrors.map(error, provider: provider, model: model)
+        }
+    }
+}
+
 /// One entry in the Model picker.
 public struct AssistModel: Sendable, Hashable, Codable, Identifiable {
     /// What the request sends, e.g. "gpt-6-luna".

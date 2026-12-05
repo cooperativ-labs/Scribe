@@ -141,15 +141,24 @@ test('one local plugin tree serves Claude Code, Codex and Cursor through the lau
     await access(target, constants.X_OK);
   }
   for (const manifest of [codex, cursor]) await access(path.join(plugin, manifest.skills, 'scribe-transcripts/SKILL.md'));
-  // The app embeds these checked-in templates without npm. Keep them in sync
-  // with the Node packager used for standalone distribution.
+  // Every checked-in template file is packaged byte for byte: the app embeds the same
+  // files without npm, so the standalone package must not differ from them.
   const template = fileURLToPath(new URL('../local-plugin-template/', import.meta.url));
-  for (const file of ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.cursor-plugin/plugin.json',
-    '.cursor-plugin/mcp.json', '.mcp.json', 'mcp.json']) {
-    assert.deepEqual(await json(file), JSON.parse(await readFile(path.join(template, file), 'utf8')), file);
+  const templates = (await readdir(template, { recursive: true, withFileTypes: true }))
+    .filter(entry => entry.isFile() && entry.name !== '.DS_Store')
+    .map(entry => path.relative(template, path.join(entry.parentPath, entry.name)));
+  assert.ok(templates.includes('marketplace.json'));
+  for (const file of templates) {
+    const packaged = file === 'marketplace.json' ? path.join(root, 'out/claude/.claude-plugin', file) : path.join(plugin, file);
+    assert.deepEqual(await readFile(packaged), await readFile(path.join(template, file)), file);
   }
-  assert.deepEqual(JSON.parse(await readFile(path.join(root, 'out/claude/.claude-plugin/marketplace.json'), 'utf8')),
-    JSON.parse(await readFile(path.join(template, 'marketplace.json'), 'utf8')));
+  // The manifests are separate files, so check that they still describe one release.
+  const claude = await json('.claude-plugin/plugin.json');
+  const [listed] = JSON.parse(await readFile(path.join(template, 'marketplace.json'), 'utf8')).plugins;
+  for (const manifest of [codex, cursor]) {
+    assert.deepEqual([manifest.name, manifest.version, manifest.description], [claude.name, claude.version, claude.description]);
+  }
+  assert.deepEqual([listed.name, listed.version], [claude.name, claude.version]);
 
   // Codex's manifest is the Agent Plugins manifest in Codex's shape: read back into that
   // form it validates against the Agent Plugins 1.0.0 schema and OpenAI's listing limits,

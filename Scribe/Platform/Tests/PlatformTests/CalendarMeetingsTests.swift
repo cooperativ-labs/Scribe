@@ -40,7 +40,7 @@ private final class FakeCalendarProvider: CalendarEventProviding, @unchecked Sen
 private func makeSettings() throws -> (ScribeSettings, cleanup: () -> Void) {
     let suiteName = "CalendarMeetingsTests-\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suiteName))
-    let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
+    let settings = ScribeSettings(defaults: defaults)
     return (settings, { defaults.removePersistentDomain(forName: suiteName) })
 }
 
@@ -172,13 +172,12 @@ private func event(_ title: String, from startMinutes: Double, to endMinutes: Do
         let suiteName = "CalendarMeetingsTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory
 
-        let firstLaunch = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let firstLaunch = ScribeSettings(defaults: defaults)
         #expect(firstLaunch.useCalendarMeetingNames == false)
         firstLaunch.useCalendarMeetingNames = true
 
-        let secondLaunch = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let secondLaunch = ScribeSettings(defaults: defaults)
         #expect(secondLaunch.useCalendarMeetingNames)
     }
 }

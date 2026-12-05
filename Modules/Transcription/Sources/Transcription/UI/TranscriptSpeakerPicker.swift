@@ -356,41 +356,29 @@ struct TranscriptChipFlowLayout: Layout {
         var lineCount: Int
     }
 
-    /// Greedy line filling at the narrowest width, from `targetWidth` up to one
-    /// single line, that fits in `maxLines`.
+    /// `FlowLayout`'s line filling at the narrowest width, from `targetWidth` up
+    /// to one single line, that fits in `maxLines`.
     static func arrange(sizes: [CGSize], targetWidth: CGFloat, spacing: CGFloat, maxLines: Int) -> Arrangement {
         guard !sizes.isEmpty else { return Arrangement(origins: [], size: .zero, lineCount: 0) }
         let singleLine = sizes.map(\.width).reduce(0, +) + spacing * CGFloat(sizes.count - 1)
         let widest = sizes.map(\.width).max() ?? 0
         var width = min(max(targetWidth, widest), singleLine)
-        var arrangement = fill(sizes: sizes, width: width, spacing: spacing)
+        var arrangement = arrange(sizes: sizes, width: width, spacing: spacing)
         while arrangement.lineCount > max(maxLines, 1), width < singleLine {
             width = min(width + max(widest / 2, 24), singleLine)
-            arrangement = fill(sizes: sizes, width: width, spacing: spacing)
+            arrangement = arrange(sizes: sizes, width: width, spacing: spacing)
         }
         return arrangement
     }
 
-    private static func fill(sizes: [CGSize], width: CGFloat, spacing: CGFloat) -> Arrangement {
-        var origins: [CGPoint] = []
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var lineHeight: CGFloat = 0
-        var usedWidth: CGFloat = 0
-        var lineCount = 1
-        for size in sizes {
-            if x > 0, x + size.width > width + 0.5 {
-                y += lineHeight + spacing
-                x = 0
-                lineHeight = 0
-                lineCount += 1
-            }
-            origins.append(CGPoint(x: x, y: y))
-            usedWidth = max(usedWidth, x + size.width)
-            x += size.width + spacing
-            lineHeight = max(lineHeight, size.height)
-        }
-        return Arrangement(origins: origins, size: CGSize(width: usedWidth, height: y + lineHeight), lineCount: lineCount)
+    private static func arrange(sizes: [CGSize], width: CGFloat, spacing: CGFloat) -> Arrangement {
+        // Half a point of slack, so rounding in a measured width cannot wrap a chip.
+        let placements = FlowLayout.arrange(sizes: sizes, width: width + 0.5, spacing: spacing, lineSpacing: spacing)
+        return Arrangement(
+            origins: placements.map(\.origin),
+            size: FlowLayout.bounds(of: placements),
+            lineCount: Set(placements.map(\.origin.y)).count
+        )
     }
 }
 

@@ -22,6 +22,7 @@ let package = Package(
             name: "Transcription",
             dependencies: [
                 .product(name: "Platform", package: "Platform"),
+                .product(name: "ScribeFileHash", package: "Platform"),
                 .product(name: "ScribeDesign", package: "ScribeDesign"),
                 .product(name: "Speakers", package: "Speakers"),
                 .product(name: "Vocabulary", package: "Vocabulary"),

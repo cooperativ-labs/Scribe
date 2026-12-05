@@ -62,7 +62,7 @@ export function createHTTPApp(library, config) {
     const { ownerId } = req.auth.extra;
     // Stable per library on this server and never reused: owner IDs are random and never reassigned.
     const profile = { id: hash(`scribe-profile|${provider.issuer}|${ownerId}`).slice(0, 32), name: 'Scribe library' };
-    const server = createScribeServer(libraryFor(ownerId), { authenticated: true, profile, origin: origin.origin });
+    const server = createScribeServer(libraryFor(ownerId), { profile, origin: origin.origin });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => { void transport.close(); void server.close(); });
     try { await server.connect(transport); await transport.handleRequest(req, res, req.body); }

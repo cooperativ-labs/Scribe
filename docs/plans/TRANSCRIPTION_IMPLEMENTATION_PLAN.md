@@ -1,5 +1,7 @@
 # Transcription Module — Specification and Implementation Plan
 
+> **Historical plan:** This is the Transcription Module implementation plan as originally written; it may not match the current code.
+
 Build an independent local module that imports audio files from a folder, transcribes speech, identifies speaker turns through diarization, and presents the transcript chronologically. Export TXT, JSON, and SRT, with speaker, text, and start/end timestamps in every segment or subtitle cue.
 
 The audio module described in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) is one possible producer. This module must also work with recordings from phones, voice recorders, downloaded audio, other applications, and existing archives. It must not require the audio module to be installed or running.

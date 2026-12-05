@@ -18,7 +18,7 @@ public struct RecordingTrimMap: Sendable, Equatable {
         self.ranges = ranges
     }
 
-    public init?(configuration: [String: ManifestJSONValue]) {
+    public init?(configuration: [String: JSONValue]) {
         guard case let .array(values) = configuration[Self.rangesKey] else { return nil }
         var ranges: [Range<Int64>] = []
         for value in values {
@@ -30,13 +30,13 @@ public struct RecordingTrimMap: Sendable, Equatable {
         self.init(ranges: ranges)
     }
 
-    public func record(in configuration: inout [String: ManifestJSONValue]) {
+    public func record(in configuration: inout [String: JSONValue]) {
         configuration[Self.rangesKey] = .array(ranges.map { range in
             .array([.number(Double(range.lowerBound)), .number(Double(range.upperBound))])
         })
     }
 
-    public static func clear(from configuration: inout [String: ManifestJSONValue]) {
+    public static func clear(from configuration: inout [String: JSONValue]) {
         configuration.removeValue(forKey: rangesKey)
     }
 

@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 from types import SimpleNamespace
-from quality import ROOT, compare, digest, read, sha256, verify_bundle, write, rows_metrics, boundary_causes
+from quality import ROOT, compare, corpus_path, digest, read, sha256, verify_bundle, write, rows_metrics, boundary_causes
 
 
 def evidence_conservation(before, after):
@@ -111,7 +111,7 @@ def main():
         after = read(private/'sentence-turns-v1'/(key+'.json'))
         result = reports['sentence-turns-v1']['recordings'][key]
         result['presentation_evidence'] = evidence_conservation(before, after)
-        review = boundary_review(before, after, entry['run']+'/prepared.wav')
+        review = boundary_review(before, after, str(corpus_path(entry['run'])/'prepared.wav'))
         write(private/'sentence-turns-v1'/(key+'-boundary-review.json'), review)
         result['changed_reading_boundaries'] = len(review['cases'])
     extra_sources = ['Tools/DiarizationAnalysis/grouping_experiment.py', 'Tools/DiarizationAnalysis/test_grouping_experiment.py',

@@ -58,13 +58,7 @@ public struct CodexAppServer: Sendable {
     }
 
     public static func locateExecutable() -> URL? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let candidates = [
-            "\(home)/.local/bin/codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex",
-            "\(home)/.cargo/bin/codex", "\(home)/.bun/bin/codex",
-        ] + (ProcessInfo.processInfo.environment["PATH"] ?? "")
-            .split(separator: ":").map { "\($0)/codex" }
-        return candidates.first(where: FileManager.default.isExecutableFile(atPath:)).map(URL.init(fileURLWithPath:))
+        ExecutableLocator().locate("codex")
     }
 
     public func account() async throws -> CodexAccount? {

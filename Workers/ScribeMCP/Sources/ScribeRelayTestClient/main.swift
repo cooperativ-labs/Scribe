@@ -11,10 +11,8 @@ let emit: @Sendable (String) -> Void = { text in
 }
 do {
     try await client.link(origin: CommandLine.arguments[1])
-    emit("linked")
     let running = Task {
-        do { try await client.run { message in emit(message) } }
-        catch { emit("run-error: \(error.localizedDescription)") }
+        try await client.run(onState: emit)
     }
     let commands = AsyncStream<String> { continuation in
         DispatchQueue.global().async {
@@ -24,12 +22,26 @@ do {
     }
     for await command in commands {
         do {
-            switch command {
-            case "code": emit("code: \(try await client.linkCode())")
-            case "grants": emit("grants: \(try await client.grants())")
-            case "revoke": try await client.revoke(); emit("revoked")
-            case "unlink": running.cancel(); try await client.unlink(); emit("unlinked")
-            default: emit("unknown")
+            if command.hasPrefix("revoke ") {
+                try await client.revoke(id: String(command.dropFirst("revoke ".count)))
+                emit("revoked")
+            } else {
+                switch command {
+                case "code": emit("code: \(try await client.linkCode())")
+                case "grants":
+                    let grants = try await client.grants().replacingOccurrences(of: "\n", with: "")
+                    emit("grants: \(grants)")
+                case "revoke": try await client.revoke(); emit("revoked")
+                case "unlink":
+                    try await client.unlink()
+                    do {
+                        try await running.value
+                        emit("error: Polling ended without a relay unlink response.")
+                    } catch let error as RelayFailure where error.status == 401 {
+                        emit("unlinked: \(error.localizedDescription)")
+                    }
+                default: emit("error: Unknown command.")
+                }
             }
         } catch { emit("error: \(error.localizedDescription)") }
     }

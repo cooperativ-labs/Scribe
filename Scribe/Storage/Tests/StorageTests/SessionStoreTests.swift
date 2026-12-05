@@ -4,55 +4,38 @@ import Testing
 @testable import Storage
 import ScribeAppCore
 
-@Test func createsTimezoneNamedDirectoryAndInitialManifest() throws {
-    let root = try temporaryDirectory()
-    defer { try? FileManager.default.removeItem(at: root) }
-    let configuration = makeConfiguration(root: root, timeZone: try #require(TimeZone(secondsFromGMT: 7_200)))
-    let date = Date(timeIntervalSince1970: 1_725_381_012)
-    let first = try SessionStore.create(configuration: configuration, now: date)
-    let second = try SessionStore.create(configuration: configuration, now: date)
-    defer { try? first.finish(); try? second.finish() }
-
-    #expect(first.sessionDirectory.lastPathComponent.contains("+02:00"))
-    #expect(second.sessionDirectory.lastPathComponent.hasPrefix(first.sessionDirectory.lastPathComponent + "-"))
-    #expect(first.sessionDirectory != second.sessionDirectory)
-    let manifest = try RecorderSessionManifestCodec.decode(Data(contentsOf: first.manifestURL))
-    #expect(manifest.capture.state == .capturing)
-    #expect(manifest.processing.state == .pending)
-    #expect(FileManager.default.fileExists(atPath: first.timelineURL.path))
-}
-
 @Test func captureCanStartInItsPermanentMeetingDirectory() throws {
     let root = try temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: root) }
     let id = UUID()
-    let store = try SessionStore.create(configuration: makeConfiguration(root: root, usesMeetingLibrary: true), sessionID: id)
+    let store = try SessionStore.create(configuration: makeConfiguration(root: root), sessionID: id)
     defer { try? store.finish() }
 
     #expect(RecorderMeetingDirectory.contains(store.sessionDirectory, sessionID: id, in: root))
     #expect(FileManager.default.fileExists(atPath: store.timelineURL.path))
     let manifest = try RecorderSessionManifestCodec.decode(Data(contentsOf: store.manifestURL))
     #expect(manifest.sessionID == id)
+    #expect(manifest.capture.state == .capturing)
+    #expect(manifest.processing.state == .pending)
 }
 
-@Test func aTitledSessionIsNamedAfterItsMeetingAndKeepsTheTitleInTheManifest() throws {
+@Test func aTitledSessionKeepsTheNormalizedTitleInTheManifest() throws {
     let root = try temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: root) }
-    let configuration = makeConfiguration(root: root, timeZone: .gmt, title: "  Weekly Sync: Q3 / Planning?  ")
+    let configuration = makeConfiguration(root: root, title: "  Weekly Sync: Q3 / Planning?  ")
     let date = Date(timeIntervalSince1970: 1_725_381_012)
     let store = try SessionStore.create(configuration: configuration, now: date)
     defer { try? store.finish() }
 
-    // The timestamp still leads, so the folder sorts by date; the title is
-    // cleaned of what a filesystem refuses.
-    #expect(store.sessionDirectory.lastPathComponent == "2024-09-03 16-30-12 Z Weekly Sync- Q3 - Planning")
     let manifest = try RecorderSessionManifestCodec.decode(Data(contentsOf: store.manifestURL))
+    #expect(RecorderMeetingDirectory.contains(store.sessionDirectory, sessionID: manifest.sessionID, in: root))
     #expect(manifest.title == "Weekly Sync- Q3 - Planning")
 }
 
 @Test func sessionDirectoryTitlesAreBoundedAndMayBeAbsent() {
     let date = Date(timeIntervalSince1970: 1_725_381_012)
     #expect(SessionDirectoryName.make(for: date, timeZone: .gmt) == "2024-09-03 16-30-12 Z")
+    #expect(SessionDirectoryName.make(for: date, timeZone: .gmt, title: "Weekly Sync") == "2024-09-03 16-30-12 Z Weekly Sync")
     #expect(SessionDirectoryName.make(for: date, timeZone: .gmt, title: " ... ") == "2024-09-03 16-30-12 Z")
     #expect(SessionDirectoryName.normalizedTitle("Line one\nLine two") == "Line one Line two")
     #expect(SessionDirectoryName.normalizedTitle("a\\b|c<d>e\"f*g") == "a-b c d e f g")
@@ -167,13 +150,11 @@ import ScribeAppCore
 
 private func makeConfiguration(
     root: URL,
-    timeZone: TimeZone = .gmt,
     segmentDuration: TimeInterval = 60,
     minimumFreeBytes: Int64 = 0,
     freeSpace: @escaping @Sendable (URL) throws -> Int64 = { _ in .max },
     cleanStop: @escaping @Sendable () -> Void = {},
-    title: String? = nil,
-    usesMeetingLibrary: Bool = false
+    title: String? = nil
 ) -> SessionStoreConfiguration {
     SessionStoreConfiguration(
         recordingsDirectory: root,
@@ -181,13 +162,11 @@ private func makeConfiguration(
         macOSVersion: "macOS tests",
         captureScope: CaptureScope(applicationBundleIdentifiers: ["com.example.meeting"], processIdentifiers: [42]),
         microphone: AudioDeviceIdentity(uniqueID: "mic", name: "Test microphone"),
-        timeZone: timeZone,
         segmentDuration: segmentDuration,
         minimumFreeBytes: minimumFreeBytes,
         freeSpaceProvider: freeSpace,
         cleanStopRequester: cleanStop,
-        title: title,
-        usesMeetingLibrary: usesMeetingLibrary
+        title: title
     )
 }
 

@@ -2,6 +2,7 @@ import AVFAudio
 import AudioToolbox
 import CryptoKit
 import Foundation
+import ScribeFileHash
 
 /// Streams integer PCM into a FLAC file and publishes it only once the finished
 /// file has been decoded and compared against its input.
@@ -430,12 +431,6 @@ public final class FLACEncoder {
 
     /// Streams a file through SHA-256 without holding it in memory.
     public static func sha256(ofFileAt url: URL) throws -> String {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
-            hasher.update(data: chunk)
-        }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        try FileSHA256.hash(at: url).digest
     }
 }

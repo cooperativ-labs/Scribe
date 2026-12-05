@@ -1,4 +1,5 @@
 import Foundation
+import ScribeAppCore
 
 /// One draft's notes inside a meeting's `meeting-notes.json`.
 public struct MeetingNotesEntry: Codable, Sendable, Equatable {
@@ -159,8 +160,7 @@ public enum MeetingNotesSidecarFile {
     }
 
     public static func encode(_ sidecar: MeetingNotesSidecar) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribePrettySorted
         return try encoder.encode(sidecar)
     }
 

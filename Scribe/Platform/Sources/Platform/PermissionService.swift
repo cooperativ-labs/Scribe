@@ -5,7 +5,7 @@ import Foundation
 /// the route that fixes it.
 ///
 /// `PermissionStatus`, `PermissionSnapshot` and `SystemSettingsPane` are declared
-/// alongside the menu-bar contracts in `RecordingCoordinator.swift`; this file adds
+/// alongside the menu-bar contracts in `RecorderContracts.swift`; this file adds
 /// the service that reads them, notices revocation, and says what to do next.
 public struct PermissionRequirement: Equatable, Sendable, Identifiable {
     public let pane: SystemSettingsPane

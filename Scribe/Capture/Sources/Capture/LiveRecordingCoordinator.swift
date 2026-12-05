@@ -12,20 +12,11 @@ import Storage
 public final class LiveRecordingCoordinator: RecordingCoordinating {
     public typealias ProcessingSubmission = @Sendable (URL, ProcessingJobDescriptor) async -> Void
     public typealias CaptureActivityHandler = @Sendable (Bool) async -> Void
-    /// Called once, after the launch-time recovery scan, with whatever it
-    /// repaired. The app composes the menu's recovery notice from this and from
-    /// the processing work the same launch requeued.
-    public typealias RecoveryReporter = @MainActor ([SessionStore.RecoveredSession]) -> Void
     public private(set) var snapshot: RecorderSnapshot {
         didSet { if snapshot != oldValue { broadcaster.publish(snapshot) } }
     }
 
     public var terminationHandler: (@MainActor () -> Void)?
-    /// Set immediately after construction, like `terminationHandler`: the owner
-    /// cannot pass a closure capturing itself into its own initializer. The
-    /// launch scan is asynchronous, so it is always assigned before the result
-    /// arrives.
-    public var recoveryReporter: RecoveryReporter?
     /// Told about each session's capture lifecycle — started, paused or
     /// resumed, stopped with its reason, or failed while finishing — so the
     /// app can keep a meeting draft per session. Set after construction.
@@ -37,7 +28,6 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
     private let permissions: any RecordingPermissionProviding
     private let sourceProvider: any CaptureSourceProviding
     private let engine: RecordingCoordinator
-    private let usesMeetingLibrary: Bool
     private let removeLongPauses: @MainActor () -> Bool
     private let queue = RecordingCommandQueue()
     private let broadcaster = RecorderSnapshotBroadcaster()
@@ -68,11 +58,9 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
         timestampOffset: @escaping @MainActor () -> TimeInterval = { 0 },
         appBuild: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development",
         macOSVersion: String = ProcessInfo.processInfo.operatingSystemVersionString,
-        usesMeetingLibrary: Bool = false,
         removeLongPauses: @escaping @MainActor () -> Bool = { false }
     ) {
         self.snapshot = snapshot
-        self.usesMeetingLibrary = usesMeetingLibrary
         self.removeLongPauses = removeLongPauses
         self.permissions = permissions
         self.sourceProvider = sourceProvider
@@ -83,7 +71,7 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
         self.textInserter = textInserter
         self.timestampOffset = timestampOffset
         permissionMonitor = permissions as? PermissionService
-        let initialConfiguration = Self.configuration(from: snapshot, appBuild: appBuild, macOSVersion: macOSVersion, usesMeetingLibrary: usesMeetingLibrary)
+        let initialConfiguration = Self.configuration(from: snapshot, appBuild: appBuild, macOSVersion: macOSVersion)
         let engine = RecordingCoordinator(
             configuration: initialConfiguration,
             permissions: permissions,
@@ -128,18 +116,6 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
             let events = await engine.events()
             for await event in events {
                 self?.receive(event)
-            }
-        }
-        // Recovery runs before any new stream can be created, and its result is
-        // reported rather than discarded: a repaired meeting the person never
-        // hears about is indistinguishable from a lost one.
-        // The meeting library host repairs capture and scans its durable queue
-        // in order, including any unfinished sessions at the former location.
-        if !usesMeetingLibrary {
-            Task { [weak self, engine] in
-                let recovered = (try? await engine.recoverIncompleteSessions()) ?? []
-                guard !recovered.isEmpty else { return }
-                self?.recoveryReporter?(recovered)
             }
         }
         installInterruptionObservers()
@@ -216,7 +192,7 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
         switch command {
         case .start:
             await engine.updateConfiguration(Self.configuration(
-                from: snapshot, usesMeetingLibrary: usesMeetingLibrary, removeLongPauses: removeLongPauses()
+                from: snapshot, removeLongPauses: removeLongPauses()
             ))
             // The name is looked up at the moment of starting, so a recording
             // begun from the menu, a shortcut, or the chip is named the same way.
@@ -301,7 +277,6 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
         from snapshot: RecorderSnapshot,
         appBuild: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development",
         macOSVersion: String = ProcessInfo.processInfo.operatingSystemVersionString,
-        usesMeetingLibrary: Bool,
         removeLongPauses: Bool = false
     ) -> RecordingCoordinatorConfiguration {
         RecordingCoordinatorConfiguration(
@@ -311,7 +286,6 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
             selectedApplicationBundleIdentifier: snapshot.selectedApplicationID,
             selectedMicrophoneID: snapshot.selectedMicrophoneID,
             recordingMode: snapshot.recordingMode,
-            usesMeetingLibrary: usesMeetingLibrary,
             removeLongPauses: removeLongPauses
         )
     }

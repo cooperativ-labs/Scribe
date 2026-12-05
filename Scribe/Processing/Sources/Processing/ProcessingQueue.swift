@@ -197,8 +197,7 @@ public actor ProcessingQueue: ProcessingScheduler {
     }
 
     private func persist() throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribePrettySorted
         try AtomicReplaceFileWriter().write(encoder.encode(PersistedQueue(jobs: jobs)), to: configuration.queueFileURL)
     }
 }

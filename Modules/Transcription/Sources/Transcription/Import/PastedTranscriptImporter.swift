@@ -102,10 +102,8 @@ public struct StoredPastedTranscriptImporter: PastedTranscriptImporting {
             sourceFingerprint: transcript.source.checksum, modelFingerprint: "import:fireflies",
             configurationFingerprint: "import:fireflies:1", state: .complete
         )
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
         let writer = AtomicReplaceFileWriter()
-        try writer.write(try encoder.encode(job), to: stagedRun.appending(path: "job.json"))
+        try writer.write(try TranscriptionJobCodec.encode(job), to: stagedRun.appending(path: "job.json"))
         try writer.write(try CanonicalTranscriptCodec.encode(transcript), to: stagedRun.appending(path: TranscriptRunArtifact.canonicalTranscript))
         try writer.write(Data(text.utf8), to: staging.appending(path: "imported-fireflies.txt"))
         try manager.moveItem(at: staging, to: meeting)

@@ -1,6 +1,6 @@
 import Combine
-import CryptoKit
 import Foundation
+import ScribeFileHash
 
 /// Reads the same pinned release manifest as the offline worker. Downloads are
 /// explicit host operations; the worker never fetches missing assets itself.
@@ -178,16 +178,8 @@ public actor TranscriptionModelDownloader {
               attributes[.type] as? FileAttributeType == .typeRegular,
               (attributes[.size] as? NSNumber)?.intValue == file.bytes else { return false }
         guard let expected = file.sha256 else { return true }
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
-        defer { try? handle.close() }
-        do {
-            var hash = SHA256()
-            while let chunk = try handle.read(upToCount: 1_048_576), !chunk.isEmpty {
-                try Task.checkCancellation()
-                hash.update(data: chunk)
-            }
-            return hash.finalize().map { String(format: "%02x", $0) }.joined() == expected.lowercased()
-        } catch { return false }
+        let actual = try? FileSHA256.hash(at: url, checkCancellation: { try Task.checkCancellation() })
+        return actual?.digest == expected.lowercased()
     }
 }
 

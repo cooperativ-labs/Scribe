@@ -1,4 +1,5 @@
 import Foundation
+import ScribeAppCore
 
 /// The durable home of meeting drafts: one owner-only JSON file per draft in
 /// `~/Library/Application Support/Scribe/drafts`.
@@ -226,9 +227,7 @@ public actor MeetingDraftStore {
     // MARK: - Files
 
     static func encode(_ draft: MeetingDraft) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribeManifest
         return try encoder.encode(draft)
     }
 

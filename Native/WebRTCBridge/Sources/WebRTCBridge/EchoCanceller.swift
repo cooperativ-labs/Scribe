@@ -57,7 +57,7 @@ public struct EchoCancellerMetrics: Equatable, Sendable {
 
 /// The offline echo canceller: a thin, owning Swift face over AEC3.
 ///
-/// Not thread-safe, deliberately. `IMPLEMENTATION_PLAN.md` section 2 keeps DSP on
+/// Not thread-safe, deliberately. `docs/plans/IMPLEMENTATION_PLAN.md` section 2 keeps DSP on
 /// one serial queue, and the underlying module makes the same demand: render and
 /// capture calls must not overlap.
 public final class EchoCanceller {

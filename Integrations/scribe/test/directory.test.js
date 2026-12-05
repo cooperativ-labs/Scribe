@@ -59,7 +59,7 @@ test('a reviewer code opens the synthetic demo library, reusably, and nothing el
   assert.equal((await demo.callTool({ name: 'scribe_search_transcripts', arguments: { query: 'Alice' } })).structuredContent.total, 0);
 
   // And a real owner's link code never lands on the demo library.
-  const { code } = await mac.account.linkCode();
+  const code = await mac.linkCode();
   const owner = await mcp(t, relay, (await authorize(relay, code)).tokens.access_token);
   assert.deepEqual((await owner.callTool({ name: 'scribe_recent_transcripts', arguments: {} })).structuredContent.transcripts.map(item => item.title), ['Alice planning']);
   const demoID = (await new DemoLibrary().list({ limit: 1 })).transcripts[0].id;

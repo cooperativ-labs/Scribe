@@ -21,14 +21,22 @@ let package = Package(
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.3"),
         .package(path: "../../Modules/Speakers"),
         .package(path: "../../Scribe/App"),
+        .package(path: "../../Scribe/Platform"),
     ],
     targets: [
-        .target(name: "ScribeInference", dependencies: [.product(name: "FluidAudio", package: "FluidAudio")]),
+        .target(
+            name: "ScribeInference",
+            dependencies: [
+                .product(name: "FluidAudio", package: "FluidAudio"),
+                .product(name: "ScribeFileHash", package: "Platform"),
+            ]
+        ),
         .target(
             name: "TranscriptionWorkerSupport",
             dependencies: [
                 "ScribeInference",
                 .product(name: "ScribeAppCore", package: "app"),
+                .product(name: "ScribeFileHash", package: "Platform"),
                 .product(name: "FluidAudio", package: "FluidAudio"),
             ],
             resources: [.copy("Resources/silero-vad-unified-256ms-v6.2.1.mlmodelc")]

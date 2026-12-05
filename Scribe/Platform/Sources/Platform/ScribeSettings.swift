@@ -2,14 +2,8 @@ import Combine
 import Foundation
 
 /// The persistent preferences used by the menu-bar workflow.
-///
-/// The recordings directory is represented by a security-scoped bookmark rather
-/// than a path so the same preference continues to work in a sandboxed build.
 @MainActor
 public final class ScribeSettings: ObservableObject {
-    public nonisolated static let defaultRecordingsFolderURL: URL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Meeting Recordings", isDirectory: true)
-
     public nonisolated static let defaultModelsFolderURL = FileManager.default
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Scribe/Models", isDirectory: true)
@@ -19,8 +13,6 @@ public final class ScribeSettings: ObservableObject {
     public let vocabularyInstaller: TranscriptionModelInstaller
     public let modelInstaller: TranscriptionModelInstaller
 
-    @Published public private(set) var recordingsFolderURL: URL
-    @Published public private(set) var recordingsFolderError: ScribeSettingsError?
     @Published public private(set) var autoTranscribeFolderURL: URL?
     @Published public private(set) var autoTranscribeFolderError: String?
     @Published public var rememberedApplicationBundleIdentifier: String? {
@@ -301,29 +293,24 @@ public final class ScribeSettings: ObservableObject {
 
     /// Folders a person has connected for handing transcripts to a coding
     /// agent, most recently connected first. Held as security-scoped bookmarks
-    /// for the same reason the recordings folder is: a chosen folder has to
-    /// keep working across launches, and in a sandboxed build a path alone
-    /// would not.
+    /// so the app can access the chosen folders across launches.
     @Published public private(set) var agentFolderURLs: [URL]
     /// Why the last connect attempt did not take, or nil.
     @Published public private(set) var agentFolderError: String?
 
     public init(
         defaults: UserDefaults = .standard,
-        defaultRecordingsFolderURL: URL = ScribeSettings.defaultRecordingsFolderURL,
         fileManager: FileManager = .default,
         modelManifestURL: URL? = Bundle.main.url(forResource: "model_manifest", withExtension: "json"),
-        loginItemManager: LoginItemManaging = SystemLoginItemManager(),
-        createDefaultRecordingsFolder: Bool = true
+        loginItemManager: LoginItemManaging = SystemLoginItemManager()
     ) {
         self.defaults = defaults
-        self.defaultRecordingsFolderURL = defaultRecordingsFolderURL
         self.fileManager = fileManager
         self.loginItemManager = loginItemManager
         modelInstaller = TranscriptionModelInstaller(manifestURL: modelManifestURL)
         vocabularyInstaller = TranscriptionModelInstaller(manifestURL: modelManifestURL, group: .vocabulary)
         do {
-            modelsFolderURL = try Self.resolveBookmark(from: defaults, fileManager: fileManager, key: Key.modelsFolderBookmark)
+            modelsFolderURL = try Self.resolveBookmark(from: defaults, key: Key.modelsFolderBookmark)
                 ?? Self.defaultModelsFolderURL
         } catch {
             modelsFolderURL = Self.defaultModelsFolderURL
@@ -407,41 +394,19 @@ public final class ScribeSettings: ObservableObject {
         agentFolderError = nil
         assistantKeyWasMoved = movedStoredAssistantKey
 
-        recordingsFolderURL = defaultRecordingsFolderURL
         autoTranscribeFolderURL = nil
         modelInstaller.refresh(directory: modelsFolderURL)
         vocabularyInstaller.refresh(directory: modelsFolderURL)
 
         do {
-            recordingsFolderURL = try Self.resolveBookmark(from: defaults, fileManager: fileManager)
-                ?? defaultRecordingsFolderURL
-        } catch {
-            recordingsFolderURL = defaultRecordingsFolderURL
-            recordingsFolderError = .invalidBookmark(error.localizedDescription)
-            return
-        }
-        recordingsFolderError = nil
-
-        do {
             autoTranscribeFolderURL = try Self.resolveBookmark(
                 from: defaults,
-                fileManager: fileManager,
                 key: Key.autoTranscribeFolderBookmark
             )
             autoTranscribeFolderError = nil
         } catch {
             autoTranscribeFolderURL = nil
             autoTranscribeFolderError = "The saved auto transcribe folder could not be opened. Choose it again: \(error.localizedDescription)"
-        }
-
-        // Store the default as a bookmark immediately, not only after the user
-        // changes it. This makes a relaunch behave the same as a selected folder.
-        if createDefaultRecordingsFolder, defaults.data(forKey: Key.recordingsFolderBookmark) == nil {
-            do {
-                try setRecordingsFolder(defaultRecordingsFolderURL)
-            } catch {
-                recordingsFolderError = error as? ScribeSettingsError ?? .cannotCreateBookmark(error.localizedDescription)
-            }
         }
     }
 
@@ -487,26 +452,6 @@ public final class ScribeSettings: ObservableObject {
             "Scribe must be installed as an app before it can launch at login."
         case .notRegistered, .enabled:
             "Scribe could not be registered to launch at login."
-        }
-    }
-
-    /// Persists a folder selection as a security-scoped bookmark.
-    public func setRecordingsFolder(_ url: URL) throws {
-        let standardizedURL = url.standardizedFileURL
-        do {
-            try fileManager.createDirectory(at: standardizedURL, withIntermediateDirectories: true)
-            let bookmark = try standardizedURL.bookmarkData(
-                options: [.withSecurityScope],
-                includingResourceValuesForKeys: nil,
-                relativeTo: nil
-            )
-            defaults.set(bookmark, forKey: Key.recordingsFolderBookmark)
-            recordingsFolderURL = standardizedURL
-            recordingsFolderError = nil
-        } catch {
-            let settingsError = ScribeSettingsError.cannotCreateBookmark(error.localizedDescription)
-            recordingsFolderError = settingsError
-            throw settingsError
         }
     }
 
@@ -612,7 +557,7 @@ public final class ScribeSettings: ObservableObject {
             agentFolderError = nil
             return standardizedURL
         } catch {
-            agentFolderError = ScribeSettingsError.cannotCreateBookmark(error.localizedDescription).localizedDescription
+            agentFolderError = "The agent folder could not be saved: \(error.localizedDescription)"
             return nil
         }
     }
@@ -629,7 +574,6 @@ public final class ScribeSettings: ObservableObject {
 
     private enum Key {
         static let modelsFolderBookmark = "scribe.settings.modelsFolderBookmark"
-        static let recordingsFolderBookmark = "scribe.settings.recordingsFolderBookmark"
         static let autoTranscribeFolderBookmark = "scribe.settings.autoTranscribeFolderBookmark"
         static let applicationBundleIdentifier = "scribe.settings.rememberedApplicationBundleIdentifier"
         static let microphoneID = "scribe.settings.rememberedMicrophoneID"
@@ -686,7 +630,6 @@ public final class ScribeSettings: ObservableObject {
     }
 
     private let defaults: UserDefaults
-    private let defaultRecordingsFolderURL: URL
     private let fileManager: FileManager
     private let loginItemManager: LoginItemManaging
 
@@ -734,7 +677,7 @@ public final class ScribeSettings: ObservableObject {
         return resolved
     }
 
-    private static func resolveBookmark(from defaults: UserDefaults, fileManager: FileManager, key: String = Key.recordingsFolderBookmark) throws -> URL? {
+    private static func resolveBookmark(from defaults: UserDefaults, key: String) throws -> URL? {
         guard let bookmark = defaults.data(forKey: key) else { return nil }
         var isStale = false
         let url = try URL(
@@ -803,18 +746,6 @@ public enum RecorderSpeakerCountPreference: Hashable, Sendable {
         switch self {
         case .automatic: "automatic"
         case .known(let count): count
-        }
-    }
-}
-
-public enum ScribeSettingsError: LocalizedError, Equatable {
-    case invalidBookmark(String)
-    case cannotCreateBookmark(String)
-
-    public var errorDescription: String? {
-        switch self {
-        case .invalidBookmark(let reason): "The saved recordings folder could not be opened: \(reason)"
-        case .cannotCreateBookmark(let reason): "The recordings folder could not be saved: \(reason)"
         }
     }
 }

@@ -5,7 +5,7 @@ extension WorkerEnvelope {
         requestID: String,
         code: String,
         message: String,
-        details: WorkerJSONValue = .object([:]),
+        details: JSONValue = .object([:]),
         version: Int = WorkerEnvelope.currentVersion
     ) -> WorkerEnvelope {
         WorkerEnvelope(version: version, kind: .error, requestID: requestID, payload: .object([

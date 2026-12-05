@@ -1,4 +1,4 @@
-import { TranscriptLibrary } from './store.js';
+import { StoreError } from './store.js';
 
 // The reviewer demo library: synthetic meetings from a fictional company, served
 // by the relay itself so a directory reviewer can authorize and read transcripts
@@ -78,7 +78,7 @@ const MEETINGS = [
 
 // Dates are relative to today, so "this week" and "yesterday" keep working for as
 // long as the review runs.
-export function demoRuns(now = Date.now()) {
+function demoRuns(now = Date.now()) {
   const today = Math.floor(now / DAY) * DAY;
   return MEETINGS.map(meeting => {
     const start = new Date(today - meeting.daysAgo * DAY + meeting.hour * 3_600_000);
@@ -87,7 +87,7 @@ export function demoRuns(now = Date.now()) {
     const speakers = meeting.speakers.map((label, index) => ({ id: `speaker_${index + 1}`, label_snapshot: label }));
     const segments = meeting.turns.map(([speaker, seconds, text], index) => ({ id: `segment_${index + 1}`, speaker_id: speakers[speaker].id,
       speaker_label: speakers[speaker].label_snapshot, start_ms: seconds * 1000, end_ms: ((meeting.turns[index + 1]?.[1] ?? last + 20) * 1000) - 500, text }));
-    return { id: meeting.id, meeting: `meeting--${meeting.id}`, createdAt: new Date(start.valueOf() + durationMs + 180_000).toISOString(),
+    return { id: meeting.id, createdAt: new Date(start.valueOf() + durationMs + 180_000).toISOString(),
       transcript: { schema_version: 1, transcript_id: meeting.id, revision: 1, title: meeting.title, created_at: start.toISOString(), status: 'complete',
         source: { filename: `${meeting.title}.m4a`, duration_ms: durationMs }, language: 'en', timestamp_unit: 'milliseconds', timestamp_origin: 'source_start',
         speakers, segments, warnings: [] },
@@ -96,12 +96,66 @@ export function demoRuns(now = Date.now()) {
   });
 }
 
-// The same list/get behavior a Mac's library has, over the synthetic meetings.
-export class DemoLibrary extends TranscriptLibrary {
-  constructor({ now = Date.now } = {}) { super('/nonexistent-scribe-demo'); this.now = now; }
-  async snapshot() {
-    const runs = demoRuns(this.now());
-    runs.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.id.localeCompare(b.id));
-    return { runs, skipped: 0 };
+function timecode(ms) {
+  const seconds = Math.floor(ms / 1000);
+  return `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+function summary(run) {
+  const t = run.transcript;
+  return { id: run.id, title: t.title, created_at: t.created_at, processed_at: run.createdAt,
+    revision: t.revision, duration_ms: t.source.duration_ms, language: t.language,
+    status: t.status, speakers: t.speakers.map(s => s.label_snapshot),
+    url: `scribe://transcripts/${run.id}` };
+}
+function transcriptText(t) {
+  const speakers = new Map();
+  for (const speaker of t.speakers) {
+    if (!speakers.has(speaker.id)) speakers.set(speaker.id, speaker.label_snapshot);
+  }
+  return t.segments.map(s => `[${timecode(s.start_ms)}–${timecode(s.end_ms)}] ${speakers.get(s.speaker_id) ?? s.speaker_label}: ${s.text}`).join('\n');
+}
+// Up to 80 code units before the match and 200 from it, on word boundaries,
+// with an ellipsis where text was cut.
+function excerpt(text, needle) {
+  const index = text.toLocaleLowerCase().indexOf(needle);
+  const start = index <= 80 ? 0 : text.indexOf(' ', index - 80) + 1 || index;
+  const end = index + 200 >= text.length ? text.length : text.lastIndexOf(' ', index + 200) > index + needle.length ? text.lastIndexOf(' ', index + 200) : index + 200;
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
+}
+// List and retrieve the fixed demo meetings without consulting a Mac or disk.
+export class DemoLibrary {
+  constructor({ now = Date.now } = {}) { this.now = now; }
+
+  list({ query = '', after, before, limit = 10, offset = 0 } = {}) {
+    const needle = query.trim().toLocaleLowerCase();
+    const matches = demoRuns(this.now()).filter(run => {
+      const date = Date.parse(run.transcript.created_at);
+      if (after && date < Date.parse(after) || before && date >= Date.parse(before)) return false;
+      const t = run.transcript;
+      return !needle || [t.title, ...t.speakers.map(s => s.label_snapshot), ...t.segments.map(s => s.text)]
+        .some(text => text.toLocaleLowerCase().includes(needle));
+    });
+    return { transcripts: matches.slice(offset, offset + limit).map(run => {
+      const result = summary(run);
+      if (needle) {
+        const match = run.transcript.segments.find(s => s.text.toLocaleLowerCase().includes(needle));
+        if (match) result.excerpt = excerpt(match.text, needle);
+      }
+      return result;
+    }), total: matches.length, next_offset: offset + limit < matches.length ? offset + limit : null, skipped_runs: 0 };
+  }
+  get({ id, offset = 0, max_chars = 16000, revision }) {
+    const run = demoRuns(this.now()).find(run => run.id === id.toLowerCase());
+    if (!run) throw new StoreError('Transcript not found. List recent transcripts again; it may have been deleted or is still processing.');
+    if (revision !== undefined && revision !== run.transcript.revision) throw new StoreError('Transcript changed. Restart retrieval at offset 0 with its new revision.');
+    const text = transcriptText(run.transcript);
+    if (offset > text.length) throw new StoreError('Offset is beyond the end of this transcript.');
+    // Never end a page between the two halves of a surrogate pair.
+    let end = Math.min(offset + max_chars, text.length);
+    if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end--;
+    return { ...summary(run), text: text.slice(offset, end), offset,
+      total_chars: text.length, next_offset: end < text.length ? end : null,
+      warnings: run.transcript.warnings,
+      notes: run.notes };
   }
 }

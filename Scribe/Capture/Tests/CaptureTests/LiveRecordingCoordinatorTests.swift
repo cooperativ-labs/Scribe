@@ -1,7 +1,6 @@
 import Foundation
 import Platform
 import ScribeAppCore
-import Storage
 import Testing
 @testable import Capture
 
@@ -66,29 +65,6 @@ import Testing
         #expect(observed == [nil, "Recovered 1 recording from an interrupted session; finishing them now.", nil])
     }
 
-    @Test func theLaunchScanReportsWhatItRepaired() async throws {
-        let root = liveTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: root) }
-        // A session left mid-capture by a previous launch.
-        let store = try SessionStore.create(configuration: SessionStoreConfiguration(
-            recordingsDirectory: root,
-            appBuild: "tests",
-            macOSVersion: "tests",
-            captureScope: CaptureScope(applicationBundleIdentifiers: [], processIdentifiers: []),
-            microphone: AudioDeviceIdentity(uniqueID: "mic", name: "Test mic")
-        ))
-
-        let reported = RecoveryBox()
-        let coordinator = makeLiveCoordinator(root: root)
-        coordinator.recoveryReporter = { reported.sessions = $0 }
-        // The scan starts during initialization; give its task a turn to finish.
-        try await Task.sleep(for: .milliseconds(200))
-
-        #expect(reported.sessions.map(\.sessionID) == [store.manifest.sessionID])
-        let manifest = try RecorderSessionManifestCodec.decode(Data(contentsOf: store.manifestURL))
-        #expect(manifest.capture.state == .interrupted)
-    }
-
     @Test func terminationAlwaysRepliesEvenWhenNothingIsRecording() async throws {
         let root = liveTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -119,10 +95,6 @@ import Testing
         try! FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
     }
-}
-
-@MainActor private final class RecoveryBox {
-    var sessions: [SessionStore.RecoveredSession] = []
 }
 
 private final class StubPermissions: RecordingPermissionProviding, @unchecked Sendable {

@@ -625,7 +625,7 @@ struct ScriptedWorkerStageRunner: TranscriptionStageRunning {
             return TranscriptionStageOutput(artifactURL: url)
         case .diarizing:
             guard writesDiarization else { return TranscriptionStageOutput() }
-            var artifact: [String: TranscriptJSONValue] = [
+            var artifact: [String: JSONValue] = [
                 "sourceDurationSeconds": .number(6),
                 "usedDiskBackedAudio": .boolean(false),
                 "intervals": .array([
@@ -689,7 +689,7 @@ struct ScriptedWorkerStageRunner: TranscriptionStageRunning {
         }
     }()
 
-    private func interval(speaker: String, start: Double, end: Double) -> TranscriptJSONValue {
+    private func interval(speaker: String, start: Double, end: Double) -> JSONValue {
         .object([
             "speakerID": .string(speaker),
             "startSeconds": .number(start),
@@ -699,7 +699,7 @@ struct ScriptedWorkerStageRunner: TranscriptionStageRunning {
         ])
     }
 
-    private func write(_ value: [String: TranscriptJSONValue], named name: String, in job: TranscriptionJob) throws -> URL {
+    private func write(_ value: [String: JSONValue], named name: String, in job: TranscriptionJob) throws -> URL {
         let url = job.runDirectoryURL.appending(path: name)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

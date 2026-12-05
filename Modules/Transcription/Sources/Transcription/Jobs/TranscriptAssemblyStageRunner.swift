@@ -297,12 +297,12 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
             ))
         }
 
-        let requestedSpeakerCount: TranscriptJSONValue = switch job.request.speakerCount {
+        let requestedSpeakerCount: JSONValue = switch job.request.speakerCount {
         case .automatic: .string("automatic")
         case let .known(count): .number(Double(count))
         case let .upTo(count): .object(["up_to": .number(Double(count))])
         }
-        var processingOptions: [String: TranscriptJSONValue] = [
+        var processingOptions: [String: JSONValue] = [
             "model_profile_id": .string(job.request.modelProfileID),
             "speaker_matching": .string(job.request.speakerMatching.rawValue),
             "configuration_fingerprint": .string(job.configurationFingerprint),
@@ -350,7 +350,7 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
             }()),
         ]
         if let vocabulary = job.vocabularySnapshot {
-            processingOptions["vocabulary_revision"] = vocabulary.revision.map(TranscriptJSONValue.string) ?? .null
+            processingOptions["vocabulary_revision"] = vocabulary.revision.map(JSONValue.string) ?? .null
             processingOptions["vocabulary_snapshot"] = .string("vocabulary.json")
             processingOptions["vocabulary_raw_asr"] = .string("transcript.json")
         }
@@ -392,8 +392,8 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
                 "embedding_count": .number(Double(diagnostics.embeddingCount)),
                 "interval_count": .number(Double(diagnostics.intervalCount)),
                 "overlap_interval_count": .number(Double(diagnostics.overlapIntervalCount)),
-                "dominant_embedding_fraction": diagnostics.dominantEmbeddingFraction.map(TranscriptJSONValue.number) ?? .null,
-                "dominant_interval_fraction": diagnostics.dominantIntervalFraction.map(TranscriptJSONValue.number) ?? .null,
+                "dominant_embedding_fraction": diagnostics.dominantEmbeddingFraction.map(JSONValue.number) ?? .null,
+                "dominant_interval_fraction": diagnostics.dominantIntervalFraction.map(JSONValue.number) ?? .null,
                 "separation_appears_collapsed": .boolean(diagnostics.separationAppearsCollapsed),
                 "occupancies": .array(diagnostics.occupancies.map { occupancy in .object([
                     "cluster_id": .string(occupancy.clusterID),
@@ -543,8 +543,7 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
 
     private func write<Value: Encodable>(_ value: Value, named name: String, in job: TranscriptionJob) throws -> URL {
         let url = job.runDirectoryURL.appending(path: name)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribePrettySorted
         try writer.write(try encoder.encode(value), to: url)
         return url
     }

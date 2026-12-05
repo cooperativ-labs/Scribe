@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Uses local synthetic speech, pinned local assets and a deny-network worker.
 set -euo pipefail
-repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repo_root"
 long=0
 case "${1:-}" in
   --long) long=1 ;;
   "") ;;
-  *) echo 'Usage: Scripts/validate-vocabulary-offline.sh [--long]' >&2; exit 64 ;;
+  *) echo 'Usage: Tools/VocabularyBenchmarks/validate-vocabulary-offline.sh [--long]' >&2; exit 64 ;;
 esac
 ffmpeg_path="${SCRIBE_FFMPEG_PATH:-$(command -v ffmpeg)}"
 validation_dir="$(mktemp -d "${TMPDIR:-/tmp}/scribe-vocabulary-validation.XXXXXX")"

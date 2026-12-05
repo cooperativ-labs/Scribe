@@ -70,11 +70,11 @@ public enum TranscriptExporter {
         }
     }
 
-    public static func plainText(_ transcript: CanonicalTranscript, notes: [TranscriptExportNote] = []) throws -> String {
+    static func plainText(_ transcript: CanonicalTranscript, notes: [TranscriptExportNote] = []) throws -> String {
         try TranscriptTextExporter.export(transcript, notes: notes)
     }
 
-    public static func json(_ transcript: CanonicalTranscript, notes: [TranscriptExportNote] = []) throws -> String {
+    static func json(_ transcript: CanonicalTranscript, notes: [TranscriptExportNote] = []) throws -> String {
         try TranscriptJSONExporter.export(transcript, notes: notes)
     }
 
@@ -82,7 +82,7 @@ public enum TranscriptExporter {
         try KnowledgebaseTranscriptExporter.export(transcript, notes: notes)
     }
 
-    public static func srt(_ transcript: CanonicalTranscript) throws -> String {
+    static func srt(_ transcript: CanonicalTranscript) throws -> String {
         try TranscriptSRTExporter.export(transcript)
     }
 

@@ -128,9 +128,8 @@ review. `MeetingDraftReviewMerger` builds the sidebar rows.
   `ConfinedTranscriptRun.notes` with `MeetingNotesSidecar.exportNotes(forRunDraft:)`:
   the row of `job.draftID` when the sidecar has one, else every entry. A missing,
   unreadable, newer-schema or escaping file yields no notes and never skips the
-  run. `Workers/ScribeMCP` serves these, and `Integrations/scribe/src/store.js`
-  implements the same rule for the Node server; the conformance test compares
-  them.
+  run. `Workers/ScribeMCP` serves the notes through the Swift MCP helper,
+  which the self-hosted HTTP bridge also uses for transcript reads.
 
 ### Agent handoff
 

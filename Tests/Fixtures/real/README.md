@@ -1,7 +1,7 @@
 # Real-room capture fixtures
 
 Real system/microphone pairs recorded with `capture-harness fixture`, on real hardware, in a real
-room. They exist because IMPLEMENTATION_PLAN.md section 8 says the deterministic suite under
+room. They exist because docs/plans/IMPLEMENTATION_PLAN.md section 8 says the deterministic suite under
 [`../Generated`](../Generated) is not sufficient on its own: "Pair these tests with real-room
 recordings; synthetic success alone is insufficient."
 

@@ -7,7 +7,10 @@ let package = Package(
     products: [
         .executable(name: "generate-audio-fixtures", targets: ["FixtureGenerator"]),
     ],
+    dependencies: [.package(path: "../../Tools/AudioMetrics")],
     targets: [
-        .executableTarget(name: "FixtureGenerator"),
+        .executableTarget(name: "FixtureGenerator", dependencies: [
+            .product(name: "AudioMetricsCore", package: "AudioMetrics"),
+        ]),
     ]
 )

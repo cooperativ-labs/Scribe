@@ -32,28 +32,23 @@ final class ScribeSettingsTests: XCTestCase {
         let suite = "LivePreviewTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let folder = FileManager.default.temporaryDirectory.appending(path: suite)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
         XCTAssertFalse(settings.dictationLivePreview)
         settings.dictationLivePreview = true
-        XCTAssertTrue(ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder).dictationLivePreview)
+        XCTAssertTrue(ScribeSettings(defaults: defaults).dictationLivePreview)
         settings.dictationLivePreview = false
-        XCTAssertFalse(ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder).dictationLivePreview)
+        XCTAssertFalse(ScribeSettings(defaults: defaults).dictationLivePreview)
     }
 
     func testDictationKeyPersistsAndUnknownValuesFallBackToRightCommand() throws {
         let suiteName = "ScribeSettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent(suiteName, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
         XCTAssertEqual(settings.dictationActivationKey, .rightCommand)
         for key in DictationActivationKey.allCases {
             settings.dictationActivationKey = key
-            let relaunched = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+            let relaunched = ScribeSettings(defaults: defaults)
             XCTAssertEqual(relaunched.dictationActivationKey, key)
         }
         settings.noteDictationKey()
@@ -61,7 +56,7 @@ final class ScribeSettingsTests: XCTestCase {
         settings.dictationActivationKey = .rightShift
         XCTAssertFalse(settings.dictationKeyObserved)
         defaults.set("unknown", forKey: "scribe.settings.dictation.activationKey")
-        let recovered = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let recovered = ScribeSettings(defaults: defaults)
         XCTAssertEqual(recovered.dictationActivationKey, .rightCommand)
     }
 
@@ -69,9 +64,7 @@ final class ScribeSettingsTests: XCTestCase {
         let suiteName = "ScribeSettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
         XCTAssertFalse(settings.assistantEnabled)
         XCTAssertEqual(settings.assistantActivationKey, .rightShift)
         XCTAssertEqual(settings.assistantsPane, .voiceAssistant)
@@ -80,7 +73,7 @@ final class ScribeSettingsTests: XCTestCase {
         settings.assistantEnabled = true
         settings.assistantActivationKey = .functionControl
         settings.assistantsPane = .transcriptAccess
-        let relaunched = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let relaunched = ScribeSettings(defaults: defaults)
         XCTAssertTrue(relaunched.assistantEnabled)
         XCTAssertEqual(relaunched.assistantActivationKey, .functionControl)
         XCTAssertEqual(relaunched.assistantsPane, .transcriptAccess)
@@ -95,9 +88,7 @@ final class ScribeSettingsTests: XCTestCase {
         let suiteName = "ScribeSettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
         XCTAssertEqual(settings.assistantAccountType, .chatGPT)
         XCTAssertNil(settings.assistantChatGPTModel)
         XCTAssertEqual(settings.assistantAPIProvider, "openai")
@@ -122,10 +113,10 @@ final class ScribeSettingsTests: XCTestCase {
         XCTAssertEqual(settings.assistantSourceCharacterLimit, 200_000)
         settings.assistantSystemPrompt = "Be brief."
 
-        let relaunched = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let relaunched = ScribeSettings(defaults: defaults)
         XCTAssertEqual(relaunched.assistantAccountType, .apiKey)
         relaunched.assistantAccountType = .privateCloud
-        XCTAssertEqual(ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder).assistantAccountType, .privateCloud)
+        XCTAssertEqual(ScribeSettings(defaults: defaults).assistantAccountType, .privateCloud)
         relaunched.assistantAccountType = .apiKey
         XCTAssertEqual(relaunched.assistantChatGPTModel, "gpt-6-luna-light")
         XCTAssertEqual(relaunched.assistantChatGPTModelName, "GPT-6 Luna (light)")
@@ -146,9 +137,7 @@ final class ScribeSettingsTests: XCTestCase {
         let suiteName = "ScribeSettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
 
         // Choosing the dictation key for the assistant is refused.
         settings.assistantActivationKey = .rightCommand
@@ -161,7 +150,7 @@ final class ScribeSettingsTests: XCTestCase {
         XCTAssertTrue(settings.assistantKeyWasMoved)
         settings.dismissAssistantKeyNotice()
         XCTAssertFalse(settings.assistantKeyWasMoved)
-        let relaunched = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let relaunched = ScribeSettings(defaults: defaults)
         XCTAssertEqual(relaunched.dictationActivationKey, .rightShift)
         XCTAssertEqual(relaunched.assistantActivationKey, .rightCommand)
     }
@@ -170,13 +159,11 @@ final class ScribeSettingsTests: XCTestCase {
         let suiteName = "ScribeSettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
 
         // An older build whose dictation key is Right Shift, and no assistant key
         // stored: the default starts on the first free entry without a notice.
         defaults.set("rightShift", forKey: "scribe.settings.dictation.activationKey")
-        let upgraded = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let upgraded = ScribeSettings(defaults: defaults)
         XCTAssertEqual(upgraded.assistantActivationKey, .rightCommand)
         XCTAssertFalse(upgraded.assistantKeyWasMoved)
 
@@ -184,12 +171,12 @@ final class ScribeSettingsTests: XCTestCase {
         // it, the assistant moves, and the move is kept and reported.
         defaults.set("rightCommand", forKey: "scribe.settings.dictation.activationKey")
         defaults.set("rightCommand", forKey: "scribe.settings.assistant.activationKey")
-        let clashed = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let clashed = ScribeSettings(defaults: defaults)
         XCTAssertEqual(clashed.dictationActivationKey, .rightCommand)
         XCTAssertEqual(clashed.assistantActivationKey, .rightShift)
         XCTAssertTrue(clashed.assistantKeyWasMoved)
         XCTAssertEqual(defaults.string(forKey: "scribe.settings.assistant.activationKey"), "rightShift")
-        XCTAssertFalse(ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder).assistantKeyWasMoved)
+        XCTAssertFalse(ScribeSettings(defaults: defaults).assistantKeyWasMoved)
     }
 
     func testConnectedAgentFoldersSurviveRelaunchMostRecentFirst() throws {
@@ -205,7 +192,7 @@ final class ScribeSettingsTests: XCTestCase {
         try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: root)
+        let settings = ScribeSettings(defaults: defaults)
         settings.connectAgentFolder(first)
         settings.connectAgentFolder(second)
         XCTAssertEqual(settings.agentFolderURLs, [second.standardizedFileURL, first.standardizedFileURL])
@@ -214,7 +201,7 @@ final class ScribeSettingsTests: XCTestCase {
         settings.connectAgentFolder(first)
         XCTAssertEqual(settings.agentFolderURLs, [first.standardizedFileURL, second.standardizedFileURL])
 
-        let relaunched = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: root)
+        let relaunched = ScribeSettings(defaults: defaults)
         XCTAssertEqual(relaunched.agentFolderURLs, [first.standardizedFileURL, second.standardizedFileURL])
 
         relaunched.disconnectAgentFolder(first)
@@ -222,7 +209,7 @@ final class ScribeSettingsTests: XCTestCase {
         // Disconnecting forgets the folder; it must not remove it from disk.
         XCTAssertTrue(FileManager.default.fileExists(atPath: first.path))
 
-        let afterRemoval = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: root)
+        let afterRemoval = ScribeSettings(defaults: defaults)
         XCTAssertEqual(afterRemoval.agentFolderURLs, [second.standardizedFileURL])
     }
 
@@ -235,31 +222,14 @@ final class ScribeSettingsTests: XCTestCase {
             .appendingPathComponent("ScribeAgentFolders-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-        let settings = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
+        let settings = ScribeSettings(defaults: defaults)
         settings.connectAgentFolder(folder)
         XCTAssertEqual(settings.agentFolderURLs, [folder.standardizedFileURL])
 
         try FileManager.default.removeItem(at: folder)
 
-        let relaunched = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
+        let relaunched = ScribeSettings(defaults: defaults)
         XCTAssertTrue(relaunched.agentFolderURLs.isEmpty)
-    }
-
-    func testRecordingsFolderBookmarkSurvivesRelaunch() throws {
-        let suiteName = "ScribeSettingsTests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ScribeSettingsTests-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-
-        let firstLaunch = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder)
-        try firstLaunch.setRecordingsFolder(folder)
-        XCTAssertNotNil(defaults.data(forKey: "scribe.settings.recordingsFolderBookmark"))
-
-        let secondLaunch = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
-        XCTAssertEqual(secondLaunch.recordingsFolderURL, folder.standardizedFileURL)
     }
 
     func testOtherSettingsPersistAcrossInstances() throws {
@@ -267,7 +237,7 @@ final class ScribeSettingsTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let firstLaunch = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
+        let firstLaunch = ScribeSettings(defaults: defaults)
         firstLaunch.rememberedApplicationBundleIdentifier = "us.zoom.xos"
         firstLaunch.rememberedMicrophoneID = "BuiltInMicrophoneDevice"
         firstLaunch.rememberedRecordingMode = .microphoneOnly
@@ -281,7 +251,7 @@ final class ScribeSettingsTests: XCTestCase {
         firstLaunch.keepRecordingFilesForDebugging = true
         firstLaunch.transcriptionSpeakerCount = .known(2)
 
-        let secondLaunch = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
+        let secondLaunch = ScribeSettings(defaults: defaults)
         XCTAssertEqual(secondLaunch.rememberedApplicationBundleIdentifier, "us.zoom.xos")
         XCTAssertEqual(secondLaunch.rememberedMicrophoneID, "BuiltInMicrophoneDevice")
         XCTAssertEqual(secondLaunch.rememberedRecordingMode, .microphoneOnly)
@@ -299,11 +269,11 @@ final class ScribeSettingsTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let firstLaunch = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
+        let firstLaunch = ScribeSettings(defaults: defaults)
         XCTAssertFalse(firstLaunch.keepRecordingFilesForDebugging)
 
         firstLaunch.keepRecordingFilesForDebugging = true
-        let secondLaunch = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: FileManager.default.temporaryDirectory)
+        let secondLaunch = ScribeSettings(defaults: defaults)
         XCTAssertTrue(secondLaunch.keepRecordingFilesForDebugging)
     }
 
@@ -315,7 +285,6 @@ final class ScribeSettingsTests: XCTestCase {
         let manager = MockLoginItemManager()
         let settings = ScribeSettings(
             defaults: defaults,
-            defaultRecordingsFolderURL: FileManager.default.temporaryDirectory,
             loginItemManager: manager
         )
 
@@ -340,7 +309,6 @@ final class ScribeSettingsTests: XCTestCase {
         ])
         let settings = ScribeSettings(
             defaults: defaults,
-            defaultRecordingsFolderURL: FileManager.default.temporaryDirectory,
             loginItemManager: manager
         )
 
@@ -354,15 +322,14 @@ final class ScribeSettingsTests: XCTestCase {
         let suiteName = "ScribeSettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let folder = FileManager.default.temporaryDirectory
 
-        let firstLaunch = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder, loginItemManager: MockLoginItemManager())
+        let firstLaunch = ScribeSettings(defaults: defaults, loginItemManager: MockLoginItemManager())
         XCTAssertFalse(firstLaunch.hasCompletedFirstRunSetup)
 
         firstLaunch.markFirstRunSetupCompleted()
         XCTAssertTrue(firstLaunch.hasCompletedFirstRunSetup)
 
-        let secondLaunch = ScribeSettings(defaults: defaults, defaultRecordingsFolderURL: folder, loginItemManager: MockLoginItemManager())
+        let secondLaunch = ScribeSettings(defaults: defaults, loginItemManager: MockLoginItemManager())
         XCTAssertTrue(secondLaunch.hasCompletedFirstRunSetup)
     }
 }

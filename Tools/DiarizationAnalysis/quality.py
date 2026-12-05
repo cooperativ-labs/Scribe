@@ -4,6 +4,7 @@ import argparse
 import collections
 import difflib
 import json
+import os
 import pathlib
 import platform
 import shutil
@@ -14,6 +15,18 @@ from wder import lexical, optimal_mapping, sha256, parse_json_reference, timed_p
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BASELINE = 'scribe-quality-v1'
+
+
+def corpus_path(value):
+    """Resolve repository paths or private paths rooted at SCRIBE_BENCHMARK_DATA_DIR."""
+    raw = str(value)
+    if raw.startswith('$SCRIBE_BENCHMARK_DATA_DIR/'):
+        base = os.environ.get('SCRIBE_BENCHMARK_DATA_DIR')
+        if not base:
+            raise ValueError('Set SCRIBE_BENCHMARK_DATA_DIR to the directory holding private benchmark inputs')
+        return pathlib.Path(base).expanduser() / raw.split('/', 1)[1]
+    path = pathlib.Path(raw).expanduser()
+    return path if path.is_absolute() else ROOT / path
 
 
 def read(path):
@@ -270,7 +283,7 @@ def freeze(args):
     binary = bundle/'host-replay'
     aggregate = dict(name=BASELINE, membership=corpus['membership'], recordings={})
     for entry in corpus['recordings']:
-        key = entry['id']; run = pathlib.Path(entry['run']).expanduser()
+        key = entry['id']; run = corpus_path(entry['run'])
         dest = bundle/key; dest.mkdir()
         inputs = {}
         source_audio = list(run.parents[1].glob('source.*'))
@@ -287,7 +300,7 @@ def freeze(args):
                 if path.suffix == '.json':
                     shutil.copy2(path, dest/path.name)
         for label, path in entry['references'].items():
-            path = ROOT/path
+            path = corpus_path(path)
             inputs['reference_'+label] = sha256(path)
             if inputs['reference_'+label] != entry['reference_sha256'][label]:
                 raise ValueError('Reference checksum mismatch: '+key+'/'+label)
@@ -404,7 +417,7 @@ def compare(args):
         result['provenance'] = dict(config_sha256=sha256(args.config), binary_sha256=sha256(binary), diarization_sha256=sha256(diar),
                                      source_hashes=candidate_sources, speaker_correspondence=correspondence,
                                      word_input=config.get('word_input','saved'))
-        write(args.private_output/(key+'-review.json'), dict(audio_path=entry['run']+'/prepared.wav', cases=cases, annotation_status='not reviewed'))
+        write(args.private_output/(key+'-review.json'), dict(audio_path=str(corpus_path(entry['run'])/'prepared.wav'), cases=cases, annotation_status='not reviewed'))
         results[key] = result
     write(args.output, dict(name=config['id'], baseline=manifest['name'], baseline_manifest_sha256=sha256(args.bundle/'manifest.json'), recordings=results))
 

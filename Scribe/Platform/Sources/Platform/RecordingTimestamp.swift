@@ -4,13 +4,24 @@ import Foundation
 /// `H:MM:SS` above it. Shared by the chip, the menu, and the paste command.
 public enum RecordingTimestamp {
     public static func elapsedText(_ interval: TimeInterval) -> String {
-        let total = Int(interval.rounded(.down))
+        elapsedText(wholeSeconds: Int(interval.rounded(.down)))
+    }
+
+    /// Formats a recording position without fractional seconds. Supply `includeHours`
+    /// to match another label's width, such as the full duration in a playback readout.
+    public static func elapsedText(milliseconds: Int, includeHours: Bool? = nil) -> String {
+        elapsedText(wholeSeconds: milliseconds / 1_000, includeHours: includeHours)
+    }
+
+    private static func elapsedText(wholeSeconds: Int, includeHours: Bool? = nil) -> String {
+        let total = max(0, wholeSeconds)
         let seconds = total % 60
-        let minutes = (total / 60) % 60
         let hours = total / 3600
-        return hours > 0
-            ? String(format: "%d:%02d:%02d", hours, minutes, seconds)
-            : String(format: "%02d:%02d", minutes, seconds)
+        let minutes = total / 60
+        if includeHours ?? (hours > 0) {
+            return String(format: "%ld:%02d:%02d", hours, minutes % 60, seconds)
+        }
+        return String(format: "%02ld:%02d", minutes, seconds)
     }
 
     /// Adds `at ` to the elapsed clock for notes. `nil` when nothing is being

@@ -6,7 +6,7 @@ import ScribeAppCore
 import Storage
 import Transcription
 
-/// The capture-coexistence gate for TRANSCRIPTION_IMPLEMENTATION_PLAN.md
+/// The capture-coexistence gate for docs/plans/TRANSCRIPTION_IMPLEMENTATION_PLAN.md
 /// section 11: no additional capture gaps in a controlled two-hour recording
 /// with queued transcription, with recording priority enforced through the
 /// scheduler contract.
@@ -154,25 +154,24 @@ func run(_ options: Options) async -> Int32 {
     guard GateLock.acquire() else { return 1 }
     defer { GateLock.release() }
     let manager = FileManager.default
-    let recordings = options.outputDirectory.appending(path: "Recordings", directoryHint: .isDirectory)
-    let transcripts = options.outputDirectory.appending(path: "Meeting Transcripts", directoryHint: .isDirectory)
+    let meetingLibrary = options.outputDirectory.appending(path: "Meeting Transcripts", directoryHint: .isDirectory)
     let sources = options.outputDirectory.appending(path: "Sources", directoryHint: .isDirectory)
     // Refused rather than reused: a directory that already holds a run is very
     // likely another run in progress, and this tool writes gigabytes into it.
-    guard !manager.fileExists(atPath: recordings.path) else {
-        print("FAIL \(recordings.path) already exists. Pass --output for a directory this run owns.")
+    guard !manager.fileExists(atPath: meetingLibrary.path) else {
+        print("FAIL \(meetingLibrary.path) already exists. Pass --output for a directory this run owns.")
         return 1
     }
-    for directory in [recordings, transcripts, sources] {
+    for directory in [meetingLibrary, sources] {
         try? manager.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
     let queue: ProcessingQueue
     let store: SessionStore
     do {
-        queue = try ProcessingQueue(configuration: .inRecordingsDirectory(recordings))
+        queue = try ProcessingQueue(configuration: .inRecordingsDirectory(meetingLibrary))
         store = try SessionStore.create(configuration: SessionStoreConfiguration(
-            recordingsDirectory: recordings,
+            recordingsDirectory: meetingLibrary,
             appBuild: "capture-coexistence",
             macOSVersion: ProcessInfo.processInfo.operatingSystemVersionString,
             captureScope: CaptureScope(applicationBundleIdentifiers: ["io.cooperativ.scribe.coexistence"], processIdentifiers: []),
@@ -194,7 +193,7 @@ func run(_ options: Options) async -> Int32 {
     let coordinator: TranscriptionCoordinator
     do {
         coordinator = try TranscriptionCoordinator(
-            configuration: .init(transcriptStoreURL: transcripts),
+            configuration: .init(transcriptStoreURL: meetingLibrary),
             // The only difference between the gate and its control.
             scheduler: options.ignoresScheduler ? nil : queue,
             stageRunner: load
@@ -293,7 +292,7 @@ func run(_ options: Options) async -> Int32 {
     let secondHalfGaps = report.gapsAfterBoundary
     let overlapSeconds = await observer.secondsOverlapping(start: captureStarted, end: captureEnded)
     let stagesDuringCapture = await observer.stagesStarted(between: captureStarted, and: captureEnded)
-    let transcriptStore = TranscriptStore(storeDirectoryURL: transcripts)
+    let transcriptStore = TranscriptStore(storeDirectoryURL: meetingLibrary)
     let runs = transcriptStore.runs()
     let completed = runs.filter { $0.job.state == .complete }
     let preexisting = preexistingJobID.flatMap { id in runs.first { $0.job.id == id } }

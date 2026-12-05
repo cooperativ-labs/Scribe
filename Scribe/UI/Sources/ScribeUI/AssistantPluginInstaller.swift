@@ -1,6 +1,7 @@
 import AppKit
-import CryptoKit
+import Assist
 import Foundation
+import ScribeFileHash
 
 /// The desktop assistants Scribe installs its local plugin into.
 ///
@@ -98,8 +99,11 @@ public struct AssistantPluginEnvironment: Sendable {
     /// A login shell, because an app launched from the Dock does not inherit
     /// the PATH a terminal has, which is where `codex` and `claude` live.
     private static func runInLoginShell(_ script: String, _ arguments: [String]) async -> CommandResult {
+        let searchPath = ExecutableLocator.searchDirectories.map { directory in
+            directory.hasPrefix("~/") ? "$HOME/" + directory.dropFirst(2) : directory
+        }.joined(separator: ":")
         let prefixed = """
-        export PATH="$HOME/.local/bin:$HOME/.claude/local:/opt/homebrew/bin:/usr/local/bin:$PATH"
+        export PATH="\(searchPath):$PATH"
         \(script)
         """
         return await Task.detached {
@@ -366,7 +370,7 @@ public struct AssistantPluginInstaller: Sendable {
     }
 
     static func sha256(of url: URL) throws -> String {
-        SHA256.hash(data: try Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
+        try FileSHA256.hash(at: url).digest
     }
 
     static func isVersion(_ candidate: String, newerThan installed: String) -> Bool {

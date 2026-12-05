@@ -5,33 +5,30 @@ import Platform
 import Processing
 import ScribeAppCore
 
-/// The real-Mac gate for IMPLEMENTATION_PLAN.md section 6 and milestone 4: the
+/// The real-Mac gate for docs/plans/IMPLEMENTATION_PLAN.md section 6 and milestone 4: the
 /// complete start → stop → process → open-folder flow, plus the transcription
 /// handoff, driven through the *shipping* menu-bar path.
 ///
 /// It uses `LiveRecordingCoordinator`, `ProcessingQueue`, `FinalRecordingHandoff`
-/// and `TranscriptionRequestOutbox` exactly as `ScribeAppEnvironment` wires them,
-/// and submits the same `RecordingCommand` values the menu and the global
-/// shortcuts submit. Nothing here is a reimplementation of the app's behaviour;
-/// if this passes, the menu-bar flow works.
+/// and `TranscriptionRequestOutbox` with the same meeting-library layout as the app.
+/// It submits the same `RecordingCommand` values as the menu and global shortcuts.
 ///
 /// Run it from the signed bundle, with a meeting application foregrounded and
 /// producing audio. See README.md.
 @MainActor
 func runFlow(_ options: Options) async -> Int32 {
     guard let bundleIdentifier = options.bundleIdentifier else { usage() }
-    let recordingsDirectory = options.outputDirectory
-    try? FileManager.default.createDirectory(at: recordingsDirectory, withIntermediateDirectories: true)
+    let meetingLibrary = options.outputDirectory
 
     let permissions = PermissionService()
     let queue: ProcessingQueue
     do {
-        queue = try ProcessingQueue(configuration: .inRecordingsDirectory(recordingsDirectory))
+        queue = try ProcessingQueue(configuration: .inRecordingsDirectory(meetingLibrary))
     } catch {
         print("FAIL could not open the processing queue: \(error.localizedDescription)")
         return 1
     }
-    let outbox = TranscriptionRequestOutbox.inRecordingsDirectory(recordingsDirectory)
+    let outbox = TranscriptionRequestOutbox.inRecordingsDirectory(meetingLibrary)
     let observer = FlowObserver()
 
     let coordinator = LiveRecordingCoordinator(
@@ -39,7 +36,7 @@ func runFlow(_ options: Options) async -> Int32 {
             permissions: permissions.currentStatus(),
             selectedApplicationID: bundleIdentifier,
             selectedMicrophoneID: options.microphoneUniqueID,
-            recordingsFolderURL: recordingsDirectory
+            recordingsFolderURL: meetingLibrary
         ),
         permissions: permissions,
         openFolder: { url in
@@ -55,9 +52,6 @@ func runFlow(_ options: Options) async -> Int32 {
         appBuild: "capture-integration",
         macOSVersion: ProcessInfo.processInfo.operatingSystemVersionString
     )
-    coordinator.recoveryReporter = { recovered in
-        observer.note("launch recovery repaired \(recovered.count) session(s)")
-    }
 
     let queueEventStream = await queue.events()
     let queueEvents = Task { [observer] in
@@ -125,14 +119,22 @@ func runFlow(_ options: Options) async -> Int32 {
     // Open Recordings Folder, through the same serialized command path.
     coordinator.submit(.openRecordingsFolder)
     try? await Task.sleep(for: .seconds(1))
-    if observer.openedFolder?.standardizedFileURL != recordingsDirectory.standardizedFileURL {
+    if observer.openedFolder?.standardizedFileURL != meetingLibrary.standardizedFileURL {
         failures.append("Open Recordings Folder did not resolve to the recordings folder")
     }
 
+    if !RecorderMeetingDirectory.contains(sessionDirectory, sessionID: activity.sessionID, in: meetingLibrary) {
+        failures.append("the recording was not published in its meeting-library directory")
+    }
+
     // The handoff, verified rather than assumed: a request exists only if
-    // final.m4a was published and its checksum matches the manifest.
+    // source.m4a was published and its checksum matches the manifest.
     do {
         let request = try FinalRecordingHandoff().request(forSessionAt: sessionDirectory)
+        let expectedSource = sessionDirectory.appendingPathComponent(RecorderMeetingDirectory.sourceFileName)
+        if request.sourceURL.standardizedFileURL != expectedSource.standardizedFileURL {
+            failures.append("the handoff did not use the meeting library’s source audio")
+        }
         try await outbox.submit(request)
         guard let provenance = request.provenance else {
             failures.append("the transcription request carries no provenance")
@@ -148,7 +150,7 @@ func runFlow(_ options: Options) async -> Int32 {
         print("""
 
         Session:            \(sessionDirectory.path)
-        final.m4a:          \(request.sourceURL.lastPathComponent)
+        source.m4a:          \(request.sourceURL.lastPathComponent)
         Transcription:      \(request.requestID)
         Provenance:         \(provenance.producerID) / \(provenance.sessionID)
         Outbox entries:     \(pending.count)
@@ -200,6 +202,7 @@ final class FlowObserver {
         case .idle: name = "Idle"
         case .starting: name = "Starting"
         case .recording: name = "Recording"; sawRecordingState = true
+        case .paused: name = "Paused"
         case .stopping: name = "Stopping"
         case .failed(let failure): name = "Failed(\(failure.code))"
         }

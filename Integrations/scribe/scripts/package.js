@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { writeChatGPTPackage, writeSubmissionArchive } from './chatgpt-package.js';
-import { writeLocalPlugin } from './local-plugin.js';
+import { writeLocalMarketplace, writeLocalPlugin } from './local-plugin.js';
 await import('./build.js');
 const { values } = parseArgs({ options: { url: { type: 'string', default: process.env.SCRIBE_CONNECTOR_URL }, output: { type: 'string' },
   launcher: { type: 'string' },
@@ -34,10 +34,9 @@ async function collect(directory) {
 }
 await collect(path.join(root, 'node_modules'));
 await writeFile(path.join(relay, 'THIRD-PARTY-NOTICES.txt'), licenses.join('\n\n----------------\n\n'));
-await mkdir(path.join(output, 'claude/.claude-plugin'), { recursive: true });
-await json(path.join(output, 'claude/.claude-plugin/marketplace.json'), { name: 'scribe-local', metadata: { description: 'Local Scribe meeting transcript integration.' }, owner: { name: 'Cooperativ' }, plugins: [{ name: 'scribe', source: './plugins/scribe', description: 'Local Scribe transcript retrieval over MCP.', version: '0.1.0' }] });
+await writeLocalMarketplace({ root, marketplace: path.join(output, 'claude') });
 // The ChatGPT package names the relay's shared endpoint, so it needs the relay's URL.
-// connector.json tells the relay CLI (and Scribe's Settings) which relay that is.
+// Include the connector URL with the relay distribution.
 if (values.url) {
   await json(path.join(relay, 'connector.json'), { connector_url: new URL(values.url).href });
   const chatgpt = await writeChatGPTPackage({ root, output: path.join(output, 'chatgpt'), url: values.url,

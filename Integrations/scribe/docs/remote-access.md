@@ -102,8 +102,7 @@ Tokens also fail once their owner is gone.
 
 A client's own "disconnect" may not reach the relay. In live testing, removing
 Scribe in the ChatGPT desktop app made no `/revoke` call, and the grant stayed
-listed until the owner revoked it. The owner's **Disconnect All Assistants**
-(or `revoke`) is the authoritative disconnect.
+listed until the owner used **Disconnect All Assistants** in Scribe.
 
 The consent page is served with `Referrer-Policy: same-origin`, so browsers send
 a real `Origin` on the consent POST (under `no-referrer` they send `null`).
@@ -117,7 +116,7 @@ by a headless-Chrome test (`test/browser.test.js`, skipped without Chrome).
 | --- | --- |
 | Explicit consent | A grant requires a link code that only the owner can produce, from Scribe on their Mac, plus **Allow** on a consent page. The page names the client and its callback. Deny sends `access_denied`. |
 | Per-owner isolation | Every access and refresh token and every authorization code carries one `ownerId`, fixed at consent time. The hub keys queues and pending calls by owner. An agent can only poll and answer for the owner its secret authenticates. |
-| Scoped access | `transcripts.read` only, audience-bound to `https://<relay>/mcp`. The agent executes only `list` and `get`, and checks them against strict schemas (`libraryCalls` in `src/server.js`). A compromised relay therefore cannot request deletes, audio, arbitrary paths or larger pages. |
+| Scoped access | `transcripts.read` only, audience-bound to `https://<relay>/mcp`. The Swift agent accepts only `list` and `get` and validates their arguments in `ScribeServer.relayAnswer`. A compromised relay therefore cannot request deletes, audio, arbitrary paths or larger pages. |
 | Revocation | Per grant, all grants, client-initiated, or unlink. Each takes effect on the next request, because tokens are checked against server state rather than being self-contained. |
 | No cross-library reads | Transcript IDs are not capabilities. A token for owner A reaches only A's Mac, so B's transcript IDs are "not found". Tests cover this with two live Macs (`test/relay.test.js`). Two mutation checks confirmed that breaking owner routing, or letting one Mac answer another's calls, fails those tests. |
 | Data at rest | The relay persists only owner IDs, hashes of agent secrets and tokens, and OAuth client registrations, in mode-0600 JSON files. Transcript text and meeting notes exist in relay memory only while one response is in flight. They are never logged or stored. |
@@ -149,9 +148,9 @@ calls. The public privacy policy (`/privacy`, rendered by `src/legal.js`) states
   relay can therefore keep an exact redirect allowlist (that URI plus Claude's
   `https://claude.ai/api/mcp/auth_callback`) with no per-connection callbacks
   and no wildcards.
-- **Same tools and schemas.** `createScribeServer` runs unchanged on the relay
-  over `RemoteLibrary`. Tool behavior, output schemas, paging and revision
-  checks therefore match local stdio and the self-hosted bridge.
+- **Shared tool catalog.** The relay publishes the Swift helper's `tools.json`
+  with OAuth metadata and forwards transcript reads to the linked Mac.
+  The Mac applies the same paging and revision checks as local stdio.
 
 ## Operating the relay
 

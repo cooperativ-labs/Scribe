@@ -270,9 +270,7 @@ public struct SourceSnapshotService: Sendable {
         }
         record.updatedAt = now
 
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = JSONEncoder.scribeManifest
         do {
             try writer.write(try encoder.encode(record), to: meetingDirectory.appendingPathComponent(SourceSnapshotRecord.fileName))
         } catch {

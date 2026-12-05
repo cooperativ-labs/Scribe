@@ -36,7 +36,8 @@ final class TranscriptSpeakerTimelineTests: XCTestCase {
     }
 
     func testTransportReadoutUsesHoursOnlyForLongSources() {
-        XCTAssertEqual(TranscriptSpeakerTimeline.timeLabel(61_999, includeHours: false), "1:01")
+        XCTAssertEqual(TranscriptSpeakerTimeline.timeLabel(61_999, includeHours: false), "01:01")
+        XCTAssertEqual(TranscriptSpeakerTimeline.timeLabel(61_999, includeHours: true), "0:01:01")
         XCTAssertEqual(TranscriptSpeakerTimeline.timeLabel(3_661_999, includeHours: true), "1:01:01")
     }
 

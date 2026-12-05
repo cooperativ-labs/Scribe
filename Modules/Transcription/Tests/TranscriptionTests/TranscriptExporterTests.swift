@@ -1,4 +1,5 @@
 import Foundation
+import ScribeAppCore
 import XCTest
 @testable import Transcription
 
@@ -230,13 +231,13 @@ final class TranscriptExporterTests: XCTestCase {
         let forward = makeTranscript(
             speakers: speakers,
             segments: segments,
-            processingOptions: Dictionary(uniqueKeysWithValues: keys.map { ($0, TranscriptJSONValue.boolean(true)) }),
+            processingOptions: Dictionary(uniqueKeysWithValues: keys.map { ($0, JSONValue.boolean(true)) }),
             engineRevisions: Dictionary(uniqueKeysWithValues: keys.map { ($0, "v1") })
         )
         let reversed = makeTranscript(
             speakers: speakers,
             segments: segments,
-            processingOptions: Dictionary(uniqueKeysWithValues: keys.reversed().map { ($0, TranscriptJSONValue.boolean(true)) }),
+            processingOptions: Dictionary(uniqueKeysWithValues: keys.reversed().map { ($0, JSONValue.boolean(true)) }),
             engineRevisions: Dictionary(uniqueKeysWithValues: keys.reversed().map { ($0, "v1") })
         )
 
@@ -449,7 +450,7 @@ final class TranscriptExporterTests: XCTestCase {
         status: TranscriptStatus = .complete,
         speakers: [TranscriptSpeaker] = [],
         segments: [TranscriptSegment] = [],
-        processingOptions: [String: TranscriptJSONValue] = [:],
+        processingOptions: [String: JSONValue] = [:],
         engineRevisions: [String: String] = [:]
     ) -> CanonicalTranscript {
         CanonicalTranscript(

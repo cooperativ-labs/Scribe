@@ -115,7 +115,6 @@ public struct FinalRecordingReadyEvent: Sendable, Equatable {
 
 public struct RecordingCoordinatorConfiguration: Sendable {
     public let recordingsDirectory: URL
-    public let usesMeetingLibrary: Bool
     public let removeLongPauses: Bool
     public let appBuild: String
     public let macOSVersion: String
@@ -132,11 +131,9 @@ public struct RecordingCoordinatorConfiguration: Sendable {
         selectedMicrophoneID: String?,
         recordingMode: RecordingMode = .systemAudioAndMicrophone,
         minimumFreeBytes: Int64 = 512 * 1_024 * 1_024,
-        usesMeetingLibrary: Bool = false,
         removeLongPauses: Bool = false
     ) {
         self.recordingsDirectory = recordingsDirectory
-        self.usesMeetingLibrary = usesMeetingLibrary
         self.removeLongPauses = removeLongPauses
         self.appBuild = appBuild
         self.macOSVersion = macOSVersion
@@ -241,7 +238,6 @@ public actor RecordingCoordinator {
                     Task { await self?.stop(reason: .lowFreeSpace) }
                 },
                 title: title,
-                usesMeetingLibrary: configuration.usesMeetingLibrary,
                 removeLongPauses: configuration.removeLongPauses
             ))
             activeStore = store
@@ -347,24 +343,17 @@ public actor RecordingCoordinator {
         catch { transition(to: .error(Self.failure(from: error))) }
     }
 
-    /// Run once at app launch, before any new stream is created. Existing raw
-    /// data is repaired in place and marked interrupted; it is never replaced.
-    @discardableResult
-    public func recoverIncompleteSessions() throws -> [SessionStore.RecoveredSession] {
-        try SessionStore.recoverIncompleteSessions(in: configuration.recordingsDirectory)
-    }
-
     private var isErrorState: Bool { if case .error = currentState { return true }; return false }
 
     private func preflightDestination() throws {
         try FileManager.default.createDirectory(at: configuration.recordingsDirectory, withIntermediateDirectories: true)
         let available = try freeSpace(configuration.recordingsDirectory)
         guard available >= configuration.minimumFreeBytes else {
-            throw CoordinatorError.failure(RecorderFailure(code: "recording.insufficientFreeSpace", message: "Only \(available) bytes are available for recordings.", recoveryHint: "Free disk space or choose a different recordings folder."))
+            throw CoordinatorError.failure(RecorderFailure(code: "recording.insufficientFreeSpace", message: "Only \(available) bytes are available for recordings.", recoveryHint: "Free disk space and try again."))
         }
         let probe = configuration.recordingsDirectory.appendingPathComponent(".scribe-write-probe-\(UUID().uuidString)")
         guard FileManager.default.createFile(atPath: probe.path, contents: Data()) else {
-            throw CoordinatorError.failure(RecorderFailure(code: "recording.destinationNotWritable", message: "Scribe cannot write to the recordings folder.", recoveryHint: "Choose a writable recordings folder in Settings."))
+            throw CoordinatorError.failure(RecorderFailure(code: "recording.destinationNotWritable", message: "Scribe cannot write to the meeting library.", recoveryHint: "Check that your Meeting Transcripts folder is writable."))
         }
         try FileManager.default.removeItem(at: probe)
     }
@@ -390,7 +379,7 @@ public actor RecordingCoordinator {
     private static func failure(from error: Error) -> RecorderFailure {
         if let coordinatorError = error as? CoordinatorError { return coordinatorError.failure }
         if let captureError = error as? CaptureServiceError { return captureError.failure }
-        return RecorderFailure(code: "recording.unexpected", message: error.localizedDescription, recoveryHint: "Try starting a new recording. If this repeats, choose another recordings folder.")
+        return RecorderFailure(code: "recording.unexpected", message: error.localizedDescription, recoveryHint: "Try starting a new recording. If this repeats, check that your Meeting Transcripts folder is writable.")
     }
 
     private enum CoordinatorError: Error {

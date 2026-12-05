@@ -2,7 +2,7 @@
 
 `timeline-harness` exercises [`TimelineBuilder`](../../Scribe/Processing/Sources/Processing/TimelineBuilder.swift)
 against inputs whose correct reconstruction is known in advance, and produces the
-evidence for the [implementation plan](../../IMPLEMENTATION_PLAN.md) section 8
+evidence for the [implementation plan](../../docs/plans/IMPLEMENTATION_PLAN.md) section 8
 timeline-correctness gate:
 
 > At most one 10 ms processing block of residual alignment error in calibrated

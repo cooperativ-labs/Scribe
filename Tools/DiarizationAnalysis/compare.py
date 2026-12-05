@@ -10,13 +10,9 @@ import difflib
 import itertools
 import json
 import math
-import re
 import statistics
 from pathlib import Path
-
-
-def lexical(text):
-    return re.findall(r"\w+", text.casefold())
+from wder import lexical
 
 
 def assign(words, intervals, cap=None):

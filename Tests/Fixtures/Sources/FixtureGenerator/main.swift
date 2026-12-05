@@ -1,3 +1,4 @@
+import AudioMetricsCore
 import Foundation
 
 private let canonicalSampleRate = 48_000
@@ -224,41 +225,6 @@ private func microphoneSignal(echo: [Double], local: [Double], fixture: FixtureC
     }
 }
 
-private func writeWAV(channels: [[Double]], sampleRate: Int, to url: URL) throws {
-    guard let first = channels.first, channels.allSatisfy({ $0.count == first.count }) else {
-        throw GeneratorError.invalidConfiguration("WAV channels must have equal frame counts")
-    }
-    let channelCount = channels.count
-    let dataBytes = first.count * channelCount * 2
-    var data = Data()
-    data.reserveCapacity(44 + dataBytes)
-    data.append("RIFF".data(using: .ascii)!)
-    appendLE(UInt32(36 + dataBytes), to: &data)
-    data.append("WAVEfmt ".data(using: .ascii)!)
-    appendLE(UInt32(16), to: &data)
-    appendLE(UInt16(1), to: &data)
-    appendLE(UInt16(channelCount), to: &data)
-    appendLE(UInt32(sampleRate), to: &data)
-    appendLE(UInt32(sampleRate * channelCount * 2), to: &data)
-    appendLE(UInt16(channelCount * 2), to: &data)
-    appendLE(UInt16(16), to: &data)
-    data.append("data".data(using: .ascii)!)
-    appendLE(UInt32(dataBytes), to: &data)
-    for frame in 0..<first.count {
-        for channel in channels {
-            let sample = max(-1, min(1, channel[frame]))
-            let pcm = sample <= -1 ? Int16.min : Int16((sample * 32767).rounded())
-            appendLE(UInt16(bitPattern: pcm), to: &data)
-        }
-    }
-    try data.write(to: url, options: .atomic)
-}
-
-private func appendLE<T: FixedWidthInteger>(_ value: T, to data: inout Data) {
-    var littleEndian = value.littleEndian
-    withUnsafeBytes(of: &littleEndian) { data.append(contentsOf: $0) }
-}
-
 private func generate(options: Options) throws {
     let fileManager = FileManager.default
     try fileManager.createDirectory(at: options.outputDirectory, withIntermediateDirectories: true)
@@ -281,10 +247,14 @@ private func generate(options: Options) throws {
         } else {
             microphone = [resample(microphone48k, from: canonicalSampleRate, to: fixture.microphoneSampleRate, fixture: fixture)]
         }
-        try writeWAV(channels: [playback], sampleRate: canonicalSampleRate, to: directory.appendingPathComponent("playback.wav"))
-        try writeWAV(channels: [echo], sampleRate: canonicalSampleRate, to: directory.appendingPathComponent("echo.wav"))
-        try writeWAV(channels: [local], sampleRate: canonicalSampleRate, to: directory.appendingPathComponent("local-speech.wav"))
-        try writeWAV(channels: microphone, sampleRate: fixture.microphoneSampleRate, to: directory.appendingPathComponent("microphone.wav"))
+        try WAVFile.writePCM16(channels: [playback], sampleRate: canonicalSampleRate, to: directory.appendingPathComponent("playback.wav"))
+        try WAVFile.writePCM16(channels: [echo], sampleRate: canonicalSampleRate, to: directory.appendingPathComponent("echo.wav"))
+        try WAVFile.writePCM16(channels: [local], sampleRate: canonicalSampleRate, to: directory.appendingPathComponent("local-speech.wav"))
+        try WAVFile.writePCM16(
+            channels: microphone,
+            sampleRate: fixture.microphoneSampleRate,
+            to: directory.appendingPathComponent("microphone.wav")
+        )
         let sidecar = FixtureSidecar(
             schemaVersion: 1, caseID: fixture.id, description: fixture.description, seed: String(format: "0x%llX", options.seed), durationSeconds: options.durationSeconds,
             playback: Track(file: "playback.wav", sampleRate: canonicalSampleRate, channels: 1, variant: fixture.playbackVariant.rawValue),

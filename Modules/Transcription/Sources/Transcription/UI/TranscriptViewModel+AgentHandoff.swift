@@ -63,33 +63,26 @@ public extension TranscriptViewModel {
     /// The agent the tray names, if it is installed. Before the host has
     /// answered, or when the named agent is gone, this is nil.
     func handoffAgent(for target: AgentHandoffTarget) -> TranscriptAgent? {
-        guard let agentID = handoffSettings(for: target).agentID else { return nil }
-        return agents.first { $0.id == agentID }
+        agentEnvironment.flatMap { handoffSettings(for: target).agent(in: $0) }
     }
 
     /// The effort to send, or nil for the agent's own (and always nil for an
     /// agent that takes none).
     func handoffEffort(for target: AgentHandoffTarget) -> TranscriptAgentEffort? {
-        guard handoffAgent(for: target)?.supportsEffort == true else { return nil }
-        return handoffSettings(for: target).effort.flatMap(TranscriptAgentEffort.init(rawValue:))
+        handoffSettings(for: target).effort(for: handoffAgent(for: target))
     }
 
-    /// Where the agent will work. `unset` means the default: the first
-    /// connected folder that is still there, else the first connected one,
-    /// else none. A folder named explicitly but no longer connected resolves
-    /// to nil and is reported by `handoffProblem`, never silently replaced.
+    /// Where the agent will work, as `MeetingHandoffSettings.folder(in:)`
+    /// resolves it. A folder named explicitly but no longer connected is nil
+    /// here and reported by `handoffProblem`, never silently replaced.
     func handoffFolder(for target: AgentHandoffTarget) -> TranscriptAgentFolder? {
-        switch handoffSettings(for: target).folder {
-        case .unset: agentFolders.first(where: \.isReachable) ?? agentFolders.first
-        case .none: nil
-        case .folder(let id): agentFolders.first { $0.id == id }
-        }
+        agentEnvironment.flatMap { handoffSettings(for: target).folder(in: $0) }
     }
 
     /// True when the tray names a folder that is no longer connected.
     func handoffFolderIsMissing(for target: AgentHandoffTarget) -> Bool {
-        guard agentEnvironment != nil, case .folder(let id) = handoffSettings(for: target).folder else { return false }
-        return !agentFolders.contains { $0.id == id }
+        guard let agentEnvironment else { return false }
+        return handoffSettings(for: target).folderIsMissing(in: agentEnvironment)
     }
 
     /// Picks the agent. Model and effort follow it: each agent starts on what
@@ -212,21 +205,12 @@ public extension TranscriptViewModel {
     /// What is wrong with the tray's choices, whether or not the transcript
     /// is ready: what must be fixed before a send can be queued.
     func handoffSettingsProblem(for target: AgentHandoffTarget) -> String? {
-        if let reason = agentEnvironment?.unavailableReason { return reason }
-        guard agentEnvironment != nil else { return "Looking for agents\u{2026}" }
-        if agents.isEmpty { return "No coding agent was found on this Mac." }
-        let settings = handoffSettings(for: target)
-        if handoffAgent(for: target) == nil {
-            if let agentID = settings.agentID { return "\(agentID) is not installed on this Mac. Choose another agent." }
-            return "Choose an agent."
+        guard let agentEnvironment else { return "Looking for agents\u{2026}" }
+        if let reason = agentEnvironment.unavailableReason { return reason }
+        if agentEnvironment.agents.isEmpty { return "No coding agent was found on this Mac." }
+        if case .failure(let problem) = handoffSettings(for: target).resolve(in: agentEnvironment) {
+            return Self.trayMessage(for: problem)
         }
-        if handoffFolderIsMissing(for: target) {
-            return "The folder chosen for this is no longer connected. Choose a folder, or No Folder."
-        }
-        if let folder = handoffFolder(for: target), !folder.isReachable {
-            return "\(folder.displayName) is no longer where it was. Connect it again."
-        }
-        if !Self.isAcceptableMCPURL(settings.mcpURL) { return "The MCP URL should start with http:// or https://." }
         if case .unavailable = handoffNotes(for: target) {
             return "These notes can\u{2019}t be read, so they can\u{2019}t be sent."
         }
@@ -409,24 +393,24 @@ public extension TranscriptViewModel {
         }
         guard handoffProblem(for: target) == nil,
               let transcript = handoffFile(for: target)?.transcript,
-              let agent = handoffAgent(for: target) else {
+              let agentEnvironment,
+              case .success(let resolved) = handoffSettings(for: target).resolve(in: agentEnvironment) else {
             handoffStatuses[target] = handoffProblem(for: target).map(AgentHandoffSendStatus.failed)
             return false
         }
-        let settings = handoffSettings(for: target)
         let request = TranscriptAgentRequest(
             transcript: transcript,
-            agent: agent,
-            model: settings.model,
-            effort: handoffEffort(for: target),
-            folder: handoffFolder(for: target),
-            mcpURL: settings.mcpURL,
-            instruction: settings.prompt,
+            agent: resolved.agent,
+            model: resolved.model,
+            effort: resolved.effort,
+            folder: resolved.folder,
+            mcpURL: resolved.mcpURL,
+            instruction: resolved.instruction,
             notes: handoffNotes(for: target)?.notes ?? []
         )
         let outcome = await agentDispatcher.send(request)
         if outcome.succeeded {
-            agentPreferences.recordSend(agentID: agent.id, model: request.model, effort: request.effort)
+            agentPreferences.recordSend(agentID: request.agent.id, model: request.model, effort: request.effort)
             agentPreferences.mcpURL = request.mcpURL ?? ""
             agentPreferences.recordInstruction(request.instruction, folderID: request.folder?.id)
             handoffStatuses[target] = .sent(outcome)
@@ -459,12 +443,16 @@ public extension TranscriptViewModel {
         }
     }
 
-    /// Empty is fine — the URL is optional — but what is there has to be one.
-    static func isAcceptableMCPURL(_ text: String) -> Bool {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return true }
-        guard let url = URL(string: trimmed), let scheme = url.scheme?.lowercased() else { return false }
-        return (scheme == "http" || scheme == "https") && url.host?.isEmpty == false
+    /// A settings problem, worded for the tray: what to fix before sending.
+    private static func trayMessage(for problem: MeetingHandoffSettings.Problem) -> String {
+        switch problem {
+        case .unavailable(let reason): reason
+        case .noAgentChosen: "Choose an agent."
+        case .agentNotInstalled(let agentID): "\(agentID) is not installed on this Mac. Choose another agent."
+        case .folderNotConnected: "The folder chosen for this is no longer connected. Choose a folder, or No Folder."
+        case .folderUnreachable(let folder): "\(folder.displayName) is no longer where it was. Connect it again."
+        case .invalidMCPURL: "The MCP URL should start with http:// or https://."
+        }
     }
 }
 

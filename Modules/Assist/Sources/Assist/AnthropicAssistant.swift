@@ -27,21 +27,15 @@ public struct AnthropicAssistant: APIKeyAssistant {
     }
 
     public func respond(to request: AssistRequest) async throws -> AssistResponse {
-        var urlRequest = authorized(provider.baseURL.appending(path: "messages"))
-        urlRequest.httpMethod = "POST"
-        urlRequest.timeoutInterval = 60
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        urlRequest.httpBody = try JSONSerialization.data(withJSONObject: body(
-            instructions: AssistPrompt.system(template: systemPrompt, applicationName: request.applicationName),
-            input: AssistPrompt.input(for: request)
-        ))
-        do {
-            let result = try await transport.stream(urlRequest, decoder: AnthropicStreamDecoder(requestedModel: model))
-            return try result.validatedAssistResponse()
-        } catch let error as ResponsesError {
-            throw APIKeyErrors.map(error, provider: provider, model: model)
-        }
+        try await streamedAnswer(
+            to: request,
+            systemPrompt: systemPrompt,
+            url: provider.baseURL.appending(path: "messages"),
+            headers: authorizationHeaders,
+            transport: transport,
+            decoder: AnthropicStreamDecoder(requestedModel: model),
+            body: body(instructions:input:)
+        )
     }
 
     /// Lists the key's models, which also proves the key works.
@@ -71,10 +65,13 @@ public struct AnthropicAssistant: APIKeyAssistant {
         ]
     }
 
+    private var authorizationHeaders: [String: String] {
+        ["x-api-key": apiKey, "anthropic-version": Self.apiVersion]
+    }
+
     private func authorized(_ url: URL) -> URLRequest {
         var request = URLRequest(url: url)
-        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-        request.setValue(Self.apiVersion, forHTTPHeaderField: "anthropic-version")
+        for (name, value) in authorizationHeaders { request.setValue(value, forHTTPHeaderField: name) }
         return request
     }
 }

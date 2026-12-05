@@ -1,6 +1,6 @@
 # Mission sequencing for the Scribe MVP
 
-This maps the two implementation plans ([IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md) and [TRANSCRIPTION_IMPLEMENTATION_PLAN.md](../TRANSCRIPTION_IMPLEMENTATION_PLAN.md)) onto 17 Overlord missions. Each mission is one parallel workstream with sequential objectives. A mission can be launched as soon as its first objective's inputs exist; later objectives inside a mission may wait on other missions, and each such objective says so in its own text.
+This maps the two implementation plans ([IMPLEMENTATION_PLAN.md](plans/IMPLEMENTATION_PLAN.md) and [TRANSCRIPTION_IMPLEMENTATION_PLAN.md](plans/TRANSCRIPTION_IMPLEMENTATION_PLAN.md)) onto 17 Overlord missions. Each mission is one parallel workstream with sequential objectives. A mission can be launched as soon as its first objective's inputs exist; later objectives inside a mission may wait on other missions, and each such objective says so in its own text.
 
 ## Before launching anything
 

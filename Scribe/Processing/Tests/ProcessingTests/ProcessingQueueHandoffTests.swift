@@ -12,7 +12,7 @@ import Testing
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let sessionID = UUID()
-        let session = try handoffCaptureSession(root: root, sessionID: sessionID, seconds: 0.75, usesMeetingLibrary: true)
+        let session = try handoffCaptureSession(root: root, sessionID: sessionID, seconds: 0.75)
 
         let queue = try ProcessingQueue(configuration: .inRecordingsDirectory(root))
         let events = QueueEventRecorder(await queue.events())
@@ -143,10 +143,10 @@ private actor QueueEventRecorder {
 
 /// A minimal but genuine capture archive: two mono 48 kHz tracks on one timeline,
 /// enough for the exporter and the mixdown to produce a real final mix.
-private func handoffCaptureSession(root: URL, sessionID: UUID, seconds: Double, usesMeetingLibrary: Bool = false) throws -> URL {
+private func handoffCaptureSession(root: URL, sessionID: UUID, seconds: Double) throws -> URL {
     let sampleRate = 48_000
     let frames = Int(seconds * Double(sampleRate))
-    let name = usesMeetingLibrary ? RecorderMeetingDirectory.name(for: sessionID) : "2026-09-04 09-00-00"
+    let name = RecorderMeetingDirectory.name(for: sessionID)
     let archive = try CaptureArchiveFixture(root: root, name: name)
     let format = CaptureArchiveFixture.Format(sampleRate: sampleRate, channelCount: 1)
     let system = testSignal(frames: frames)

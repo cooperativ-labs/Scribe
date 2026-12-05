@@ -66,20 +66,17 @@ public struct SessionStoreConfiguration: Sendable {
     /// Provided by the coordinator so UI activity, processing work, and the
     /// durable manifest all address the same recording.
     public let sessionID: UUID?
-    public let usesMeetingLibrary: Bool
     public let removeLongPauses: Bool
     public let appBuild: String
     public let macOSVersion: String
     public let captureScope: CaptureScope
     public let microphone: AudioDeviceIdentity
-    public let timeZone: TimeZone
     public let segmentDuration: TimeInterval
     public let minimumFreeBytes: Int64
     public let journalCheckpointEveryBuffers: Int
     public let freeSpaceProvider: @Sendable (URL) throws -> Int64
     public let cleanStopRequester: @Sendable () -> Void
-    /// The meeting being recorded, when known: names the session directory
-    /// after it and is kept in the manifest for the transcript.
+    /// The meeting title, when known, is kept in the manifest for the transcript.
     public let title: String?
 
     public init(
@@ -89,25 +86,21 @@ public struct SessionStoreConfiguration: Sendable {
         macOSVersion: String,
         captureScope: CaptureScope,
         microphone: AudioDeviceIdentity,
-        timeZone: TimeZone = .current,
         segmentDuration: TimeInterval = 60,
         minimumFreeBytes: Int64 = 512 * 1_024 * 1_024,
         journalCheckpointEveryBuffers: Int = 1,
         freeSpaceProvider: @escaping @Sendable (URL) throws -> Int64 = SessionStore.availableCapacity,
         cleanStopRequester: @escaping @Sendable () -> Void = {},
         title: String? = nil,
-        usesMeetingLibrary: Bool = false,
         removeLongPauses: Bool = false
     ) {
         self.recordingsDirectory = recordingsDirectory
         self.sessionID = sessionID
-        self.usesMeetingLibrary = usesMeetingLibrary
         self.removeLongPauses = removeLongPauses
         self.appBuild = appBuild
         self.macOSVersion = macOSVersion
         self.captureScope = captureScope
         self.microphone = microphone
-        self.timeZone = timeZone
         self.segmentDuration = segmentDuration
         self.minimumFreeBytes = minimumFreeBytes
         self.journalCheckpointEveryBuffers = max(1, journalCheckpointEveryBuffers)
@@ -167,16 +160,10 @@ public final class SessionStore: @unchecked Sendable {
         let manager = FileManager.default
         try manager.createDirectory(at: configuration.recordingsDirectory, withIntermediateDirectories: true)
         let resolvedSessionID = configuration.sessionID ?? sessionID
-        let directory: URL
-        if configuration.usesMeetingLibrary {
-            directory = configuration.recordingsDirectory.appendingPathComponent(
-                RecorderMeetingDirectory.name(for: resolvedSessionID), isDirectory: true
-            )
-            try manager.createDirectory(at: directory, withIntermediateDirectories: false)
-        } else {
-            let baseName = SessionDirectoryName.make(for: now, timeZone: configuration.timeZone, title: configuration.title)
-            directory = try reserveSessionDirectory(in: configuration.recordingsDirectory, baseName: baseName)
-        }
+        let directory = configuration.recordingsDirectory.appendingPathComponent(
+            RecorderMeetingDirectory.name(for: resolvedSessionID), isDirectory: true
+        )
+        try manager.createDirectory(at: directory, withIntermediateDirectories: false)
         let capture = directory.appendingPathComponent(RecorderMeetingDirectory.captureDirectoryName, isDirectory: true)
         try manager.createDirectory(at: capture, withIntermediateDirectories: false)
 
@@ -612,28 +599,7 @@ private final class TimelineJournal {
     func close() throws { try handle.synchronize(); try handle.close() }
 }
 
-private func reserveSessionDirectory(in root: URL, baseName: String) throws -> URL {
-    let manager = FileManager.default
-    for attempt in 0..<128 {
-        let suffix = attempt == 0 ? "" : "-\(String(UUID().uuidString.prefix(8)).lowercased())"
-        let candidate = root.appendingPathComponent(baseName + suffix, isDirectory: true)
-        do {
-            try manager.createDirectory(at: candidate, withIntermediateDirectories: false)
-            return candidate
-        } catch let error as NSError where error.code == CocoaError.Code.fileWriteFileExists.rawValue {
-            continue
-        }
-    }
-    throw CocoaError(.fileWriteFileExists)
-}
-
-/// How a session directory is named: the timestamp that has always led the
-/// name, followed by the meeting's title when one was known.
-///
-/// The timestamp stays first so the recordings folder keeps sorting by date
-/// and launch recovery keeps recognising sessions the same way. The title is
-/// cleaned for the filesystem and bounded, since a calendar event's name can
-/// contain anything.
+/// Formats a human-readable session name and normalizes titles for display.
 public enum SessionDirectoryName {
     /// The most a title may add to the directory name, in characters. Long
     /// enough for a real meeting name; short enough that the whole path stays

@@ -22,8 +22,8 @@ public extension SessionTimeline {
 
     /// Everything about the reconstruction a later stage or a reviewer would need,
     /// ready to sit under `processing.configuration` in `metadata.json`.
-    var manifestConfiguration: [String: ManifestJSONValue] {
-        var configuration: [String: ManifestJSONValue] = [
+    var manifestConfiguration: [String: JSONValue] {
+        var configuration: [String: JSONValue] = [
             "timelineSampleRate": .number(Double(timelineSampleRate)),
             "sessionOriginSeconds": .number(origin.seconds),
             "sessionOriginTimescale": .number(Double(origin.timescale)),

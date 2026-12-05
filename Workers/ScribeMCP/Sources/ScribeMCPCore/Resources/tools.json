@@ -812,5 +812,56 @@
    "openai/toolInvocation/invoking": "Reading Scribe transcripts",
    "openai/toolInvocation/invoked": "Scribe transcripts ready"
   }
+ },
+ {
+  "name": "scribe_profile",
+  "title": "Scribe library profile",
+  "description": "Return the profile represented by this request's authenticated credentials: the Scribe library this connection reads. The opaque id is unique within this app and remains unchanged across token refresh, reconnection, and display-metadata changes.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "$schema": "http://json-schema.org/draft-07/schema#"
+  },
+  "outputSchema": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S",
+     "description": "Opaque profile identifier, unique within this app and unchanged across token refresh, reconnection, and display-metadata changes. Never reassigned to another profile."
+    },
+    "name": {
+     "type": "string",
+     "description": "Display name for the authenticated profile."
+    },
+    "nickname": {
+     "type": "string",
+     "description": "A useful label that helps users distinguish connected profiles."
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "additionalProperties": false
+  },
+  "annotations": {
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  },
+  "_meta": {
+   "securitySchemes": [
+    {
+     "type": "oauth2",
+     "scopes": [
+      "transcripts.read"
+     ]
+    }
+   ],
+   "openai/profile": true
+  }
  }
 ]

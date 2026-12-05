@@ -100,7 +100,7 @@ Stage the models through the explicit installer, then run:
 
 ```sh
 Scripts/package-transcription-models.sh
-Scripts/validate-vocabulary-offline.sh --long
+Tools/VocabularyBenchmarks/validate-vocabulary-offline.sh --long
 ```
 
 The validation script generates local speech, builds the pinned worker, denies

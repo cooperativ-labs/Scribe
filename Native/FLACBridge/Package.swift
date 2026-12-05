@@ -7,8 +7,9 @@ let package = Package(
     products: [
         .library(name: "FLACBridge", targets: ["FLACBridge"]),
     ],
+    dependencies: [.package(path: "../../Scribe/Platform")],
     targets: [
-        .target(name: "FLACBridge"),
+        .target(name: "FLACBridge", dependencies: [.product(name: "ScribeFileHash", package: "Platform")]),
         .testTarget(name: "FLACBridgeTests", dependencies: ["FLACBridge"]),
     ]
 )

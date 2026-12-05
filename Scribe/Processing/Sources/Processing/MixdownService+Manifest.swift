@@ -112,9 +112,9 @@ extension MixdownService {
         return corrections
     }
 
-    private func mixdownConfiguration(summary: MixdownSummary, options: Options) -> [String: ManifestJSONValue] {
+    private func mixdownConfiguration(summary: MixdownSummary, options: Options) -> [String: JSONValue] {
         let plan = summary.delayPlan
-        var details: [String: ManifestJSONValue] = [
+        var details: [String: JSONValue] = [
             "outcome": .string("complete"),
             "blockFrames": .number(Double(options.echoCanceller.blockFrames)),
             "renderChannelCount": .number(Double(options.echoCanceller.renderChannelCount)),
@@ -127,7 +127,7 @@ extension MixdownService {
             "measuredProcessingLatencySeconds": .number(summary.processingLatencySeconds),
             "referenceActiveSeconds": .number(plan.referenceActiveSeconds),
             "analysisWindows": .number(Double(plan.windows.count)),
-            "bestWindowCorrelation": plan.bestCorrelation.map(ManifestJSONValue.number) ?? .null,
+            "bestWindowCorrelation": plan.bestCorrelation.map(JSONValue.number) ?? .null,
             "systemGain": .number(Double(summary.systemGain)),
             "microphoneCentreGain": .number(Double(summary.microphoneGain)),
             "truePeakCeilingDbTP": .number(summary.truePeakCeilingDbTP),
@@ -155,7 +155,7 @@ extension MixdownService {
         if case .noReferenceActivity = summary.decision {
             details["microphonePassedThrough"] = .string("the system track carried no audio, so no echo can exist")
         }
-        var metrics: [String: ManifestJSONValue] = [:]
+        var metrics: [String: JSONValue] = [:]
         if let value = summary.metrics.echoReturnLoss { metrics["echoReturnLossDb"] = .number(value) }
         if let value = summary.metrics.echoReturnLossEnhancement { metrics["echoReturnLossEnhancementDb"] = .number(value) }
         if let value = summary.metrics.medianDelayMilliseconds { metrics["moduleMedianDelayMs"] = .number(Double(value)) }
@@ -164,7 +164,7 @@ extension MixdownService {
         return details
     }
 
-    private func delaySegments(_ summary: MixdownSummary) -> [ManifestJSONValue] {
+    private func delaySegments(_ summary: MixdownSummary) -> [JSONValue] {
         guard case .cancel(let segments) = summary.decision else { return [] }
         return segments.map { segment in
             .object([

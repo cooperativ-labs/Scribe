@@ -248,7 +248,8 @@ public struct RecorderSnapshot: Equatable, Sendable {
         selectedApplicationID: String? = nil,
         recordingMode: RecordingMode = .systemAudioAndMicrophone,
         selectedMicrophoneID: String? = nil,
-        recordingsFolderURL: URL = ScribeSettings.defaultRecordingsFolderURL,
+        recordingsFolderURL: URL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Meeting Transcripts", isDirectory: true),
         shortcutIssues: [String] = [],
         recoveryNotice: String? = nil,
         systemDefaultMicrophoneID: String? = nil

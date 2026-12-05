@@ -61,8 +61,8 @@ final class WorkerEnvelopeWriter: @unchecked Sendable {
     }
 }
 
-extension WorkerJSONValue {
-    static func encoding<Value: Encodable>(_ value: Value) throws -> WorkerJSONValue {
-        try JSONDecoder().decode(WorkerJSONValue.self, from: JSONEncoder().encode(value))
+extension JSONValue {
+    static func encoding<Value: Encodable>(_ value: Value) throws -> JSONValue {
+        try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(value))
     }
 }
