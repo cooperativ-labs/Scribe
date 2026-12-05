@@ -13,6 +13,16 @@ public protocol TranscriptSpeakerDirectory: Sendable {
     /// confirmed signatures is not eligible for automatic matching.
     func createPerson(named name: String) async throws -> SpeakerPersonRef
     func enroll(_ request: SpeakerEnrollmentRequest) async throws -> SpeakerEnrollmentResult
+    /// People whose saved voice the matcher can use: automatic matching on
+    /// and at least one signature compatible with the current model. Only
+    /// they can be chosen as a recording's participants.
+    func voiceMatchablePeople() async throws -> [SpeakerPersonRef]
+}
+
+public extension TranscriptSpeakerDirectory {
+    /// A directory that cannot tell offers nobody, rather than people whose
+    /// voices the matcher would ignore.
+    func voiceMatchablePeople() async throws -> [SpeakerPersonRef] { [] }
 }
 
 /// Binds the review window to the real speaker library and enrollment pipeline.
@@ -42,6 +52,10 @@ public struct SpeakerLibraryTranscriptDirectory: TranscriptSpeakerDirectory {
     public func enroll(_ request: SpeakerEnrollmentRequest) async throws -> SpeakerEnrollmentResult {
         try await pipeline.enroll(request: request, into: store, using: extractor)
     }
+
+    public func voiceMatchablePeople() async throws -> [SpeakerPersonRef] {
+        try await store.matchingEligibleProfiles().map(\.personRef)
+    }
 }
 
 /// Similarity evidence for a recognized speaker, persisted alongside the run.
@@ -50,7 +64,7 @@ public struct TranscriptSpeakerSuggestion: Identifiable, Codable, Equatable, Sen
     public let person: SpeakerPersonRef
     public let score: Float
     public let matcherVersion: String
-    /// Nil for older records whose suggestions were not applied.
+    /// True when the matcher applied the name. Older review records may omit this field.
     public let appliedAutomatically: Bool?
 
     public var id: String { speakerID }
@@ -71,7 +85,7 @@ public struct TranscriptSpeakerSuggestion: Identifiable, Codable, Equatable, Sen
             person: person,
             score: assignment.evidence.candidates.first?.score ?? 0,
             matcherVersion: assignment.evidence.matcherVersion,
-            appliedAutomatically: true
+            appliedAutomatically: assignment.outcome == .matched
         )
     }
 

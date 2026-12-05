@@ -357,10 +357,20 @@ public protocol MeetingDraftEditing: AnyObject {
     /// failed. Writes still waiting for the store's own quiet period count
     /// as saved here; `flushNotes` writes those.
     func hasUnsavedEdits(draftID: UUID) -> Bool
+
+    /// The speaker profiles chosen as this meeting's participants, in the
+    /// order they were added. Empty when none were chosen.
+    func participantProfileIDs(draftID: UUID) -> [UUID]
+    /// Replaces the meeting's participants. Applied at once, written shortly
+    /// after, like notes; ignored once the recording has been handed to
+    /// transcription, since the run has already taken its hints.
+    func setParticipantProfileIDs(draftID: UUID, _ profileIDs: [UUID])
 }
 
 public extension MeetingDraftEditing {
     func hasUnsavedEdits(draftID: UUID) -> Bool { false }
+    func participantProfileIDs(draftID: UUID) -> [UUID] { [] }
+    func setParticipantProfileIDs(draftID: UUID, _ profileIDs: [UUID]) {}
 
     /// Every note attributed to the row's own draft, for editors that keep
     /// no combined meetings.

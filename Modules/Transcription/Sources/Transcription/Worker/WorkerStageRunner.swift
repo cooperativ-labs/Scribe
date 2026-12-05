@@ -151,6 +151,7 @@ public actor WorkerStageRunner: TranscriptionStageRunning {
         do {
             try await client.handshake()
             var options = additionalRunOptions
+            options["includeTurnEmbeddings"] = .boolean(job.request.speakerMatching == .enabled)
             if job.vocabularySnapshot != nil { options["vocabularyPath"] = .string("vocabulary.json") }
             if job.request.modelProfileID == MeetingAttributionPolicy.profileID {
                 options["meetingAttributionPolicy"] = .string(MeetingAttributionPolicy.profileID)

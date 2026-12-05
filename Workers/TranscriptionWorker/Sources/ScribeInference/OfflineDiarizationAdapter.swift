@@ -1,5 +1,6 @@
 import FluidAudio
 import Foundation
+import ScribeAppCore
 
 /// Offline, whole-recording diarization over the local FluidAudio VBx stack.
 /// The adapter deliberately creates a disk-backed source even for short
@@ -200,6 +201,7 @@ public struct OfflineDiarizationAdapter: Sendable {
         public let modelRevision: String
         public let preprocessingVersion: String
         public let normalizationVersion: String
+        public let turnEmbeddings: [SpeakerTurnEmbedding]?
 
         package init(
             speakerID: String,
@@ -207,7 +209,8 @@ public struct OfflineDiarizationAdapter: Sendable {
             modelID: String,
             modelRevision: String,
             preprocessingVersion: String,
-            normalizationVersion: String
+            normalizationVersion: String,
+            turnEmbeddings: [SpeakerTurnEmbedding]? = nil
         ) {
             self.speakerID = speakerID
             self.vector = vector
@@ -215,6 +218,7 @@ public struct OfflineDiarizationAdapter: Sendable {
             self.modelRevision = modelRevision
             self.preprocessingVersion = preprocessingVersion
             self.normalizationVersion = normalizationVersion
+            self.turnEmbeddings = turnEmbeddings
         }
     }
 
@@ -317,7 +321,7 @@ public struct OfflineDiarizationAdapter: Sendable {
     /// Processes the whole recording in one global clustering run.  The source
     /// factory decodes to a temporary mmap-backed 16 kHz mono PCM file; its
     /// temporary data is removed immediately after the manager returns.
-    public func diarize(fileURL: URL) async throws -> Result {
+    public func diarize(fileURL: URL, includeTurnEmbeddings: Bool = false) async throws -> Result {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             throw Error.inputDoesNotExist(fileURL.path)
         }
@@ -346,7 +350,8 @@ public struct OfflineDiarizationAdapter: Sendable {
             audioLoadingSeconds: sourceResult.loadDuration
         )
         let duration = Double(sourceResult.source.sampleCount) / Double(diarizerConfiguration.segmentation.sampleRate)
-        return try makeResult(rawResult, sourceDuration: duration, diarizerConfiguration: diarizerConfiguration)
+        return try makeResult(rawResult, sourceDuration: duration, diarizerConfiguration: diarizerConfiguration,
+                              includeTurnEmbeddings: includeTurnEmbeddings)
     }
 
     func makeDiarizerConfiguration() throws -> OfflineDiarizerConfig {
@@ -382,7 +387,8 @@ public struct OfflineDiarizationAdapter: Sendable {
     func makeResult(
         _ rawResult: DiarizationResult,
         sourceDuration: TimeInterval,
-        diarizerConfiguration: OfflineDiarizerConfig = .default
+        diarizerConfiguration: OfflineDiarizerConfig = .default,
+        includeTurnEmbeddings: Bool = false
     ) throws -> Result {
         let ordered = rawResult.segments.sorted {
             if $0.startTimeSeconds == $1.startTimeSeconds { return $0.endTimeSeconds < $1.endTimeSeconds }
@@ -423,15 +429,18 @@ public struct OfflineDiarizationAdapter: Sendable {
         }
         let embeddingAsset = manifest.assets.first { $0.id == "wespeaker-embeddings" }
         let revision = embeddingAsset?.upstream.revision ?? "unknown"
+        let excerpts = includeTurnEmbeddings && diarizerConfiguration.embedding.excludeOverlap
+            ? Self.turnEmbeddings(in: intervals, chunks: rawResult.chunkEmbeddings ?? []) : [:]
         let embeddings = database.compactMap { rawID, vector -> SpeakerEmbedding? in
-            guard let stableID = stableIDs[rawID], let normalized = normalized(vector) else { return nil }
+            guard let stableID = stableIDs[rawID], let normalized = Self.normalized(vector) else { return nil }
             return SpeakerEmbedding(
                 speakerID: stableID,
                 vector: normalized,
                 modelID: Self.embeddingModelID,
                 modelRevision: revision,
                 preprocessingVersion: Self.preprocessingVersion,
-                normalizationVersion: Self.normalizationVersion
+                normalizationVersion: Self.normalizationVersion,
+                turnEmbeddings: excerpts[rawID]
             )
         }.sorted { $0.speakerID < $1.speakerID }
         guard embeddings.count == stableIDs.count else { throw Error.noEmbeddings }
@@ -482,6 +491,32 @@ public struct OfflineDiarizationAdapter: Sendable {
         )
     }
 
+    static func turnEmbeddings(
+        in intervals: [SpeakerInterval],
+        chunks: [ChunkEmbedding]
+    ) -> [String: [SpeakerTurnEmbedding]] {
+        // Find a single exclusive turn containing the entire active mask span.
+        // Match by time, independently of the chunk's VBx label, so that a
+        // locally misclustered turn can still supply its actual voice evidence.
+        var byCluster: [String: [SpeakerTurnEmbedding]] = [:]
+        var index = 0
+        for chunk in chunks.sorted(by: { $0.startTimeSeconds < $1.startTimeSeconds }) {
+            let start = chunk.startTimeSeconds
+            let end = chunk.endTimeSeconds
+            guard start.isFinite, end.isFinite, end - start >= 1 else { continue }
+            while index < intervals.count, intervals[index].endSeconds <= start { index += 1 }
+            guard index < intervals.count else { break }
+            let turn = intervals[index]
+            guard !turn.overlapsAnotherSpeaker, turn.startSeconds <= start, end <= turn.endSeconds,
+                  index + 1 == intervals.count || intervals[index + 1].startSeconds >= end,
+                  let vector = normalized(chunk.embedding256) else { continue }
+            byCluster[chunk.speakerId, default: []].append(SpeakerTurnEmbedding(
+                intervalIndex: index, startSeconds: start, endSeconds: end, vector: vector
+            ))
+        }
+        return byCluster
+    }
+
     private func makeDiagnostics(
         rawResult: DiarizationResult,
         intervals: [SpeakerInterval],
@@ -527,7 +562,7 @@ public struct OfflineDiarizationAdapter: Sendable {
         )
     }
 
-    private func normalized(_ vector: [Float]) -> [Float]? {
+    private static func normalized(_ vector: [Float]) -> [Float]? {
         guard !vector.isEmpty, vector.allSatisfy(\.isFinite) else { return nil }
         let squared = vector.reduce(Float.zero) { $0 + $1 * $1 }
         guard squared.isFinite, squared > 0 else { return nil }

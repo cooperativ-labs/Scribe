@@ -371,6 +371,9 @@ public struct TranscriptWindow: View {
                     .font(.callout)
                     .foregroundStyle(file.isRecording ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
                     Spacer(minLength: 8)
+                    if viewModel.canChooseParticipants(for: file), let draft = file.draft {
+                        MeetingParticipantPicker(viewModel: viewModel, draftID: draft.id)
+                    }
                     RecordingControlButtons(viewModel: viewModel, file: file)
                     placeholderActions(file: file)
                         .controlSize(.small)

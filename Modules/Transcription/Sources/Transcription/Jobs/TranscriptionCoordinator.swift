@@ -327,7 +327,8 @@ public actor TranscriptionCoordinator {
         title: String?
     ) -> TranscriptionRequest {
         // A fresh request ID: a rerun is a new request, not a replay. The
-        // draft link is kept so the meeting's row and notes stay with it.
+        // draft link is kept so the meeting's row and notes stay with it, and
+        // the participants chosen while recording still describe the audio.
         TranscriptionRequest(
             sourceURL: previous.sourceSnapshotURL,
             languageMode: previous.request.languageMode,
@@ -343,7 +344,8 @@ public actor TranscriptionCoordinator {
             exportDirectory: previous.request.exportDirectory,
             provenance: previous.request.provenance,
             title: title ?? previous.request.title,
-            draftID: previous.request.draftID
+            draftID: previous.request.draftID,
+            participantProfileIDs: previous.request.participantProfileIDs
         )
     }
 

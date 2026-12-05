@@ -64,6 +64,11 @@ public struct TranscriptionRequest: Codable, Sendable, Equatable, Identifiable {
     /// run survives an outbox claim followed by a crash. Absent for imports and
     /// for every request written before drafts existed.
     public let draftID: UUID?
+    /// Speaker-library profile IDs the person said were in the meeting, as
+    /// chosen while it was recorded. A hint for speaker attribution only:
+    /// unlisted people can still be recognised. Nil when none were chosen,
+    /// which leaves attribution exactly as it was before hints existed.
+    public let participantProfileIDs: [UUID]?
 
     public var id: UUID { requestID }
 
@@ -82,7 +87,8 @@ public struct TranscriptionRequest: Codable, Sendable, Equatable, Identifiable {
         exportDirectory: URL? = nil,
         provenance: TranscriptionProvenance? = nil,
         title: String? = nil,
-        draftID: UUID? = nil
+        draftID: UUID? = nil,
+        participantProfileIDs: [UUID]? = nil
     ) {
         self.requestID = requestID
         self.sourceURL = sourceURL
@@ -99,6 +105,15 @@ public struct TranscriptionRequest: Codable, Sendable, Equatable, Identifiable {
         self.provenance = provenance
         self.title = title
         self.draftID = draftID
+        self.participantProfileIDs = Self.normalizedParticipants(participantProfileIDs)
+    }
+
+    /// Distinct IDs in the order chosen, or nil for none, so an empty choice
+    /// encodes exactly like a request written before participants existed.
+    public static func normalizedParticipants(_ ids: [UUID]?) -> [UUID]? {
+        var seen = Set<UUID>()
+        let distinct = (ids ?? []).filter { seen.insert($0).inserted }
+        return distinct.isEmpty ? nil : distinct
     }
 
     /// The request ID the recorder uses for a session's final handoff.

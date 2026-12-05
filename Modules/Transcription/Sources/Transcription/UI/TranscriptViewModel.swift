@@ -33,7 +33,7 @@ public final class TranscriptViewModel {
 
     /// People available to the speaker picker, refreshed from the library.
     public private(set) var people: [SpeakerPersonRef] = []
-    public private(set) var speakerActionMessage: TranscriptSpeakerActionMessage? {
+    public internal(set) var speakerActionMessage: TranscriptSpeakerActionMessage? {
         didSet {
             if let speakerActionMessage {
                 toastCenter.post(speakerActionMessage.text,
@@ -80,7 +80,7 @@ public final class TranscriptViewModel {
     @ObservationIgnored private let playback: any TranscriptPlaybackSeeking
     @ObservationIgnored private let exportWriter: any TranscriptExportWriting
     @ObservationIgnored private let clipboard: any TranscriptClipboardWriting
-    @ObservationIgnored private let directory: (any TranscriptSpeakerDirectory)?
+    @ObservationIgnored let directory: (any TranscriptSpeakerDirectory)?
     @ObservationIgnored private let revisionStore: (any TranscriptRevisionStoring)?
     @ObservationIgnored private let fileDeleter: (any TranscriptFileDeleting)?
     @ObservationIgnored private let recordingCombiner: (any TranscriptRecordingCombining)?
@@ -131,6 +131,12 @@ public final class TranscriptViewModel {
     /// Read only by `notesContent(draftID:)`, which only the editors' own
     /// small views call, so a keystroke never redraws a whole transcript.
     var notesRevision = 0
+    /// People who can be chosen as a recording's participants: those whose
+    /// saved voice the matcher can use. Refreshed when the picker is shown.
+    public internal(set) var participantCandidates: [SpeakerPersonRef] = []
+    /// Bumped when a draft's participants are written from here, so the
+    /// headers reading them through the draft editor redraw.
+    var participantRevision = 0
 
     public init(
         files: [TranscriptReviewFile],

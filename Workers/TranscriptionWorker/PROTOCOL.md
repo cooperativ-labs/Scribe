@@ -64,7 +64,11 @@ then runs these sequential stages:
 1. `prepare` writes `prepared.wav` (16 kHz mono) and `prepare.json`.
 2. `transcribe` writes `transcript.json`.
 3. `diarize` writes overlap-preserving intervals to `diarization.json`.
-4. `embed` writes compatible speaker vectors to `embeddings.json`.
+4. `embed` writes compatible speaker vectors to `embeddings.json`. When the
+   request has `includeTurnEmbeddings: true`, centroid records may also carry
+   `turnEmbeddings` with spans contained in a single nonoverlapping interval.
+   The zero-based `intervalIndex` refers to the same run's primary diarization
+   intervals. These vectors remain private to the run and host matcher.
 
 Every completed stage emits a `progress` envelope when it starts and a
 `stage_result` with the relative result file name and SHA-256 when its JSON

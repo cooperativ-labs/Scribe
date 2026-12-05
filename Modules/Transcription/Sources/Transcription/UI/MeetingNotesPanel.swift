@@ -226,13 +226,20 @@ struct MeetingNotesPanelView: View {
                 .controlSize(.small)
                 .help("Show this meeting in the Transcripts window")
             }
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                Label(Self.statusText(for: file, now: context.date), systemImage: Self.statusSymbol(for: file))
-                    .monospacedDigit()
-                    .lineLimit(1)
+            HStack(alignment: .center, spacing: 8) {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Label(Self.statusText(for: file, now: context.date), systemImage: Self.statusSymbol(for: file))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+                .font(.callout)
+                .foregroundStyle(file.isRecording ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
+                if viewModel.canChooseParticipants(for: file) {
+                    Spacer(minLength: 8)
+                    MeetingParticipantPicker(viewModel: viewModel, draftID: draftID, maxLabelWidth: 160)
+                        .controlSize(.small)
+                }
             }
-            .font(.callout)
-            .foregroundStyle(file.isRecording ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

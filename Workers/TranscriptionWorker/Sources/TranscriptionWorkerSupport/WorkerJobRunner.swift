@@ -167,12 +167,13 @@ public struct WorkerJobRunner: Sendable {
             let audio = URL(fileURLWithPath: prepared.preparedAudioPath)
             if job.usesShortTurns {
                 let variants = try await adapter.shortTurnVariants(fileURL: audio,
-                    outputFloors: [1, MeetingAttributionPolicy.outputFloorSeconds], verifyChunkIdentity: false)
+                    outputFloors: [1, MeetingAttributionPolicy.outputFloorSeconds], verifyChunkIdentity: false,
+                    includeTurnEmbeddings: job.includeTurnEmbeddings)
                 controlIntervals = variants[0].result.intervals
                 result = variants[1].result
                 voiceWindows = Self.marginWindows(variants[1])
             } else {
-                result = try await adapter.diarize(fileURL: audio)
+                result = try await adapter.diarize(fileURL: audio, includeTurnEmbeddings: job.includeTurnEmbeddings)
             }
         }
         let checkpoint = DiarizationStage(
@@ -264,6 +265,7 @@ private struct Job {
     let vocabularyPath: String?
     let sourceURL: URL
     let runDirectory: URL
+    let includeTurnEmbeddings: Bool
     let usesShortTurns: Bool
     let knownSpeakerCount: Int?
     let maximumSpeakerCount: Int?
@@ -275,6 +277,7 @@ private struct Job {
         guard let sourcePath = payload["sourcePath"]?.stringValue else { throw WorkerJobRunner.Error.missingValue("sourcePath") }
         guard let runPath = payload["runDirectory"]?.stringValue else { throw WorkerJobRunner.Error.missingValue("runDirectory") }
         guard sourcePath.hasPrefix("/"), runPath.hasPrefix("/") else { throw WorkerJobRunner.Error.invalidPath("sourcePath and runDirectory must be absolute local paths.") }
+        includeTurnEmbeddings = payload["includeTurnEmbeddings"] == .boolean(true)
         usesShortTurns = payload["meetingAttributionPolicy"]?.stringValue == MeetingAttributionPolicy.profileID
         vocabularyPath = payload["vocabularyPath"]?.stringValue
         sourceURL = URL(fileURLWithPath: sourcePath)

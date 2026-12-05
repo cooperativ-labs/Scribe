@@ -107,6 +107,20 @@ struct WorkerSpeakerEmbeddingRecord: Codable, Sendable {
     let modelRevision: String
     let preprocessingVersion: String
     let normalizationVersion: String
+    var turnEmbeddings: [SpeakerTurnEmbedding]? = nil
+
+    func excerpt(id: String, vector: [Float]) -> SpeakerEmbeddingExcerpt {
+        SpeakerEmbeddingExcerpt(
+            excerptID: id,
+            vector: vector,
+            format: SpeakerEmbeddingFormat(
+                model: SpeakerEmbeddingModelIdentity(modelID: modelID, revision: modelRevision),
+                preprocessingVersion: preprocessingVersion,
+                normalizationVersion: normalizationVersion,
+                transformVersion: SpeakerPinnedEmbeddingFormat.transformVersion
+            )
+        )
+    }
 }
 
 public struct SpeakerRecognitionRecord: Codable, Sendable, Equatable {
@@ -231,9 +245,18 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
     }
 
     private func assemble(for job: TranscriptionJob) throws -> TranscriptionStageOutput {
+        let diarization: DiarizationRecord = try read(TranscriptRunArtifact.diarization, in: job)
+        let (transcript, _) = try buildTranscript(for: job, diarization: diarization)
+        return TranscriptionStageOutput(artifactURL: try write(transcript, named: TranscriptRunArtifact.canonicalTranscript, in: job))
+    }
+
+    private func buildTranscript(
+        for job: TranscriptionJob,
+        diarization: DiarizationRecord,
+        refinedTurnCount: Int = 0
+    ) throws -> (CanonicalTranscript, [String: String]) {
         let prepared: PreparedAudioRecord = try read(TranscriptRunArtifact.prepare, in: job)
         let reconciled: ReconciledWordsRecord = try read(TranscriptRunArtifact.words, in: job)
-        let diarization: DiarizationRecord = try read(TranscriptRunArtifact.diarization, in: job)
 
         let sourceDurationMs = milliseconds(prepared.sourceDurationSeconds)
         let words = reconciled.words.map {
@@ -353,6 +376,12 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
                 ]
             }()),
         ]
+        if refinedTurnCount > 0 {
+            processingOptions["voiceprint_refinement"] = .object([
+                "version": .string(VoiceprintTurnRefiner.version),
+                "relabeled_intervals": .number(Double(refinedTurnCount)),
+            ])
+        }
         if diarization.controlIntervals != nil {
             processingOptions["meeting_attribution_policy"] = .string(MeetingAttributionPolicy.profileID)
             processingOptions["diarization_output_floor_seconds"] = .number(MeetingAttributionPolicy.outputFloorSeconds)
@@ -441,7 +470,7 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
             engineRevisions: resolvedEngineRevisions,
             warnings: warnings
         )
-        return TranscriptionStageOutput(artifactURL: try write(transcript, named: TranscriptRunArtifact.canonicalTranscript, in: job))
+        return (transcript, build.diarizerIDs)
     }
 
     private func matchSpeakers(for job: TranscriptionJob) async throws -> TranscriptionStageOutput {
@@ -452,30 +481,54 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
             return TranscriptionStageOutput(artifactURL: try write(record, named: TranscriptRunArtifact.speakerRecognition, in: job))
         }
 
-        let transcript: CanonicalTranscript = try read(TranscriptRunArtifact.canonicalTranscript, in: job)
         let embeddings: [WorkerSpeakerEmbeddingRecord] = try read(TranscriptRunArtifact.embeddings, in: job)
         let library = try await speakerLibrary.snapshot()
-        let formatTransform = SpeakerPinnedEmbeddingFormat.transformVersion
-        let assignments = embeddings.map { embedding in
+        let participants = Set(job.request.participantProfileIDs ?? [])
+        let centroidAssignments = embeddings.map { embedding in
             identityMatcher.match(
                 RecordingLocalSpeaker(
                     speakerID: embedding.speakerID,
-                    excerpts: [SpeakerEmbeddingExcerpt(
-                        excerptID: "\(embedding.speakerID)-centroid",
-                        vector: embedding.vector,
-                        format: SpeakerEmbeddingFormat(
-                            model: SpeakerEmbeddingModelIdentity(modelID: embedding.modelID, revision: embedding.modelRevision),
-                            preprocessingVersion: embedding.preprocessingVersion,
-                            normalizationVersion: embedding.normalizationVersion,
-                            transformVersion: formatTransform
-                        )
-                    )]
+                    excerpts: [embedding.excerpt(id: "\(embedding.speakerID)-centroid", vector: embedding.vector)]
                 ),
-                against: library
+                against: library,
+                participantProfileIDs: participants
             )
         }
+
+        let saved: CanonicalTranscript = try read(TranscriptRunArtifact.canonicalTranscript, in: job)
+        var transcript = saved
+        var assignments = centroidAssignments
+        var rebuilt = false
+        let wasRefined = saved.processingOptions["voiceprint_refinement"] != nil
+        if wasRefined || embeddings.contains(where: { $0.turnEmbeddings?.isEmpty == false }) {
+            let diarization: DiarizationRecord = try read(TranscriptRunArtifact.diarization, in: job)
+            let preserveSpeakerCount = if case .known = job.request.speakerCount { true } else { false }
+            let refinement = try VoiceprintTurnRefiner(matcher: identityMatcher).refine(
+                diarization: diarization, embeddings: embeddings, centroids: centroidAssignments,
+                library: library, participants: participants,
+                preserveSpeakerCount: preserveSpeakerCount
+            )
+            if refinement.changedCount > 0 || wasRefined {
+                let (assembled, rawIDs) = try buildTranscript(
+                    for: job, diarization: refinement.diarization, refinedTurnCount: refinement.changedCount
+                )
+                transcript = assembled
+                rebuilt = true
+                // A merge can renumber the speaker table. Remap names and
+                // review evidence from VBx IDs into the new canonical IDs.
+                assignments = transcript.speakers.compactMap { speaker in
+                    guard let rawID = rawIDs[speaker.id],
+                          let assignment = refinement.assignments[rawID] else { return nil }
+                    return Speakers.SpeakerIdentityAssignment(
+                        recordingSpeakerID: speaker.id, outcome: assignment.outcome,
+                        assignmentMethod: assignment.assignmentMethod, person: assignment.person,
+                        evidence: assignment.evidence
+                    )
+                }
+            }
+        }
         let automatic: [String: SpeakerPersonRef] = Dictionary(uniqueKeysWithValues: assignments.compactMap { assignment -> (String, SpeakerPersonRef)? in
-            guard assignment.outcome != .unmatched, let person = assignment.person else { return nil }
+            guard assignment.outcome == .matched, let person = assignment.person else { return nil }
             return (assignment.recordingSpeakerID, person)
         })
         let suggestions = assignments.compactMap(TranscriptSpeakerSuggestion.init)
@@ -500,6 +553,8 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
                 ]) { _, new in new }
             )
             try writer.write(try CanonicalTranscriptCodec.encode(recognized), to: transcriptURL)
+        } else if rebuilt {
+            _ = try write(transcript, named: TranscriptRunArtifact.canonicalTranscript, in: job)
         }
 
         try await applySourceIdentity(for: job)

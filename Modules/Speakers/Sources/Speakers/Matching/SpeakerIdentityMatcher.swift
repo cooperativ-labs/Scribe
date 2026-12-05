@@ -72,7 +72,7 @@ public struct SpeakerIdentityMatcherConfiguration: Sendable, Equatable {
         suggestionThreshold: Float = 0.70,
         minimumMargin: Float = 0.05,
         minimumConsistentExcerpts: Int = 2,
-        matcherVersion: String = "speaker-identity-matcher/1"
+        matcherVersion: String = "speaker-identity-matcher/2"
     ) {
         precondition((-1...1).contains(automaticThreshold))
         precondition((-1...1).contains(suggestionThreshold))
@@ -181,7 +181,8 @@ public struct SpeakerIdentityMatcher: Sendable {
 
     public func match(
         _ localSpeaker: RecordingLocalSpeaker,
-        against library: SpeakerLibrarySnapshot
+        against library: SpeakerLibrarySnapshot,
+        participantProfileIDs: Set<UUID> = []
     ) -> SpeakerIdentityAssignment {
         let cleanExcerpts = localSpeaker.excerpts.filter(\.isClean).filter { !$0.vector.isEmpty }
         let candidates = library.matchingEligibleProfiles.compactMap { profile -> SpeakerIdentityCandidateScore? in
@@ -215,10 +216,21 @@ public struct SpeakerIdentityMatcher: Sendable {
             return SpeakerIdentityAssignment(recordingSpeakerID: localSpeaker.speakerID, outcome: .unmatched, assignmentMethod: .unmatched, person: nil, evidence: evidence)
         }
 
-        let secondScore = candidates.dropFirst().first?.score ?? -1
+        let competitors = candidates.dropFirst()
+        let secondScore = competitors.first?.score ?? -1
         let hasMargin = best.score - secondScore >= configuration.minimumMargin
+        // Selection can help the acoustic leader clear a borderline margin
+        // against an unlisted profile. Keep the full margin between selected
+        // profiles and preserve a positive acoustic lead for any preference.
+        let marginReduction = min(0.02, configuration.minimumMargin / 2)
+        let hasParticipantMargin = !hasMargin && participantProfileIDs.contains(best.profile.profileID)
+            && !competitors.isEmpty && competitors.allSatisfy { competitor in
+                let requiredMargin = participantProfileIDs.contains(competitor.profile.profileID)
+                    ? configuration.minimumMargin : configuration.minimumMargin - marginReduction
+                return best.score - competitor.score >= requiredMargin
+            }
         let isAutomatic = best.score >= configuration.automaticThreshold
-            && hasMargin
+            && (hasMargin || hasParticipantMargin)
             && best.supportingExcerptCount >= configuration.minimumConsistentExcerpts
 
         if isAutomatic {

@@ -229,34 +229,40 @@ final class ModuleIntegrationTests: XCTestCase {
         XCTAssertEqual(diagnostics["separation_appears_collapsed"], .boolean(true))
     }
 
-    func testCompletedRunRecognizesAnEnrolledSpeaker() async throws {
-        let source = try writeAudio(named: "known voice.wav", in: root, seconds: 6)
+    func testCompletedRunUsesParticipantHintsAndKeepsUnlistedVoicesEligible() async throws {
         let speakerStore = try SpeakerProfileStore(directoryURL: root.appending(path: "Speakers"))
-        let profile = try await speakerStore.createProfile(SpeakerProfileDraft(displayName: "Alice"))
         _ = try await speakerStore.setCurrentEmbeddingModel(SpeakerPinnedEmbeddingFormat.model)
-        _ = try await speakerStore.addSignature(
-            profileID: profile.profileID,
-            draft: SpeakerSignatureDraft(
-                embeddingVector: [1, 0],
-                embeddingModel: SpeakerPinnedEmbeddingFormat.model,
-                preprocessingVersion: SpeakerPinnedEmbeddingFormat.preprocessingVersion,
-                normalizationVersion: SpeakerPinnedEmbeddingFormat.normalizationVersion,
-                transformVersion: SpeakerPinnedEmbeddingFormat.transformVersion,
-                usableSpeechDuration: 20,
-                enrollmentSourceID: "earlier-recording",
-                selectedTimeRanges: [SpeakerTimeRange(startMs: 0, endMs: 20_000)]
+        func enroll(_ name: String, vector: [Float]) async throws -> UUID {
+            let profile = try await speakerStore.createProfile(SpeakerProfileDraft(displayName: name))
+            _ = try await speakerStore.addSignature(
+                profileID: profile.profileID,
+                draft: SpeakerSignatureDraft(
+                    embeddingVector: vector,
+                    embeddingModel: SpeakerPinnedEmbeddingFormat.model,
+                    preprocessingVersion: SpeakerPinnedEmbeddingFormat.preprocessingVersion,
+                    normalizationVersion: SpeakerPinnedEmbeddingFormat.normalizationVersion,
+                    transformVersion: SpeakerPinnedEmbeddingFormat.transformVersion,
+                    usableSpeechDuration: 20,
+                    enrollmentSourceID: "earlier-recording",
+                    selectedTimeRanges: [SpeakerTimeRange(startMs: 0, endMs: 20_000)]
+                )
             )
-        )
+            return profile.profileID
+        }
+        let alice = try await enroll("Alice", vector: [0.94, 0.3411744, 0, 0])
+        _ = try await enroll("Close voice", vector: [0.90, 0.4358899, 0, 0])
+        let unlisted = try await enroll("Unlisted", vector: [0, 0, 1, 0])
+        let silent = try await enroll("Silent", vector: [0, 0, 0, 1])
         let format = SpeakerPinnedEmbeddingFormat.self
         let embeddings = [
             WorkerSpeakerEmbeddingRecord(
-                speakerID: "speaker_1", vector: [0.75, 0.6614378],
+                speakerID: "speaker_1", vector: [1, 0, 0, 0],
                 modelID: format.modelID, modelRevision: format.modelRevision,
                 preprocessingVersion: format.preprocessingVersion,
                 normalizationVersion: format.normalizationVersion
             ),
             WorkerSpeakerEmbeddingRecord(
-                speakerID: "speaker_2", vector: [0, 1],
+                speakerID: "speaker_2", vector: [0, 0, 1, 0],
                 modelID: format.modelID, modelRevision: format.modelRevision,
                 preprocessingVersion: format.preprocessingVersion,
                 normalizationVersion: format.normalizationVersion
@@ -268,23 +274,42 @@ final class ModuleIntegrationTests: XCTestCase {
             stageRunner: ScriptedWorkerStageRunner(hostStageRunner: assembly, embeddings: embeddings)
         )
 
-        _ = try await coordinator.enqueue(TranscriptionRequest(sourceURL: source, modelProfileID: "parakeet-v3"))
-        await coordinator.runPending()
+        let cases: [[UUID]?] = [nil, [], [alice, silent]]
+        let store = TranscriptStore(storeDirectoryURL: storeURL)
+        var baselineSegments: [TranscriptSegment] = []
+        for (index, participants) in cases.enumerated() {
+            let source = try writeAudio(named: "known voice \(index).wav", in: root, seconds: 6)
+            let job = try await coordinator.enqueue(TranscriptionRequest(
+                sourceURL: source, modelProfileID: "parakeet-v3", participantProfileIDs: participants
+            ))
+            await coordinator.runPending()
 
-        let run = try XCTUnwrap(TranscriptStore(storeDirectoryURL: storeURL).latestRunPerSource().first)
-        let transcript = try XCTUnwrap(run.transcript)
-        XCTAssertEqual(transcript.speakers[0].labelSnapshot, "Alice")
-        XCTAssertEqual(transcript.speakers[0].identityAssignment, .automatic)
-        XCTAssertEqual(transcript.speakers[0].profileID, profile.profileID.uuidString)
-        XCTAssertEqual(transcript.segments.first?.speakerLabel, "Alice")
-        XCTAssertEqual(transcript.speakers[1].identityAssignment, .unmatched)
-        let evidence = try XCTUnwrap(TranscriptReviewFile(run).suggestions.first)
-        XCTAssertEqual(evidence.person.profileID, profile.profileID)
-        XCTAssertEqual(evidence.score, 0.75, accuracy: 0.001)
-        let model = await TranscriptViewModel(files: [TranscriptReviewFile(run)], playback: RecordingPlayback())
-        let rows = await model.speakerRows
-        let row = try XCTUnwrap(rows.first { $0.speakerID == "speaker_1" })
-        XCTAssertEqual(row.suggestion?.percentDescription, "75%")
+            let run = try XCTUnwrap(store.run(withRunID: job.runID))
+            let transcript = try XCTUnwrap(run.transcript)
+            let namedAlice = participants?.contains(alice) == true
+            let aliceLabel = namedAlice ? "Alice" : "Speaker 1"
+            XCTAssertEqual(transcript.speakers[0].labelSnapshot, aliceLabel)
+            XCTAssertEqual(transcript.speakers[0].identityAssignment, namedAlice ? .automatic : .unmatched)
+            XCTAssertEqual(transcript.speakers[0].profileID, namedAlice ? alice.uuidString : nil)
+            XCTAssertEqual(transcript.segments.first?.speakerLabel, aliceLabel)
+            XCTAssertEqual(transcript.speakers[1].profileID, unlisted.uuidString)
+            XCTAssertEqual(transcript.speakers[1].identityAssignment, .automatic)
+            XCTAssertFalse(transcript.speakers.contains { $0.profileID == silent.uuidString })
+
+            let reviewFile = TranscriptReviewFile(run)
+            let evidence = try XCTUnwrap(reviewFile.suggestions.first { $0.speakerID == "speaker_1" })
+            XCTAssertEqual(evidence.person.profileID, alice)
+            XCTAssertEqual(evidence.score, 0.94, accuracy: 0.001)
+            XCTAssertEqual(evidence.appliedAutomatically, namedAlice)
+            let model = await TranscriptViewModel(files: [reviewFile], playback: RecordingPlayback())
+            let rows = await model.speakerRows
+            XCTAssertEqual(rows.first { $0.speakerID == "speaker_1" }?.suggestion, evidence)
+
+            if index == 0 { baselineSegments = transcript.segments }
+            XCTAssertEqual(transcript.segments.map(\.speakerID), baselineSegments.map(\.speakerID))
+            XCTAssertEqual(transcript.segments.map(\.startMs), baselineSegments.map(\.startMs))
+            XCTAssertEqual(transcript.segments.map(\.endMs), baselineSegments.map(\.endMs))
+        }
     }
 
     /// Selecting a segment seeks the retained snapshot, which is what makes a

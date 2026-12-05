@@ -28,6 +28,7 @@ let package = Package(
             name: "ScribeInference",
             dependencies: [
                 .product(name: "FluidAudio", package: "FluidAudio"),
+                .product(name: "ScribeAppCore", package: "app"),
                 .product(name: "ScribeFileHash", package: "Platform"),
             ]
         ),

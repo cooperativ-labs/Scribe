@@ -94,7 +94,7 @@ public enum SpeakerCalibrationError: Error, Sendable, Equatable {
 public struct SpeakerIdentityCalibrationHarness: Sendable {
     public let matcherVersion: String
 
-    public init(matcherVersion: String = "speaker-identity-matcher/1") {
+    public init(matcherVersion: String = SpeakerIdentityMatcherConfiguration().matcherVersion) {
         self.matcherVersion = matcherVersion
     }
 

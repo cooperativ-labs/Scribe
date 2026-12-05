@@ -97,3 +97,21 @@ func shortTurnRealOverlapGeometry() throws {
     #expect(result.intervals[1].endSeconds == Double(raw.segments[1].endTimeSeconds))
     #expect(result.configuration.minimumEmbeddingDurationSeconds == 1)
 }
+
+@Test("voiceprint evidence stays within one exclusive turn regardless of chunk cluster")
+func voiceprintEvidenceUsesExclusiveTurns() {
+    let intervals: [OfflineDiarizationAdapter.SpeakerInterval] = [
+        .init(speakerID: "speaker_1", startSeconds: 0, endSeconds: 4, qualityScore: 1, overlapsAnotherSpeaker: false),
+        .init(speakerID: "speaker_1", startSeconds: 5, endSeconds: 15, qualityScore: 1, overlapsAnotherSpeaker: true),
+        .init(speakerID: "speaker_2", startSeconds: 6, endSeconds: 8, qualityScore: 1, overlapsAnotherSpeaker: true),
+        .init(speakerID: "speaker_3", startSeconds: 16, endSeconds: 20, qualityScore: 1, overlapsAnotherSpeaker: false),
+    ]
+    let chunks = [(17.0, 19.0), (1.0, 3.0), (3.0, 6.0), (6.0, 8.0), (8.0, 9.0), (16.0, 16.5)]
+        .enumerated().map { index, times in
+            ChunkEmbedding(speakerId: "S2", chunkIndex: index, speakerIndex: 0,
+                           startTimeSeconds: times.0, endTimeSeconds: times.1, embedding256: [0, 1])
+        }
+    let evidence = OfflineDiarizationAdapter.turnEmbeddings(in: intervals, chunks: chunks)
+    #expect(evidence["S2"]?.map(\.intervalIndex) == [0, 3])
+    #expect(evidence["S2"]?.map(\.startSeconds) == [1, 17])
+}

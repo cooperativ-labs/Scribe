@@ -314,6 +314,11 @@ public struct MeetingDraft: Codable, Sendable, Equatable, Identifiable {
     /// send can be held for an interrupted recording. Nil for drafts made
     /// before it was recorded.
     public var stopReason: MeetingStopReason?
+    /// Speaker-library profiles the person said are in this meeting, chosen
+    /// while it records. Handed to its transcription run as an attribution
+    /// hint; nil or empty leaves attribution as it was. Nil for drafts made
+    /// before participants could be chosen.
+    public var participantProfileIDs: [UUID]?
 
     public init(
         id: UUID = UUID(),
@@ -328,7 +333,8 @@ public struct MeetingDraft: Codable, Sendable, Equatable, Identifiable {
         recovered: Bool = false,
         send: MeetingSend = .notQueued,
         captureFailure: String? = nil,
-        stopReason: MeetingStopReason? = nil
+        stopReason: MeetingStopReason? = nil,
+        participantProfileIDs: [UUID]? = nil
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.id = id
@@ -344,6 +350,7 @@ public struct MeetingDraft: Codable, Sendable, Equatable, Identifiable {
         self.send = send
         self.captureFailure = captureFailure
         self.stopReason = stopReason
+        self.participantProfileIDs = participantProfileIDs
     }
 
     /// The title the transcript should carry: the person's, else the default.

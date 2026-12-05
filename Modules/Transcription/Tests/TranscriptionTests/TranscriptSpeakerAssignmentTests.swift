@@ -147,8 +147,10 @@ final class TranscriptSpeakerAssignmentTests: XCTestCase {
 
         XCTAssertEqual(TranscriptSpeakerSuggestion(suggested)?.person, sarah)
         XCTAssertEqual(TranscriptSpeakerSuggestion(suggested)?.score, 0.72)
+        XCTAssertEqual(TranscriptSpeakerSuggestion(suggested)?.appliedAutomatically, false)
         let matched = Speakers.SpeakerIdentityAssignment(recordingSpeakerID: "speaker_2", outcome: .matched, assignmentMethod: .automatic, person: sarah, evidence: evidence)
         XCTAssertEqual(TranscriptSpeakerSuggestion(matched)?.person, sarah)
+        XCTAssertEqual(TranscriptSpeakerSuggestion(matched)?.appliedAutomatically, true)
         XCTAssertNil(TranscriptSpeakerSuggestion(unmatched))
     }
 

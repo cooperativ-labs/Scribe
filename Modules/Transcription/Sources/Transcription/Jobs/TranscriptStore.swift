@@ -238,7 +238,10 @@ public struct TranscriptStore: Sendable {
             modelProfileID: previous.request.modelProfileID,
             exportDirectory: previous.request.exportDirectory,
             title: previous.request.title,
-            draftID: ownerDraftID
+            draftID: ownerDraftID,
+            // Either meeting's participants may speak in the joined audio.
+            participantProfileIDs: (first.run.job.request.participantProfileIDs ?? [])
+                + (second.run.job.request.participantProfileIDs ?? [])
         )
         let job = TranscriptionJob(
             runID: runID,

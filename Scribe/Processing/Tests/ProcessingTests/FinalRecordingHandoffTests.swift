@@ -45,6 +45,19 @@ import Testing
         #expect(try handoff.request(forSessionAt: session.directory).draftID == nil)
     }
 
+    @Test func participantsChosenWhileRecordingTravelWithTheRequest() throws {
+        let session = try handoffSession(finalContents: "verified-final-mix")
+        let handoff = FinalRecordingHandoff(checksumOfFile: fakeChecksum)
+        let ana = UUID(), ben = UUID()
+        let chosen = try handoff.request(forSessionAt: session.directory, draftID: UUID(), participantProfileIDs: [ben, ana])
+        #expect(chosen.participantProfileIDs == [ben, ana])
+        // Nobody chosen is the request as it was before participants existed.
+        let none = try handoff.request(forSessionAt: session.directory, draftID: UUID(), participantProfileIDs: [])
+        #expect(none.participantProfileIDs == nil)
+        #expect(try handoff.request(forSessionAt: session.directory).participantProfileIDs == nil)
+        #expect(chosen.requestID == none.requestID, "the hint never changes which request a session is")
+    }
+
     @Test func theMeetingTitleTravelsWithTheRequest() throws {
         let session = try handoffSession(finalContents: "verified-final-mix", title: "Weekly Sync")
         let request = try FinalRecordingHandoff(checksumOfFile: fakeChecksum)

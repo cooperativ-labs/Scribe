@@ -11,7 +11,7 @@ public enum MeetingAttributionPolicy {
     public static let minimumVoiceMargin = 0.20
 }
 
-/// Per-track cosine advantages only. Raw acoustic vectors stay inside the worker.
+/// Per-track cosine advantages only. This record carries no acoustic vectors.
 public struct SpeakerMarginWindow: Codable, Sendable {
     public let startSeconds: Double
     public let endSeconds: Double
@@ -21,5 +21,21 @@ public struct SpeakerMarginWindow: Codable, Sendable {
         self.startSeconds = startSeconds
         self.endSeconds = endSeconds
         self.margins = margins
+    }
+}
+
+/// Private acoustic evidence in the embedding checkpoint. The interval index
+/// refers to the same worker run's primary (nonexclusive) diarization.
+public struct SpeakerTurnEmbedding: Codable, Sendable, Equatable {
+    public let intervalIndex: Int
+    public let startSeconds: Double
+    public let endSeconds: Double
+    public let vector: [Float]
+
+    public init(intervalIndex: Int, startSeconds: Double, endSeconds: Double, vector: [Float]) {
+        self.intervalIndex = intervalIndex
+        self.startSeconds = startSeconds
+        self.endSeconds = endSeconds
+        self.vector = vector
     }
 }

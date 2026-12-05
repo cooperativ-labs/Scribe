@@ -126,8 +126,13 @@ public struct FinalRecordingHandoff: Sendable {
     /// The request ID is derived from the session ID, so publishing the same
     /// session twice yields the same request and the transcription side
     /// recognises it instead of starting a second run. `draftID` names the
-    /// meeting draft opened when capture started, when there is one.
-    public func request(forSessionAt sessionDirectory: URL, draftID: UUID? = nil) throws -> TranscriptionRequest {
+    /// meeting draft opened when capture started, when there is one, and
+    /// `participantProfileIDs` the people chosen in it while recording.
+    public func request(
+        forSessionAt sessionDirectory: URL,
+        draftID: UUID? = nil,
+        participantProfileIDs: [UUID] = []
+    ) throws -> TranscriptionRequest {
         let manifest = try readManifest(in: sessionDirectory)
 
         guard supportedSchemaVersions.contains(manifest.schemaVersion) else {
@@ -172,7 +177,8 @@ public struct FinalRecordingHandoff: Sendable {
             exportDirectory: exportDirectory,
             provenance: TranscriptionProvenance(producerID: Self.producerID, sessionID: manifest.sessionID),
             title: manifest.title,
-            draftID: draftID
+            draftID: draftID,
+            participantProfileIDs: participantProfileIDs
         )
     }
 

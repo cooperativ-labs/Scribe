@@ -591,7 +591,10 @@ final class ScribeAppEnvironment: ObservableObject {
     private func publishFinishedRecording(sessionDirectory: URL, draftID: UUID?) async -> String? {
         do {
             let handoff = FinalRecordingHandoff(speakerCount: Self.transcriptionSpeakerCount(settings.transcriptionSpeakerCount), microphoneSpeakerPrior: settings.microphoneSpeakerPrior)
-            let request = try handoff.request(forSessionAt: sessionDirectory, draftID: draftID)
+            // The participants chosen while recording, read from the draft's
+            // in-memory record so a choice made just before Stop is included.
+            let participants = draftID.flatMap { transcription?.participantProfileIDs(draftID: $0) } ?? []
+            let request = try handoff.request(forSessionAt: sessionDirectory, draftID: draftID, participantProfileIDs: participants)
             try await outbox.submit(request)
             return nil
         } catch let refusal as FinalRecordingHandoffRefusal {

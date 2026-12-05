@@ -34,7 +34,8 @@ extension OfflineDiarizationAdapter {
     /// Runs model inference once, then serial clustering/reconstruction for each floor.
     /// Call on separate adapters for embedding floors 1.0 and 0.5; do not reuse a
     /// prepared value across those two experiments.
-    public func shortTurnVariants(fileURL: URL, outputFloors: [Double], verifyChunkIdentity: Bool = true) async throws -> [ShortTurnVariant] {
+    public func shortTurnVariants(fileURL: URL, outputFloors: [Double], verifyChunkIdentity: Bool = true,
+                                  includeTurnEmbeddings: Bool = false) async throws -> [ShortTurnVariant] {
         let preparation = try makeDiarizerConfiguration()
         guard configuration.minimumEmbeddingDurationSeconds.isFinite,
               configuration.minimumEmbeddingDurationSeconds >= 0 else {
@@ -73,7 +74,8 @@ extension OfflineDiarizationAdapter {
                 }
                 clusterControl = encoded
             }
-            let result = try makeResult(raw, sourceDuration: duration, diarizerConfiguration: preparation)
+            let result = try makeResult(raw, sourceDuration: duration, diarizerConfiguration: preparation,
+                                        includeTurnEmbeddings: includeTurnEmbeddings && floor == outputFloors.last)
             // Match makeResult's chronological renaming, including database-only IDs.
             var rawIDs: [String] = []
             for segment in raw.segments.sorted(by: {

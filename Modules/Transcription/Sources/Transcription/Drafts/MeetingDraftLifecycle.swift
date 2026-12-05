@@ -170,6 +170,9 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
 
     /// Writes the draft now; used at handoff.
     public func flush(draftID: UUID) async {
+        // Edits queued a moment ago (participants, handoff settings) land
+        // first, so the refresh below cannot adopt an older copy over them.
+        await notesChain?.value
         await store.flush(id: draftID)
         await refresh(draftID)
     }
@@ -599,6 +602,31 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
         // Typing a prompt lands here after every keystroke; only the agent
         // shows in the row.
         await refresh(id, onlyIfRowChanged: true)
+    }
+
+    // MARK: - Participants
+
+    public func participantProfileIDs(draftID: UUID) -> [UUID] {
+        drafts[draftID]?.participantProfileIDs ?? []
+    }
+
+    /// Replaces a draft's participants with what its header holds. Applied to
+    /// the mirror at once, so a handoff made a moment later already carries
+    /// them, and written after the quiet period. Refused once a run exists:
+    /// that run has its hints, and changing the draft would misdescribe it.
+    public func setParticipantProfileIDs(draftID: UUID, _ profileIDs: [UUID]) {
+        guard let current = drafts[draftID], current.phase.isPlaceholder else { return }
+        let next = TranscriptionRequest.normalizedParticipants(profileIDs)
+        guard (current.participantProfileIDs ?? []) != (next ?? []) else { return }
+        drafts[draftID]?.participantProfileIDs = next
+        pendingHandoffs[draftID, default: 0] += 1
+        let previous = notesChain
+        let store = store
+        notesChain = Task { [weak self] in
+            await previous?.value
+            _ = try? await store.update(id: draftID) { $0.participantProfileIDs = next }
+            await self?.finishHandoffWrite(draftID)
+        }
     }
 
     // MARK: - Queued send

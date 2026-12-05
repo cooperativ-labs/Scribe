@@ -94,6 +94,67 @@ func matcherSuggestsInsteadOfForcingAnAmbiguousCloseCandidate() {
 }
 
 @Test
+func participantHintHelpsOnlyTheAcousticLeaderWithSufficientEvidence() {
+    let alex = matchingProfile("Alex", signatures: [matchingSignature([0.94, 0.3411744])])
+    let sam = matchingProfile("Sam", signatures: [matchingSignature([0.90, 0.4358899])])
+    let silent = matchingProfile("Silent", signatures: [matchingSignature([0, -1])])
+    let local = RecordingLocalSpeaker(speakerID: "speaker-1", excerpts: excerpts([[1, 0], [1, 0]]))
+    let library = matcherSnapshot([alex, sam, silent])
+    let matcher = testMatcher()
+    let baseline = matcher.match(local, against: library)
+
+    #expect(baseline.outcome == .suggested)
+    let preferred = matcher.match(local, against: library, participantProfileIDs: [alex.id, silent.id])
+    #expect(preferred.outcome == .matched)
+    #expect(preferred.person == alex.personRef)
+    #expect(preferred.evidence == baseline.evidence)
+    #expect(matcher.match(local, against: library, participantProfileIDs: [alex.id, sam.id]) == baseline)
+    #expect(matcher.match(local, against: library, participantProfileIDs: [sam.id, silent.id]) == baseline)
+
+    let obviousUnlisted = RecordingLocalSpeaker(speakerID: "speaker-2", excerpts: excerpts([[0, 1], [0, 1]]))
+    let unlisted = matchingProfile("Unlisted", signatures: [matchingSignature([0, 1])])
+    let outside = matcher.match(obviousUnlisted, against: matcherSnapshot([alex, sam, silent, unlisted]),
+                                participantProfileIDs: [alex.id, silent.id])
+    #expect(outside.outcome == .matched)
+    #expect(outside.person == unlisted.personRef)
+
+    let unknown = RecordingLocalSpeaker(speakerID: "speaker-3", excerpts: excerpts([[-1, 0], [-1, 0]]))
+    #expect(matcher.match(unknown, against: library, participantProfileIDs: [alex.id, silent.id]).outcome == .unmatched)
+}
+
+@Test
+func participantHintPreservesAbsoluteThresholdConsistencyAndAmbiguityGates() {
+    let weak = matchingProfile("Weak", signatures: [matchingSignature([0.84, 0.5425864])])
+    let alex = matchingProfile("Alex", signatures: [matchingSignature([0.94, 0.3411744])])
+    let sam = matchingProfile("Sam", signatures: [matchingSignature([0.93, 0.3675595])])
+    let local = RecordingLocalSpeaker(speakerID: "speaker-1", excerpts: excerpts([[1, 0], [1, 0]]))
+    let matcher = testMatcher()
+
+    #expect(matcher.match(local, against: matcherSnapshot([weak]), participantProfileIDs: [weak.id]).outcome == .suggested)
+    #expect(matcher.match(local, against: matcherSnapshot([alex, sam]), participantProfileIDs: [alex.id]).outcome == .suggested)
+
+    let oneExcerpt = RecordingLocalSpeaker(speakerID: "speaker-1", excerpts: excerpts([[1, 0]]))
+    let borderline = matchingProfile("Borderline", signatures: [matchingSignature([0.90, 0.4358899])])
+    #expect(matcher.match(oneExcerpt, against: matcherSnapshot([alex, borderline]), participantProfileIDs: [alex.id]).outcome == .suggested)
+}
+
+@Test
+func emptyStaleDisabledAndIncompatibleParticipantHintsUseTheUsualMatcher() {
+    let alex = matchingProfile("Alex", signatures: [matchingSignature([0.94, 0.3411744])])
+    let sam = matchingProfile("Sam", signatures: [matchingSignature([0.90, 0.4358899])])
+    let disabled = matchingProfile("Disabled", signatures: [matchingSignature([1, 0])], enabled: false)
+    let incompatibleFormat = SpeakerEmbeddingFormat(model: otherMatchModel, preprocessingVersion: "prep", normalizationVersion: "norm", transformVersion: "transform")
+    let incompatible = matchingProfile("Incompatible", signatures: [matchingSignature([1, 0], format: incompatibleFormat)])
+    let library = matcherSnapshot([alex, sam, disabled, incompatible])
+    let local = RecordingLocalSpeaker(speakerID: "speaker-1", excerpts: excerpts([[1, 0], [1, 0]]))
+    let matcher = testMatcher()
+    let baseline = matcher.match(local, against: library)
+    #expect(baseline.outcome == .suggested)
+    #expect(matcher.match(local, against: library, participantProfileIDs: []) == baseline)
+    #expect(matcher.match(local, against: library, participantProfileIDs: [UUID(), disabled.id, incompatible.id]) == baseline)
+}
+
+@Test
 func matcherExcludesIncompatibleAndUncleanVectors() {
     let alex = matchingProfile("Alex", signatures: [matchingSignature([1, 0])])
     let incompatibleFormat = SpeakerEmbeddingFormat(model: otherMatchModel, preprocessingVersion: "prep", normalizationVersion: "norm", transformVersion: "transform")

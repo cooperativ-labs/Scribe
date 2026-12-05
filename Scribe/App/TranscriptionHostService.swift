@@ -957,6 +957,14 @@ extension TranscriptionHostService: MeetingDraftEditing {
     func setHandoffSettings(draftID: UUID, _ settings: MeetingHandoffSettings) {
         drafts?.setHandoffSettings(draftID: draftID, settings)
     }
+
+    func participantProfileIDs(draftID: UUID) -> [UUID] {
+        drafts?.participantProfileIDs(draftID: draftID) ?? []
+    }
+
+    func setParticipantProfileIDs(draftID: UUID, _ profileIDs: [UUID]) {
+        drafts?.setParticipantProfileIDs(draftID: draftID, profileIDs)
+    }
 }
 
 extension TranscriptionHostService: MeetingSendControlling {
