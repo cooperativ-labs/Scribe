@@ -203,6 +203,20 @@ directory as credentials.
 hour, 50 grants per owner, 20 calls queued per owner, a 30 s call timeout, and
 2 MB per agent response.
 
+## Production deployment
+
+The [Deploy Scribe relay workflow](../../../.github/workflows/deploy-scribe-relay.yml)
+deploys relay changes pushed to `main` to Scribe's production Railway service.
+It builds the standalone relay with the shared Swift tool catalog and checks the
+public health and plugin release endpoints after deployment.
+
+For initial setup, create a Railway project token in the Scribe project's
+**Settings → Tokens**, scoped to **production**. In the GitHub Scribe repository,
+open **Settings → Environments → production** and add it as the environment
+secret `RAILWAY_TOKEN`. Restrict that environment to the `main` branch. After
+setup, you can also run **Deploy Scribe relay** from the **Actions** tab on
+`main`. The Railway service keeps its existing domain, variables and data volume.
+
 ## Overlord Marketplace releases
 
 The relay serves a public release index at `/plugins/index.json` with SHA-256

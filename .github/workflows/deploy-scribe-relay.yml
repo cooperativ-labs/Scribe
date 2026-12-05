@@ -1,0 +1,83 @@
+name: Deploy Scribe relay
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-scribe-relay.yml'
+      - 'Integrations/scribe/**'
+      - 'Workers/ScribeMCP/Sources/ScribeMCPCore/Resources/tools.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scribe-relay-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    defaults:
+      run:
+        shell: bash
+        working-directory: Integrations/scribe
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Test release packaging
+        run: |
+          npm ci
+          node --test test/package.test.js
+
+      - name: Prepare the relay upload
+        run: |
+          npm run build
+          relay="$RUNNER_TEMP/scribe-relay"
+          mkdir -p "$relay/src"
+          # Bundle the shared Swift tool catalog and keep Railway's existing start command.
+          cp dist/cli.mjs "$relay/src/cli.js"
+          cp -R assets skills ui "$relay/"
+          jq '{name, version, private, type, engines, scripts: {start: "node src/cli.js relay"}}' \
+            package.json > "$relay/package.json"
+
+      - name: Install Railway CLI
+        run: npm install --global @railway/cli@5.77.1
+
+      - name: Deploy production relay
+        working-directory: ${{ runner.temp }}/scribe-relay
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          if [[ -z "$RAILWAY_TOKEN" ]]; then
+            echo "::error::Set RAILWAY_TOKEN in the Scribe repository's production environment."
+            exit 1
+          fi
+          railway up --ci \
+            --project 57687991-7e40-46e3-a423-0cc4758edb4d \
+            --environment 0055a53e-328f-41e6-99f3-2b64450ae428 \
+            --service dc28944f-2713-4fb6-b386-89da87de200b \
+            --message "GitHub $GITHUB_SHA"
+
+      - name: Verify the public relay
+        run: |
+          origin=https://scribe.ovld.ai
+          version=$(jq -er .version package.json)
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 2 --max-time 15 "$origin/health" |
+            jq -e '.status == "ok" and .service == "scribe-mcp"'
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 2 --max-time 15 "$origin/plugins/index.json" |
+            jq -e --arg version "$version" --arg mcp "$origin/mcp" '
+              .version == $version and .mcp_url == $mcp and
+              (.codex.plugin_package_sha256 | test("^[a-f0-9]{64}$")) and
+              (.claude.claude_code.plugin_package_sha256 | test("^[a-f0-9]{64}$"))'
