@@ -1,0 +1,1102 @@
+[
+  {
+    "speaker": "Jacob",
+    "text": "Hey, Chris. Hey, how are."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "you?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "Doing quite well. How about yourself? Good?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Thanks for the file so quickly Absolutely."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Now that we understand what we're doing each time it's not very difficult on our end. It's much easier to handle it outside the platform than it is to build a feature around it. Thanks Gon. So, appreciate your flexibility on the delivery method."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Yes."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Hello, everyone. Hello? Good afternoon."
+  },
+  {
+    "speaker": "Jason",
+    "text": "All of our recorders in here today."
+  },
+  {
+    "speaker": "Jason",
+    "text": "I've still yet to have a meeting where we let like AI in the room, like as another collaborator, but I really want to do that sometime soon."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Like where it does, like, what kind of actions would it take?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "Like if it's listening and it chimes in or like you ask it questions like, hey, can you fact check this for us? Or like, hey, we all agreed on this idea. You've been listening Play devil's advocate In what we just all agreed on. And then we'll figure it out from there, That sort of thing."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Well, now, I have something to build this weekend… That sounds like fun."
+  },
+  {
+    "speaker": "Jason",
+    "text": "I'm actually going to exit the room and come back in. My computer is doing something weird. I'll be right back."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "I'm gonna get a refill on my coffee."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Glad everyone's doing the coffee?"
+  },
+  {
+    "speaker": "Hassan",
+    "text": "Where's your coffee? What time is it by you Jake?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Six, six P. M. Okay?"
+  },
+  {
+    "speaker": "Hassan",
+    "text": "You're drinking coffee?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "It's decaf."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "Okay. No, I'm not judging. I like drink coffee at eight P. M and also go to sleep fine."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "I want to trick my brain briefly into thinking that I'm drinking coffee, but then not actually drink coffee yet. Yeah."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "I started doing like a trick as well, although different. I put a little bit of coffee, and then it's mostly like ultra filtered milk. So, I'm like drinking coffee, but,"
+  },
+  {
+    "speaker": "Jason",
+    "text": "not."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "a lot of coffee. It's a good trick. Hey guys. Good morning."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "Chris is here… Nicole's here."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Hey, everyone. Happy Friday. Happy."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "Friday… Apologies."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Who else… I think?"
+  },
+  {
+    "speaker": "Hassan",
+    "text": "Caleb had to decline. So, I think we're."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "all good to."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "Go, Yes, we're good. We have everyone in the room."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Is this another? Yep? It's another recorder? Okay. Lots of different AI agents listening to us here. Okay?"
+  },
+  {
+    "speaker": "Hassan",
+    "text": "Technology meeting. Let's do it."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Ready to go. We talked almost exactly three months ago. We have a lot of progress to show you. So I think the overall structure as you guys know, from the agenda is a review of what we've been building. I'm going to try to go through that pretty quickly because I feel like it can get as Akira knows, it can get very in depth if we try to go into detail of every feature, But I want to give you a sense of what we have and what we're focused on. And then ideally spend most of the time talking about… after you've seen the demo, where you see it fitting into your organization. And then I think one of the things we're really trying to learn is how to talk about it and what value propositions based on the features would resonate. And so that's really the main thing. And then there's some kind of closing follow up stuff. And I know we have two hours scheduled. I'm going to try to run the meeting for like what we've focused on like an hour. And then if we want to talk more, we can talk more, But I figure that gives us kind of the most freedom and flexibility. So before I start, is there any, or do we have any like Hassan, do we have any business or anything that we need to talk about that, you know of? Or should I just get going?"
+  },
+  {
+    "speaker": "Hassan",
+    "text": "No, get started. And then we'll go from there."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Okay, cool. So first, let me share my screen… it. Okay? And then get rid of this. Okay? So this is a zoomed in version. So it looks a little cluttered, But a zoomed in version of the new clear comply. We, what we showed you last time was really kind of a prototype. What we've done here is we've built out a much more robust both back end to facilitate like the ability to create different kinds of user accounts of subcontractor type users all like a lot more flexibility and to be able to cover a lot more use cases And then a front end which as you'll see it kind of Builds in the more powerful features that we discussed quite a bit last time. And then there's actually some other interesting user interfaces that our team has been using a lot and it turns out to be extremely useful. And so I'll go into that separately. So I think I'll just follow the little… Table that I sent with the agenda as a way to kind of break things up. I think it can get really like if I, it can get easy to think that I'm talking about something a feature that I will get to, but I'm not getting to yet. So let me do kind of the quick overview of the features first. And then we can kind of start digging into the details and any questions you guys have. Okay? So one big thing that we know that we've had to deal with quite significantly and we know other people have to deal with is just the process of following up with subcontractors. And so this system has a whole kind of registry, for your subcontractors. So let's try Actually let me frame it like this."
+  },
+  {
+    "speaker": "John",
+    "text": "When you."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "set up the organization, you have your own company, right? So the demo company that we're showing here is called GC Partners Inc. And then you can set up multiple projects. So we have four projects in GC Partners Inc, And you just switch the entire interface by clicking these things, you switch Between those projects. And as an organization, you have a list of vendors, right? So these are all kind of vendors that you've added over time, but they don't all apply to every project. And so when you add a vendor to a project, it becomes a subcontractor. The concept we have for this is called engagements. Engagement is a relationship between two businesses and a project. So you define your project upfront. And then you can just add your subcontractors to it. Okay? Let's get one that has a bigger."
+  },
+  {
+    "speaker": "John",
+    "text": "A."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "bigger group of subcontractors. And so You add subcontractors, you give details about them, you add contacts to them. And part of the reason that, that's valuable is because then we can manage all of the requests for information. So, what our team was doing historically is just every month, we send a bunch of emails asking for updates, how much money was paid to subcontractor was, how much money they received, how much money they paid to their subcontractor. So this can support up to six tiers of subcontractors. And sorry?"
+  },
+  {
+    "speaker": "Akira",
+    "text": "John has a question. I know it's about this. Go ahead, John. Thank."
+  },
+  {
+    "speaker": "John",
+    "text": "you. Yeah. So right now, we have V2 G And one of the things that we find extremely useful even though I'm a big critic of the system itself is we were able to build in the beginning of setting up the not another interface. Our contract management system automatically talks to B2 G. So all of the prime contracts that we issue which are a lot on any given project automatically go into the system and change orders on those contracts automatically go into the system. Payments to those contractors automatically go in the system where we're you know, interaction with the system has to happen is the prime's entering information about their sub tiers And sub tiers, confirmed because we don't contract with those sub tiers directly. Obviously, things like that. So I just want to make sure that, you know, right now what you're describing it's great that the system has the capability to do that because I know a lot of firms are not doing it the way that we're doing it. But that kind of functionality or an API, whatever would be able to happen on this as well if we were to adopt this, that, all that because there's a lot so on bigger on some of our bigger products, we'll have 100 primes, so adding them every one manually, and keeping track of all those change orders and everything like that by entering them in the system is going to be basically a non starter for us."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Right, right. Well, so, the short version is, yes, we have that. The long version is we will have that. And so right now, the way we do is we, when we set you up, we kind of add these things in manually. And so I can show you kind of here. We have this project settings page. But basically anything that you see here when we set something up is, I think the first version will be like you can just, it can just read the contract So you can upload a contract and it can pre populate the system. We're also starting to work on a pro core integration And we'll do this with the other project management systems where it'll just populate the project details. And then in terms of subcontractors, it actually probably is advantageous for us if we have some external source that populates subcontractors for you because we're maintaining accounts that essentially are unique per subcontractor. So if we have for example, tax ID, then we can build up the subcontractor's account with your information, but also with information about that company from previous engagements. So, yes, we will have the ability to populate both of those things with an integration. Does that answer your question?"
+  },
+  {
+    "speaker": "John",
+    "text": "Yeah, I figured you would. But I just wanted to admit like because thinking about, you know, because I have a lot of complaints about our system but it's like that is one thing that's covered. And also the other thing that's like most firms have like… a B2 G account or however it's set up. Like you just said, if there's like maybe a new firm, it just acts like it has because of our tax, we have the tax ID of the firm it'll create, I guess automatically like a profile for those firms, which is obviously preferable especially in your system, that functionality would be good because it's not going to be like B2 G where everybody has already their own, you know, access and profile in the system. So that would also be functionality. And I wanted to, if you're welcoming questions as you present or if you want to present, want me to shut up until you're done presenting. I'm just thinking through."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "No, no, this is perfect. The goal is not to talk to you guys."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "This is good. I'll push it along a little bit, but it is good to get questions as the stuff comes up."
+  },
+  {
+    "speaker": "Akira",
+    "text": "All right. Project details, pulling from contracts directly is where we were at, Right?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "So, the system is architected such that it will be able to do that. The challenge there is just working with the other software vendors and making sure we can get that connection. But it's set up so that it can handle, you know, if you try to apply a new subcontractor, it checks whether the tax ID already exists in our system. If it does, it merges it, It's like that kind of thing. So that is where we're going with it, Jason."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Has a question?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "I'll chime in here as well because I think one thing that has already been built is an MCP attached to this. So like our first easiest step."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Is just,"
+  },
+  {
+    "speaker": "Jason",
+    "text": "open up this platform so it can take in information from anywhere Because John, to your point, we want to always be providing the tools to be able to use this system to do the certain tasks that have to get done. But we recognize that there are already systems out there that do bits and pieces of all of this. And we don't want anybody to have to redo work. What we're mentioning here about project details, if the project details already exist in some other software, we want to be able to bring that in. If all the information about your vendors exists somewhere else, we want to bring that in. If the payments are being tracked somewhere else, we want to bring that in. So ultimately, it's a We're going to keep knocking down the different specific integrations, but we already have kind of an open ended path where we can put an agent in between the two systems to allow for that communication to happen immediately. So if we were to sign today, we could set up a direct route. So nobody has to come in here and add that stuff manually. And that's already there today."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Awesome. Should I move on?"
+  },
+  {
+    "speaker": "Akira",
+    "text": "Good to go."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Okay. Cool. So information requests is this big thing that we've been working on. And the idea is that instead of sending the same emails over and over again that don't provide the subcontractor with structure, we can create something much more structured. And then as we learn about what subcontractors need to better understand or where they need more clarity, we can build those learnings into the structure. So an example here is Actually let me, I think the best way to do it is I'll show you one of our templates. And so this is the monthly compliance reporting. And this template is like a little bit excessive. It's not the one we actually use But the idea is that kind of like an email marketing system, you can set up a whole template for."
+  },
+  {
+    "speaker": "Jason",
+    "text": "both."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "What the subject of the email is the introductory text. And then I think more importantly a whole form that the subcontractor can fill out. So if we preview this as a subcontractor, basically, it would fill in the name of the project and the period for the project. And here we want to collect the specific information. So if they worked on the project, yes, Well in that case, please upload those files This we're building so that it actually automatically detects what those files are. And then in a future iteration, when you accept them, on the other end, we'll automatically apply them in the database where that information is supposed to be. Another example here here are the subcontractors, It automatically pulls in your subs or whatever the subcontractors tier two subs are automatically pulls those in and you just state the amounts, attach, any other proof of payment, whatever. And if you have more subcontractors to add, there's a whole kind of form for that. So this is based on what our monthly process is. But the idea is that instead of just this basic unstructured email, we can actually collect information in a much more structured fashion, which also sets us up to analyze the documents that are submitted and actually extract data from them and submit that data to the database. So there's a lot more to this We're kind of constantly, this has honestly been my biggest focus recently because we're trying to get to the point where we like almost send no emails and where we used both an AI agent and a scheduling system to make sure that all of this is automated. And so that's where we're going with managing this issue of just getting information from subcontractors. And so we're iterating on that pretty rapidly. Again, I mean, it takes about 50 percent of our time in terms of just compliance work. So we think we can get that down to like 20 percent or 10 percent of our time. So that's one big thing we've been focused on. And again, we can come back to the details of this. If you guys have questions… Data extraction. So a big focus for us has been doing not only the like WMBE type where we're collecting information on payments to firms. But Section three and labor generally has been a really big need. And so in order to manage that, we can't just record the fact that a payroll has been submitted. We actually need the wage data. So I'll show you I have a little sample here."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Hassan has a question, Jake, I'm sorry, Go ahead… Hassan, You're on mute, Hassan, You're on mute?"
+  },
+  {
+    "speaker": "Hassan",
+    "text": "Oh, I was going to say, I thought you had a thought which is why I raised my."
+  },
+  {
+    "speaker": "Akira",
+    "text": "hand, No, because it's in the detail I was just saying before with the information request for the compliance people who do this outreach, right? There is a feature to forward a request because anybody who does work in this space, knows that the person that you're talking to is not necessarily the person that does the work. And so, the ability to send it over to the both people or the group of people who might be handling monthly submissions on a monthly basis, can go from one information request. So I think that's pretty cool."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Yeah, that's actually a really good point. I should have, I should have mentioned that. So basically, the idea is these people don't want to create an account. They don't want to have to give accounts for like other people in their organization. But usually multiple people participate in responding to the request for information. And so we built the forms such that there's this one form That anyone we send it to, can forward it to anyone else in their organization. And they can kind of collaboratively build the answers to that form. They can see what's been answered already, that kind of thing. And then it gets submitted to us And on our side, we sort of structure it for the compliance officer so that they can see all that information, approve it. They can reject certain answers with a reasoning and then that will automatically notify the subcontractor, But yeah, we built it all around this sort of Two organization collaborative experience. So thank you for highlighting that. So then for certified payroll and really include increasingly for other forms, I'll show you this example. So here, I'm just dragging in a CPR that was sent to us and what it'll do is it'll upload that CPR and assuming there's no issues, with the demo environment, it will. Yeah. So what it does is it extracts, It matches it to who the contractor is, extracts the payroll number, figures out the payroll date. And this can be like 30 something sheets, right? And in increasing that, we're accepting an increasing number of formats like it's starting to get quite good at recognizing the formats. So first, what it will do is just extract that top level information. But now what we're doing is actually extracting all of the payroll information as well. And this interface here is a little bit a little bit messy still, but it actually will, It's these are all the, all of the wage data for each of, those employees. And we are creating unique, essentially unique profiles for each employee. So for things like section three, we can establish their section three eligibility and then use that information to help the organization track how far along they are in the process of meeting their section three goals. So, this is huge just because the payrolls that we get into the system are long and it would be completely unreasonable for a human to actually type them in. So as you can see here, I mean there's, this is actually a very short sample payroll. Already, it's a lot more information than somebody would want to type. So that, once we associate everything, confirm what kind of signature and let's see go down here, click confirm and then save. And that will save it into the system. Yeah, go ahead."
+  },
+  {
+    "speaker": "John",
+    "text": "That's awesome. I've always thought I don't deal a lot with this but it's a growing thing workforce. And I've always thought it was such a shame how you like the files were just like not workable. So this is awesome. But question like does it collect like the type of work they're doing too? Because I feel like all like that's great on a, like higher level data. Like if all this information that I, hopefully you will be collecting because you're going to get so many clients for this, right? It will be also great to have like a source of data that's like, hey, this is what's going on in the industry. That is like interesting."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "From,"
+  },
+  {
+    "speaker": "John",
+    "text": "like, you know, obviously anonymized, right? But like you're going to start to see things like we have a lack of like higher level data and metrics that could drive this space that you could, that you maybe just, I would just encourage you to think about it because it's what I'm on the search for right now. I have to continue to validate this work and talk about how important it is. It would be if someone really was, a thought leader and had the data to back it up. That's another thing to think about as you do this because so far this looks great."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "That's actually a really interesting idea. I mean, so, first, yes, it does record classification including if it comes in on the payroll. So we will have that data. I think again, then the question of course becomes like how many firms do we have? And is it a large enough sample to be representative? But yeah, I mean, it would wouldn't it would be really interesting to like be able to look nationwide and be like what's the proportion of section three workers on most on an average construction project or something. And how many are electricians, how many are, Yeah."
+  },
+  {
+    "speaker": "John",
+    "text": "We know we have a huge work need, right? Labor shortage, but it looks different in different areas and I've been trying to focus on it for the last two years. It is hard To say here's where we have a problem with carpenters, Here's, where we have a problem with electricians, I'm not saying it's a today thing, but eventually you might have things in the data that help you see where, you know, like localize the workforce challenges in a way that we don't really have today."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Right. Yeah, that would be really cool actually. And I mean that is the way we're going right in terms of what we're collecting. So it would be neat if we could sort of produce reporting on that, Or even kind of compare a given project to the local averages for that type of project that we need. So then I want to point out before we get into goal setting and progress tracking, we've been building out a whole eight. Well right now, it's a system but a system for a regulatory catalog for this interface. So this is something that we set ourselves but then becomes available to the end user. So if we go to regulation catalog as we do more projects, we realize there are more different regulations that we need to associate with organizations or to associate with projects. And we need a way to store both the, what those regulations are, what jurisdiction they're in, and any kind of credentialing that has to be associated with it or even just like a registration number. So one good example for this is the, what is it? Cir in California? The DIR, Oh DIR. And in fact I have that I can actually show that in another instance of this."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Catalog, Zoom in a little bit. So it's part of the kind of California public works I call it regime, but it's essentially regulation. And then there's a registration number associated with it. And because we know that we can then indicate… which projects are associated or which projects have that kind of requirement. So let's make sure we're on the right one. Here. Actually, I guess none of these are in California, are they? But we can still demo it. So here we can apply a regulation to a project which then can feed into what information we're tracking in terms of the goals. So this is something we're kind of building out. But the idea is that we're going to try to maintain an up to date regulation catalog that can just be applied to projects and make it a lot easier to for example, Prevailing wage, right? We should just know what the prevailing wage is in a given area and be able to, and your system should be able to, Our system should be able to check against payrolls to make sure that they're matching the prevailing wage requirements. And then… in terms of goals and tracking, Before."
+  },
+  {
+    "speaker": "Akira",
+    "text": "We get into that, Jason has a question Jake."
+  },
+  {
+    "speaker": "Jason",
+    "text": "I just wanted to confirm. So what you're saying here is based on the different regulations that get applied per project, the interface, and how the workflows check for certain things will change based off of what the requirements are of that specific regulation or the accumulative of all of them added in."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Yes, The settings, for example, on a project. So it might be that you need a DIR number on a project, It's not going to ask for the DIR number if that project is not associated with California. But if it is, we need to record that, right? So that's I guess the answer to your question?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "John, did you want to chime in? I saw you raise your hand, but you were on mute."
+  },
+  {
+    "speaker": "John",
+    "text": "I think that is fascinating. The idea that there are different requirements legislation, whatever different areas that affect how we have to track and how that My apply rules to different projects that maybe even the client doesn't even know that they're supposed to like that. Is I love that. And I've never even thought of that. So like I know DC has this thing like first choice hiring that applied to all projects in a certain like those kinds of things like, and if that automatically pings like then we need to collect this for this project. Like that's huge like I love that. And obviously, you're not going to have everything in the system on day one. But as you do projects, if there's You know, like a particular legislation that impacts this. So cool. Also just that I don't know if there's a way to do this And frankly, I try to stay away from this but it's a big thing in Mid Atlantic Wage theft on a cell. Like I don't know if there's like a rhythm in the data that you're now collecting that you could use to say, hey, there's some inconsistencies here. Maybe we want to look into this for wage theft. I don't know if that shows up in the data in any way or that's the whole point. It doesn't show up in the data. But I'm just thinking like, you know, this done well Once you get this framework in place like it really could, you know, lead to a lot of improvement in the industry. So I'm excited listening to you."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "You know, it's funny you mentioned that. So our vision here is if we can get to the point where we're really collecting all of the data required to do the compliance. It should not be difficult for us to then look at all the data we collect And highlight to compliance officers, something that looks fishy Like I think that's the role of technology in this process. And, you know, over time it's just going to get better. So, yeah, that's exactly. I mean that wage theft is an interesting one. I'm wondering if what data would be required to pick up on that? Yeah."
+  },
+  {
+    "speaker": "Akira",
+    "text": "I'm sorry, I was going to ask John, like as far as what as far as classifications as far as body count, like what exactly is the?"
+  },
+  {
+    "speaker": "John",
+    "text": "So, I'll find out more. I've been trying to say like this is like I hate to take on too many issues and frankly that's one that I feel like is very close to the project and it's accounting is sort of dealing with it. But I can find out more because we are looking for an answer to how to. So maybe I will find out a little bit more at least enough to be able to explain or think. I don't know if I can get through with you whether there is any potential to address this through like a system, but I know it's been bothering them for a while legal involved. So let me find out a little bit more about that."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Interesting."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "I'm thinking about we have this wage findings situation where like it'll to keep track of kind of discrepancies. I'm wondering if maybe this is a good place for doing that. Let me switch to one where we've got some nice goals to show you. So as you can see on this interface on the, on this overview dashboard which I think we can, we're going to make less cluttered. Akira has sent me some nice proposals for designs to, for ways to kind of make this information more present and also less cluttered. But here the idea is you can get an overview of your goals on this particular project across multiple different goals. So we know that one issue people have is it's hard to track goals. It's hard to track multiple goals on the same project. So we want to make that easier. So we go to the goals tab here. You can set these overall project goals and… how you define those goals like it's basically extremely flexible. So if I want to add a goal, I can do it by spend labor hours, workers. I can pick a classification and I can set a target. We can of course have a window for that time frame. And interestingly we've because we've had this issue where we'll have a project that's getting funded by like two government agencies at the same time and they each have separate goals for the same. Let's say bundle of workers. We've added this thing called contracts which just lets you essentially set a different denominator for the denominator numerator denominator, or for the project, right? So down here, I can show you, let's see we have it's right here. So this is the one from the city housing agency. We've set this contract at 10,000,000. Then there's the federal one, this is set at 15,000,000 and the goals like a, you know, a woman owned business is operating that project, it counts towards both of them. But we can actually track the goal separately. And so what, one of the things that we've really needed is this ability to be able to kind of define a wide range of different types of goals particularly like workers and hours that is somewhat new, and then also be able to define it against different contracts. So that's sort of the whole project level goals. But one of the things we talked about a lot last time in the last cat meeting is for those goals, a lot of organizations are trying to do resource planning. And so, what we built is a way to set targets. So here, let me just apply this, it will set. So you pick one of those goals, right? These are the goals that were set above. You pick one of them. And then you can set a target amount. In this case, this is for what we do wbes, you can set a target spend. And so if I adjust this, let's just adjust this one way up. So, so if I adjust this, it will set that target for that month. And then you can see what's actually happened. So this, these dark blue here, these are based on the data from, the actual like observed data from those months. So it's a way to plan out either monthly or quarterly, what your intended spend is and what your actual is… we would like at some point to try to connect this with like clear source. So it would be great if we can set this up such that we can actually start helping with place bid packages in advance based on knowing what these goals are. But the, of course, the first part here was like let's actually just let you build the plan and see how you're doing against that plan. So that's goal tracking more generally. I'm trying to think of other things in this that are kind of new and interesting at kind of an overview. I remember. So a thing we've been experimenting with a lot is once we've got all this data in place, it is nice to have a dashboard and be able, to see stuff. It is a lot better if you can actually just ask questions about that data. So we're experimenting with this. This is a little assistant and it has it's attached to an AI model on the other side, but it's all it's connected to all the data. So for example, let me, I've got a better question that might be a little more interesting. So it, it's based on whatever project you're in. So let's do this. And actually we don't need to stay back because we know we're in. So… what was your question, to the agent? Sorry? Can you not see it? It's… let me add it up. So, can you use except I spelled it wrong? Can you use clear comply to look up the, or actually really you could just say, can you look up the current differences, the current difference between committed and paid to certify? Wmbes? So it can answer that question but make this into a chart. Okay? So sometimes this works right now, sometimes it doesn't but I think it will probably work. Yeah. So then you can ask it to like make graphics about it. The graphics thing is still rudimentary at this point. But also I launched it a few days ago, So I think we can make this much more sophisticated. And then what you can do is the person in the organization can save the chart and then other people could add it to their dashboard. So we're trying to kind of create this sort of structured flexibility so that it's you can really do a lot more with the data in the interface without it being like decision paralysis. And to try to make it more natural. Now, one of the things that we found to be extremely useful is the same kind of underlying thing that powers this. Also is we've set up as a plugin for Claude and other agents, which is why I asked that question at the beginning in the email. Does your team use enterprise agents? So I asked this question here… And it goes into the database, pulls out the information and gives you an answer. And then I thought something was a little bit fishy because I realized I actually didn't understand my question that well. So I said, hey, something looks a little bit different. Let's see where it is. Your calculations, shows this. But the interface shows this. And then it explained to me why I'm the one who was wrong, not the AI. So I know Akira has been using this a lot. And what's really cool is that because it's connected to her other data like her emails, her other work, it knows the work she's done When she asks questions. It, it, It uses all of her other work as context to answer it. So she can say things. She can ask questions that are like very relevant to the rest of her workflow even though that workflow is outside of clear comply. And this can also execute things. So one thing we've been using it for is Louise on our team has to do the information requests And she actually is just gonna, she just asked Claude to write the information requests for all of the people that she needs to message this month. It creates those as drafts. And then there's a queue in the system which I don't have any drafts to show you. But the queue is right here. So it just queues up all of the information requests and she can just review and click send for all of them. We will get to the point where you'll be able to let the agent actually just It could create and send the request directly. And we'll in our case, we'll have it connected to our email. So it could actually like directly respond to subcontractors. Using a structured request for example, But I think a increasing amount of our usage is going to be tied to connecting it to external AI agents because in a lot of organizations, they have access to data in that organization that's relevant, but that we don't have access to. So obviously, this is kind of a new thing. But I think it's going to turn out to be extremely useful. That is most of what I have to show."
+  },
+  {
+    "speaker": "Akira",
+    "text": "And I know this is weird, but I just want to ask Latoya because I haven't heard or seen her and I know she's watching and she's absorbing and all this stuff. But any feedback, I know you've seen this grow up, become a toddler now and it's starting to walk. And so just want to know how you're feeling… Any surprises, any guesses? Any things you never thought about that you're seeing in here that's like man that's amazing. I didn't think that was cool Or they completely like missed a whole section of my job and I don't see this anywhere."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "Thank you for pulling me out But no, I don't know. Jake and I had a sidebar conversation once before and we were going more into like section three and talking about the wages And that was one of the parts that I didn't really see full on. And then there was a lot of conversations that we did have where he was saying they were emerging especially where it came to like the integration. I know that was a lot of the biggest talk in terms of what was expecting and even just hearing how we could use, You know, different AI agents to do that And even just walking into all of what we were just discussing just now."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Come."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "a long way. I'm just digesting, you know, when it's like you look at your work, you look at what you do and then you see everything or, the trouble points or not like everyone else that use a P2 G, we don't use a B2 G system. So when you're coming from different sheets and you're seeing all of these things, it's really more so like the buying internally of seeing how that makes sense in terms of the growth of compliance and having a real central system that actually is made for compliance work because that's really what the need is and that's really what makes our job not only simpler but it makes it more efficient for us to take on more and have more capacity. So to see the different levels as we talk about the point. And John brings up a lot of great points as well. This is not just, you know, we all from different regions but the underbelly of every, our pain is going to be essentially the same. And as we go through different programs because as he, as Jake was talking, I was thinking about how higher nyc has now go to community hiring and those things and even just the different trends and how different programs are now weaning away and creating something different as we consistently change as compliance. I know that compliance will also change as well. So just seeing how you're in this great sweet spot to like get everything in real time and kind of like go. So it's nice to see."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Awesome. I appreciate that. That definitely feels reassuring like we're in the right space and we are, We're at the perfect time where things are changing, not changing, but we can decide to do things that we know is right? And not just based off of what was built to get us to this point, right? We understand the mission and the purpose and the whole vision of this. But to make it be efficient for the people who are doing it and to make it tell the story and really capture the data, to change the concept and the mindset of how we do compliance and how it's viewed in this industry, is pretty cool to be a part of. And I could feel it. I could feel, the shifting."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "Yes, yes. And, and to see it from where it was to just really more so pulling directories to here now, congratulations in terms of, in terms of that, you guys are really doing a great job in terms of like listening taking and allowing on the product to, you know, show all of that information. So I'm here, I'm just, but I'm here, I."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Appreciate you, Toyah."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "Question."
+  },
+  {
+    "speaker": "Jason",
+    "text": "For our advisors here, you know, thinking about, that kind of chat agent that Jake was just showing off, the goal of this is to make it easy to get the information that you need about compliance out of our out of this system. So, the question I have for you all here is what do you think you might ask that chat agent? Or maybe, what do you get asked to provide? That this, you might take that question to this chat agent to be able to get out easily?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "Start calling on people like it's classes."
+  },
+  {
+    "speaker": "Akira",
+    "text": "I'll go ahead."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "And I'll call on myself since I've been called out. Thank."
+  },
+  {
+    "speaker": "Jason",
+    "text": "You, so."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "To be honest, we, you, well, the company has co pilot use chat gbt. To be honest, I find it a little bit. I've trained it enough for it to, you know, you have to train your AI. I've trained it and co pilot is a little bit more. I find it a little bit more strategic. It has its own mind already. I think what I've noticed. But with chat, the more you talk to it, the more you input, the more that This is what I would like to see. And the more that you talk to it and you correct it, the more that it kind of foreshadows to what you're looking for And you could continue to fine tune it. What I've used it for a lot has been one… presentations, how to help my presentations to make it faster, give me more time instead of me taking time to go through 50 slides. I could give it exactly what I wanted to show, and consolidate it from there. Most of the time, I use it for my gfe's that's like the biggest things that I use it for is for good faith efforts, especially like for HCR projects before they had axi. We didn't if anything before axi, we would have to manually pull those informations ourselves. And even though they now created like a pre post waiver kind of GFE template, we didn't always have that template to follow. So it's using that template to kind of create like a big narrative like use your narrative, but making sure that we're hitting these talking points. And if I wrote something already, how can I tighten this up? How can I make sure that I'm bolstering for it to make sure that the information if we missed the goal, how can I bridged this data together based on my bidding list? And all of this to kind of show these is what we did in order to show that we demonstrated good faith that would do the lifecycle of the project. And then it's also trends different trends depending on what we're looking for, whether it's in data of what is the, I don't know if it's MWB versus Prime, like different KPIs that we may be trying to I'll use that just to kind of help. What I've used AI is to get to information faster so I could get to a result quicker and then be able to navigate it how I need to after that. So that's why I use it. I feel like it just it helps you to sift through things a whole lot faster. So you could get a lot of you could get more. You could get to the information quicker and you still need the human like you guys, we still need the human to kind of like sift through that, see what's prevalent, see what makes sense, and then make sure that it's audience digestible, so to speak. So that's how I use it."
+  },
+  {
+    "speaker": "Jason",
+    "text": "It sounds like what you're doing here is you have to present information to somebody else."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "And what."
+  },
+  {
+    "speaker": "Jason",
+    "text": "you're doing here is asking it to bring all the pieces together for you and put it together. So it makes that handoff a lot easier. You just have to kind of review the output, make sure it's all good, tweak it a little bit and then send it off."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "Correct? Because most of the time some of the information that you have is a whole bunch of zip files or a whole bunch of information and you want to make sure that it's cohesive but clear."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "You know, it's interesting. One of the things that we've kind of that's been nagging at us as we've tried to do this is the math around the tiers. So one pays to somebody else that somebody else then pays to another tier. If you're not careful, it can add up those all of those things as a total rather than recognizing that they actually come right? So, one of the things that we did for this connector for this MCP is it requests directly from a function that does that math for you before it sends the data back. So like if you want to create a report using ChachiPT or Claude or whatever it's much better to use the MCP from ClearComply because you have a much higher chance of getting like really the accurate counts back because we can do that logic for you before, you know, you don't have to rely on the agent on the AI to do it. So it's another reason why just kind of pulling it directly in is quite useful."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "Correct. And that's really in terms of even the system in terms of having more accuracy that's really what we're looking for More accuracy in our data and more trust in it as well. Especially where we're integrating from prime places where you know the information is up to date and you're getting it in real time versus it, seeing numbers and saying, hey, this is what it is. And what you're saying definitely makes sense."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Appreciate that. Chris. What about you? What, what questions would you have of all this data once it was all together? And in one place, I'd."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "be, I'd be curious to know if you thought about like it's giving us baked in prompts, right? Because the chat agent is only as good as the prompt, you feed it, right? And I find myself constantly refining my prompts. I call, we use ChachiPT, I call her my faster yet not smarter assistant because they're not, I find the, you know, the level of… input I get from them is directly correlated to what I ask. So I think that there would be extreme benefit in those pre baked commands, right? Almost so because at the end of the day, the end user, you know, might get different information based on what's put in there, Right? So think about that a little bit. I'm a lot like Latoya when it comes like I'm Gen X. So that thing freaks me out. I use it to like you Polish up things. But lately I've been getting more in depth with like feeding it workbooks and having it do calculations and things for me. And it's pretty good at that. Although I find mistakes sometimes… you know, I think the other thing that I was thinking about is again like those pre bake commands to give almost like if it could do like, a report similar to like what Latoya was talking about, right? Like I've seen other platforms where you could hit a button and it'll spit out a report to a client, right? That has all of the information contained and it does it in the speed of light, right? So that removes a lot of the work that we have to do when we have to provide those monthly, right? Like gone are the days of sitting there and putting powerpoint presentations together? I don't know what kind of capability you have, with that. Right now? It's not something I've explored but that would be really time, and cost beneficial to the client, right? Like I no longer have to create these reports. I just hit a button and it makes a pretty presentation for me."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Question for you on that one, how important would it be for a, an automatically super fast generated report to look like the reports that you've done in the past versus having its own call, the clear comply formatted report? I."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "I think that depends on the audience there's you know, there's clients that will ask us to give them specific information in the formats that, they like to see it in, right? Like and they control that. But if it's not controlled by the client, I wouldn't really care as long as that information came out, you know, as long as I don't have to do what I would, you know, and it looks professional, I wouldn't really care if there was no client driven way it needed to look folks."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Yeah. I imagine being able to do something like uploading an example format and then letting AI be able to output that in a similar fashion."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Yeah, because I mean, right now, you could use AI to take like information from your documents and put it into the clients requested documents a lot quicker easier than you and less chance of error, right? So, yeah, the thing still scares me, I hope Arnold schwarzenegger doesn't die anytime soon because he's gonna have to save the world one day. He."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Might that's yeah, I."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Hope not. We're gonna make another version of him then right now, get it done."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "We actually."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "We have a, we have a reports page that I didn't show, but it would be interesting to have an assistant on that reports page where you could basically work with it to develop a report and then save whatever the specification is for that report. That would be a fairly straightforward thing to do if we, you know, as long as we kind of know what the pieces are, and then."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "That like, you know, I can pick what I want, in my project, I can pick what I want in my report this month. I want X y and Z and I just drag those little bars and it gives next month. I might only want one thing, right? So, having that like really cool capability, I mean, that's probably a lot harder than like I just made it sound, but that would no, no."
+  },
+  {
+    "speaker": "Akira",
+    "text": "It's not, no, it's not that's why this is a big thing. I think the fact that we even forgot to put the point of reports is something that shows, right? Because that's important to me. My, my issue with B2 G and with the systems that I do use is that I have to create my own reports in excel and Power BI and then make it look fancy and do all this is ridiculous. Like the system that gives me the information should spit it out the way that I expect it to look when I'm giving it to the agency that put me in this system and, or the private client they asked me to do this for them. And so that's why this is another focal point for us to make sure we can lock down reports. We can also say, hey, this is how my report's supposed to look because I have five different clients who want reports look in different ways. And so I need to be able to say when I'm doing this one, it needs to have this pie graphs, all these things. And when I'm doing this, they only like to see words. I have a report where I just do slides because they don't have time to read my 15 page report of all the details that are in cleric and plot. And so I give them five slides. If you want to come into the system and see the actual things, you can do that. But you can share this and it looks better and it's handheld and you can move it around. But that is another focal point for us especially is locking down reports and being able to pull in templates and spit out just like you said, Chris. I want to do it this way this month. I want to do annuals. I want to do quarterly. I want to do end of years like we got to switch it up and be able to make our deliverables speak like that. Speak like the technology that we have."
+  },
+  {
+    "speaker": "Jason",
+    "text": "I have a follow up question here as well. If we only gave you one method to create these reports, would you prefer a like drag and drop system where it's like, you know, you're putting different blocks in different places at a table here chart there, or would you prefer an AI chat experience where you're directing using your words and it's making these sorts of changes?"
+  },
+  {
+    "speaker": "Kristine",
+    "text": "I would be drag and drop all day?"
+  },
+  {
+    "speaker": "LaToya",
+    "text": "Cool. Yeah, I agree. Because if the shell is necessarily the same drag and drop will make the best sense because you could drag and drop based on the necessary of your client or your specific need. I."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Think it's all also really helpful for like potential, you know, new clients that you're on board. They might in a drag and drop see items that they would have never thought about putting in a report where they might not prompt, You know, they could be. I mean, I know that I learned so much from my colleagues with what they do right in their respective roles. So having visuals in front of them, I never thought to put that data point in my report. I'll drag it in right now, right? But they would only ask the faster yet not smarter person what they know, so."
+  },
+  {
+    "speaker": "Jason",
+    "text": "So seeing a catalog of options essentially can open your mind to what's possible, as opposed to having to generate all that thought yourself."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Yes."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Understood."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Do we want to move on, John? Did you have any idea? Any thoughts on what if you had to ask? Let's just say a faster but not smarter intern for data about your, about a given project? Do you have a sense of the kind of thing you would ask?"
+  },
+  {
+    "speaker": "John",
+    "text": "First of all, I think it's very important like to leverage AI for multiple reasons. I love… What Latoya said about good big efforts. Like when I'm thinking about this, I'm constantly thinking about like how do we do our jobs better easier? But also like how can we use this to increase our impact that we're not currently having? Like all that stuff that's not getting done because it's just too hard to get done or we don't have a line of sight at the right time because, you know, things change so quickly. I think there's tremendous opportunities to enable us to do that kind of stuff. And that's what I'm most excited about. And so great big efforts are This thing in the industry that people sort of like have, you know, come to understand as like excuses that allow someone to say we try to be, but they're so subjective. And if there was a way for your system like based on what you tell the AI agent in terms of parameters to not only put together a whole Holistic review of the good faith efforts that were exercised, regardless of a level of documentation, right? Like it could infer things from what was done in the system, how things changed et cetera. And maybe, you know, if it could do like the heavy lifting of compiling the narrative around good faith efforts. But it also was real about like this is not just how you cover your ass. This is like did you actually exercise good faith efforts Here's? Where your weak points are And here's, where cause that's you know, like good faith effort. If they're actually exercised, you know, it would lead to a lot more participation but it's been treated as an out. So that's I thought that was super interesting. Let's link to that. I think for me, the other thing is I don't know like one of my big focus, this is like my area in my company. Like I get to focus on this So that's why, like I have so many ideas about this Like And I'm grateful for that because I really care about this. I feel like this work is like my part And like in order to create change in this space, we need to show how serious we are with data and things of that nature metrics. And, you… know, one of the things that's super critical. As anybody on this call will tell you is that like the buyout period And, you know, we don't use feature G for the buyout period, We use roadmap that we developed internally, I don't know if that will be the same for your system. Probably, I, you know, the good thing about our system is that it pulls on more data from B2 G. You kind of alluded to this earlier Jacob like the way that the product information goes into B2 G is from our contract management system initiated by that first subcontract before And… You know, but before that, we're using a roadmap because we need to make sure we're getting commitment, We need to make sure our bid list is diverse. We need to make sure we're getting commitments from our clients before we award them that we're talking to them about it, They know the expectations. And then the real like that is really where all the work has to happen If we're going to see high participation. And it's also something that is completely outside of B2 G for us right now. So, what I'm looking at is how to use AI to marry the information from our roadmap so that those commitments carry over into the complying system, right? B2 G or they're married together in powered bi. And that I can see, okay this firm made a commitment to 30 percent. I would like to see AI in your system, be able to say, listen, this firm is 50 percent into their contract. They said that they were going to be performing at 30 percent participation. They're performing at five percent. The AI can help you just suss out the things that should have more immediate attention. I know I've said a lot there, but if nothing else, that Because we have to hold our times accountable feature G, And that is a timely thing. Like doing that in retrospect is very ineffective. And so if your AI agent can help, I see the story that is most important in any given moment. I think, that for me, of course, the good faith effort paid or two. But like in the moment, what can we do to drive the change so that we don't have to worry about good faith efforts as much as we're doing well, Right? So that's why I reviewed AI."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "That's an interesting point. I mean, one of the things that I keep very much on this line of thinking is like there's the, I ask a question to AI and it gives me an answer approach, But increasingly, a bunch of companies are experimenting with like can we have it give me a morning update, right? So I go log in the morning? I think it knows maybe what's important to my company and then what's important to me and kind of combine those things. And it can give me an update about like what I should be focused on. I think the challenge there is like tweaking what it pays attention to, how it values things, But I think at some point I would love if our dashboard screen moves away from having mostly widgets, right? And the infographics, and really is just like here's what you need to focus on today in almost a conversational way maybe with graphics, but very much focused on that kind of use case."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "I'm trying to think about which where let's see we got, we have an hour left, but I would like to see if we can kind of keep this moving. We could, we have a little exercise interface with where just to help us prioritize what problems you are trying to solve. And so the way it works is I'll share a link with you and then you just type in your name. And once you've typed in your name, you rank a list, you drag and drop basically a list of things into the order you want And that will give us a sense on a per person basis. And then we'll all see what the average is and that kind of thing. But that'll give us a sense on a per person basis, how to prioritize problems. And I think we can do that relatively quickly and then go into a few more of our kind of market questions. I can set it up but actually, Jason, do you want to just launch it? Jason built it. He."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Just built it this morning too."
+  },
+  {
+    "speaker": "Jason",
+    "text": "All right."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Where is the, I can send it to you? I slacked it to you. Didn't I."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Yeah, I can also send it again if you need me to?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "Whoever gets there first wins? All right here, I go. Coming at you in chat right now."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Okay. So if you guys can just click on that and then type in your name."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Jason, what happens if two moderators are on the?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "I don't know, but I'm in there."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Okay. Well, rather than I don't want to break anything. So I'll let you, Oh, it looks like I can just see it. Cool. Okay. Is this fairly self explanatory, It's once you add your names and then go in, you just drag and drop that list into order."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Just started that and."
+  },
+  {
+    "speaker": "John",
+    "text": "It's not, it's how much it matters, not how much like our current profits is woefully inadequate in that way. Just like because that might for me, I just want to make in it like objectively what matters the most period."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Yeah. I think the problem, I guess the problem that you think is that you would prioritize in terms of like things that need to be solved? Yeah."
+  },
+  {
+    "speaker": "Jason",
+    "text": "This is personal. I think this is personal. So, like from your perspective, we're trying to figure out where do we put the most of our time and attention? And so, from this, I don't want you to think about like Generally speaking, what do you think is needed? This is more for you specifically, like which of these problems resonates the most in terms of needing to get solved at your company? Because if it doesn't need to get solved at your company and we spend a whole bunch of time doing it, you're not going to appreciate it as much."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Give it a couple of minutes here."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Akira, why are you playing this?"
+  },
+  {
+    "speaker": "Akira",
+    "text": "Game At first, I was like, I shouldn't participate, but I am also."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "I."
+  },
+  {
+    "speaker": "Akira",
+    "text": "feel like."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Akira's input already gets unfairly weighted into our product decisions. I'm basically building everything for her."
+  },
+  {
+    "speaker": "Jason",
+    "text": "I didn't know that I built in the ability to kick you out, but I just did."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Thanks. Appreciate it, You."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Kicked her out."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Yep. It removed her feedback immediately."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Wow, That was harsh You."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Build really good products, Jason. It's good to know."
+  },
+  {
+    "speaker": "Jason",
+    "text": "I know my edge cases."
+  },
+  {
+    "speaker": "Akira",
+    "text": "We'll see how I compare to the math."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Two out of three are submitted."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Right. Okay. I'm going to hit close, Show the results."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Do you guys see the?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "Results? What I don't see?"
+  },
+  {
+    "speaker": "Akira",
+    "text": "It, Did, we have to keep the box?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "Open to see the results."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "The web page, Yes. But if you can't see them, I can send you a screenshot."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Can you send us all a screenshot?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "I can share a screen and we can look up There we go."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Hey, Mark, I want to see."
+  },
+  {
+    "speaker": "Jason",
+    "text": "So, we got scattered data collecting sub documents tied at number one, two… people or one person ranked each of them one completeness and accuracy, finding qualified sub certified payroll. You can see our."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Pretty consistent bottom half here. I'm noticing, So certified payroll review document and contract overload, and section three compliance looks like it appears in the bottom half for everyone. It's interesting. So, yeah, collecting documents, scattered data, completeness… and accuracy and finding qualified subs. This is kind of our top… half, bottom half here. Interesting."
+  },
+  {
+    "speaker": "Akira",
+    "text": "I'll say it's not that interesting to me because it makes sense."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "I was going to say the same And it's not important. They're all very important."
+  },
+  {
+    "speaker": "Akira",
+    "text": "They're all important, But what you do Exactly And what a system doesn't do for you is very important."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Yeah. Well, and also, I think one of the things that we found is like doing one of them well, kind of requires doing another one, well, Correct, Right? So like Completeness and accuracy kind of involves collecting documents from subs, So they feed off each other. But I think the sense of pain that each one causes and where we might want to focus in terms of streamlining… things. Okay? So in that case, let's get into a few questions. I have a few questions, but I think this can kind of just be open. So like anyone who has questions or ideas should just kind of share them. Trying to think of what I should start with."
+  },
+  {
+    "speaker": "Akira",
+    "text": "Can I just say one thing before we start with the questions? And so I think, all right. So the MCP can definitely do things, right? I can tell Claude all those little triangles that you guys seen in the beginning when he first showed the firms didn't have contact information. I can have Claude go through my emails, filter that information out, send things, set up, everything, do all that stuff. I think what's cool about this, that, That B2 G kind of does not do or what we are living in a space right now is that Jake has foresight of the type of people who would be the end users here. And then the fact that I can send you a request to a sub to your prime, to a GC, to a third tier, to a sixth tier Without them having to be enrolled in or have a membership or have a license into clear comply can still upload documentation that's needed for this project and required to it, and can send it to anybody else to get that information to come back to my system, to give me what we need. And it's not a, A long experience for them. It's literally drag and drop, Chris. So everything that I'm asking you to do drag and drop, even if it's on your cell phone, give me that information. I don't need you to become or have a username to get in here, but you have the ability to give me the information, My system MCP, me, Claude, whoever review a documentation, accept it. I think it's something that we didn't mention here, but it's very important because not having access to a system, not having logins or licensing really prohibits a lot especially what they require. So the fact that we're able to pull information in from anybody without having them have to go through that process is a big deal. And so I just wanted to put that out there first. And then I will stop talking because I'm a part of the outcome."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "I mean, I really, I see this as like this problem. I think a really good one is collecting data from subs. It is not one problem. It's a bunch of layered problems. It is getting the request to them. It is reminding them, It is also them having questions and then having to email and wait 24 hours before they get a response like between. So if we can get this surface in front of them and make it easy for them to use, it's a very sparkly heart. Latoya, if we can make it easy for them to use, then we can do things like give them a little chat bot that lets them ask questions about what they're supposed to submit and we can kind of iteratively… I can remove layers and layers of friction until it's just easy, right? And we can learn and then apply those learnings. So, I think, yeah, exactly. What Akira was saying… How do you ensure?"
+  },
+  {
+    "speaker": "Kristine",
+    "text": "The integrity of the data with that though, When they don't have an account, when anybody can just kind of enter or do that, how are you? Ensuring that it's the integrity of the data is, Right? Because I could pass that on to Joe Schmo. And what is I worry about that a little bit from a security end, right?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "So we did think a little bit about this. I mean, we thought a lot about it The way we call them guest information request forms. And the way those work is you have to have the email link. There's no other way to get to it without the link that comes in the email And it, It assigns when you submit one of those links, it puts your, you put your name in your email address and it gets prefilled with whoever we sent it to. But the idea is that if they forward it on, somebody else can put their name and email address, And there is some control about the visibility of something entered in the form. So let's say you enter, if you upload a document into the form, the next person cannot read that document. They can't download it. So there's some kind of Data security there. Ultimately, if you sent it to somebody and they filled it out, they could enter information and pretend they're you. That is possible. We also do have… a logged in version so subcontractors can create an account. And if they do then they have account level control over the access to that sort of thing. We just didn't want to make that a blocker. I think our thinking on this was because it's primarily inbound, They can't really read anything from it. They can just send stuff."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "That."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "plus the guest link structure where you can only access it via a link being sent to you Was probably enough to maintain a decent amount of data integrity. Like if you received something as the sender of that request and it just didn't make any sense. You'd be able to kind of sense that it doesn't make any sense. So, yeah, it is possible for somebody to kind of put in something incorrect, but we don't have like a Jason, did you have a thought?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "Correct me if I'm wrong here. This may exist in some parts of the product and not others at the current moment. But whenever we're extracting information from a document, We always present the information back to the user as it's been pulled out so they can validate that it is correct before they hit submit. We know, as you mentioned earlier, AI can get some things wrong from time to time. We know that We also don't want to rely so heavily on AI and eliminate the human review step until AI gets it right? 100 percent of the time. So, I don't know if we'll ever fully get there. We may have concepts of levels of risk for certain types of document collection where certain things can move forward without a human review. Other things will always require somebody at the very last step to say, check this box that says, I certify that I have read all of the information that was extracted from my document and I certify that it is accurate. And I know that AI can make mistakes and then hit submit, There are things that we can do at the policy level and the product to support making sure that people are getting it right. But ultimately, if somebody enters in something incorrectly and signs off on it, unless there is A rule that's going to point to that is like, hey, something is missing here. If they got a number wrong, they copy pasted it wrong. Hopefully we're not doing any copy pasting But if something is off."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "It."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Might not get caught unless somebody is looking at it."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Yeah. And thank you for that. Listen. I think the concept of not having Because we nickel and dime our trade partners to death, We use texture, you pay for texture, You know what I mean? And I think that is a hindrance. Sometimes, The other thing I think about is when we're talking about document collection, I think that's singularly the number one problem that I think everybody has Is that it's really difficult at times to get our trade partners to submit anything That they're not so contractually obligated to that they'll miss a paycheck. So, I'm sure that you've been thinking along the way, how we can make this as simple as possible for them to submit. A lot of them are doing it especially with the smaller businesses on the fly. They might not be extremely technology driven. And I think that's all just, I get frustrated. I put my phone down and I'm no longer going to answer your request, Chris Harrison. So just, how have you thought a little bit about that as you kind of move towards the betterment of the product?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "I mean, I think kind of the way you described it, right? Like how do we, What is the least annoying way to do this annoying task of sending a person these documents? What is the most consistent way so that they can expect it? And I think sending them a website that they can open on their phone or on their computer and either drag and drop or click a button to find the documents and submit them. And also, they could click that link. If they forgot they submitted it, They can click the link again and see if it was submitted. I think that's the way to do that. Another thing that we're moving towards is Kind of an omnipresent Any way that you send the document to the system, you can email it to the system whatever, And our system will figure out what type of document it is and then present it to the compliance officer in the same consistent way. So, one issue we had is just because we're getting new subcontractors onto this document request system, somebody We sent it to them and then they just emailed us the document anyway, rather than clicking on the link. Honestly, we should just be able to handle that. It should just be that it emails, right? In. Actually, this reminds me of a question. What is the, We have this set up or we're going to have this set up so that it can actually read the emails that go to the compliance email address, So that it knows that kind of thing? What happens? What is the tolerance do you think at your organization for either allowing it access to like a group of emails that are like compliance related or even connecting, having it be able to read your work email?"
+  },
+  {
+    "speaker": "LaToya",
+    "text": "Recently, especially because of phishing and stuff. Yeah, hard. No, they're not That's."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "absolutely. Not happening. That's what I figured, Let me ask them do."
+  },
+  {
+    "speaker": "Jason",
+    "text": "Your chat agents that you use now, your chat GPT and your copilot not have access to your work emails? Okay?"
+  },
+  {
+    "speaker": "LaToya",
+    "text": "No, we have to use them independently. Well, I use it independently outside."
+  },
+  {
+    "speaker": "John",
+    "text": "Didn't you say you have Copilot but you don't like it that much, Correct?"
+  },
+  {
+    "speaker": "LaToya",
+    "text": "My company?"
+  },
+  {
+    "speaker": "John",
+    "text": "Does the same. I use Clog. I prefer Clog, But Enterprise, we have Copilot. So anytime that I need to do anything that's either sensitive or because I hate searching for email in Outlook… I don't know why, but Copilot because it's our enterprise, it's connected to our email. So I'll just search the Copilot. I'll write emails through Copilot that it sends. If there's a way that we have that if there's an agent or something we can use in Copilot to send you the information that our enterprise AI continues to check our email, but then sends you Relevant information rather than you having access to it directly, then that could be a workaround."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "It is designed to connect that way So you can connect it to Copilot, just like Claude or One of."
+  },
+  {
+    "speaker": "Jason",
+    "text": "The other try to make it easy for the subs to do their job conversation that we've been having that we're very on the fence about whether or not this could ever be a thing is direct integrations to their systems."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "So,"
+  },
+  {
+    "speaker": "Jason",
+    "text": "right. Instead of them having to create Or fill out a document to share, if there's something that we can connect to pull that automatically. So it becomes a set it up once and forget it. But we question whether or not somebody would let us connect to their payroll system, for example… Given that Part of their payroll system is about this project where a lot of their payroll system may be about things that are not working with you on Chris. We're looking at all the ways that we make this simple easy and lots of options, Everything from set it up once, never have to think about it again all the way through. What are the manual routes to get something across? And even having the ability for both the sub to upload as well as whoever is working on the compliance side. So whoever gets their hands on the document can get it in there."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "So, OK, I just want to do a few quick because the product questions are so much more fun to talk about. I want to do a few kind of higher level market questions. I think if, If your businesses were to implement this, just the broad, this, How would you measure success? Like let's say you've had it for a year At the end of the year? What does it look like if it was like an awesome choice?"
+  },
+  {
+    "speaker": "Jason",
+    "text": "What would those metrics be?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "I can make Jason pick on somebody. I."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Mean for me, it would be like how we measure everything is taking peas off of plates, right? So every time we take a pea off a plate that has financial benefits to it, right? So, I think that it would have to be tied to, I think that's right? A financial game, right? Like we could say our data is more accurate, We could do a lot of different things. But at the end of the day, the big people up at the top want to see how much we saved on the bottom line. So, I think it would be like how many not did it replace? But like free up time for people to do what they're actually supposed to do, Right? And not all the minutia of what comes with, you know, that because I, you know, I, I'm speaking for myself but I'm probably speaking for John and Latoya as well. Like I could be so much more effective in the advocacy for small businesses If I wasn't tied up staring at dashboards and numbers all the time, Right? So, I, you know, at the end of the day, I think that would be, So that would be a measure of success that we could, you know, and, You know, as far as some of the other things that you offer like, you know, Finding qualified trade partners, right? If we could grow our pool of available contractors, that would be a win that we could directly tie to business, right? Like definitely tangible right there. So I just, I think I look at it as, You know, that way freeing up time so that we actually do our jobs taking peas off the plates, which actually saves money, right? Because there's more people than just me, right? Like, you know, with the Toughleaf partnership and doing our annual reporting. Now, I've taken that out of procurement. So, 50, some odd procurement people don't have to do that anymore, right? And I've saved the company hundreds and hundreds of thousands of dollars in, you know, staff time, right? That you don't always make a correlation, but that's true, right? So, like, I think that's for me that's how I would sell it, right?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Okay, great. I."
+  },
+  {
+    "speaker": "John",
+    "text": "Think you've got a couple of questions to say Like I totally,100 percent agree. And, you know, she, for example, I look up to Chris Like she is like a firecracker. She's been in the industry forever. She is a wealth of information. Just take her for example. Like there's a lot of people who are attracted to this work because they care about it And then they get bogged down in things that they may or may not be good at, Like they have to be good at everything, right? Like, so the more that this can free up people like Chris to actually take her leadership and do something with it in the human world. Like I think that is industry changing, right? Like, so, you know, I totally agree with that. I also think that the big thing is if it all of a sudden reveals Like we got to be paying attention to this and this, We didn't even realize the fall behind on this product and that product, That kind of direct visibility into what's going on like, which I don't have from a B2 G like that. And I would also say, I don't know you didn't show anything about like a page that is like a dashboard that has all the projects on it. I don't know if you guys have that, but that would be really useful because we want to see how we're doing as an organization, Like we have a company commitment, right? This is not just in response to a specific project's requirements. We want to see how we're doing as an enterprise. And so, something because V2G's dashboard is useless. But if there's something that could be built on top of all the individual products, then I think that would be, very useful."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Data structure is there for it, but we haven't built the interfaces yet, But yeah, it's definitely on our radar."
+  },
+  {
+    "speaker": "John",
+    "text": "Connor."
+  },
+  {
+    "speaker": "Conor",
+    "text": "Yeah. Hey guys, If I could ask maybe a follow up question. So I'm coming from the sales side of things. So this conversation around like Roi and like building the business case is really interesting And I'm not here to sell you anything in today's. Conversation. Just genuinely curious. You mentioned like the straight up like dollar figure around 50 people that are running these reports and kind of running that. And obviously that makes sense. One of the things that I struggle with in some of these conversations is quantifying… Roi from a risk avoidance perspective, right? Like it's hard to tie a figure to. Well, you didn't have a compliance issue because of us that justifies a 100,000, 200,000,000, whatever the number is investment. I guess this is for everybody. Like how do you have that conversation when it comes to like risk avoidance to Roi? Or is that not something that resonates with the broader team?"
+  },
+  {
+    "speaker": "Kristine",
+    "text": "No, it resonates. I point to my competitors that got fined and I go, you don't want to be them. Do you Like that's? Literally what I do Look, they hit the newspaper 12,000,000 dollars. Do you want to be them? No… Like You?"
+  },
+  {
+    "speaker": "John",
+    "text": "Look at every Turner post or every Gilbane post on LinkedIn. It is all related to this like sometimes it's the awe of a building, right? Like, but it's all related to what we're doing for the community. So it's like you need to have some integrity there. Like, but I am working on a guide that I had been working on for four years and that's a section of it. Like what doesn't happen, right? Like the truth is like when things like it's irregular. But when the community doesn't like what's happening on a project, It's so costly in not just sometimes actual dollars, right? There was, Polar Park was an example of a product we had. We kind of messed up on What we did was we trusted our primes too much when they said that they committed to doing X. So then we didn't have an easy way to find out if they were doing X, right? So that's like directly related to what you're doing. But like usually what happens on these projects is like so much more energy… is going into crisis management, taking away from resources to manage the product successfully. And that's the more costly part almost. And all the products we didn't win because Polar Park was, you know, made us look bad, you know, and we have others like that. And sometimes we like to just move ahead And act like those things are in the past And we don't do like postmortem, like what went wrong? How do we, you know, like, but there's a lot of costs there And with, But, you know, increased, you know, wanted or unwanted transparency. Everybody having a megaphone. Anybody can say anything on LinkedIn. And trust me, anybody that says anything negative on, about the way on LinkedIn gets, we, they pay attention to that and it creates my God, it makes its way right up the chain And so that's all hard to quantify but it's there and it's easier than ever, to criticize In a public way. That's why I say even if we don't have client goals which we have an across the board goal. But we try a lot harder when we have client goals, right? And it's like the community can be like building here. I'm sure what goals are in your contract, like what are you doing? And then if you don't have this, if you don't even have the data to answer that, that's actually work. But like if you have the data and it says, Oh, we came up short, but you tried that another story, you know, like, so, there's a lot… And the chances are not remote that the community will take notice And they'll take notice too late when they can see the building. And we've already bought out the whole project. And, you know, like so that's you know, anyway, I'm rambling at this point, but you have."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "To sell it, like insurance, right? You don't need it until you need it, Right? And we, in an industry where everything, is centered around managing risk. The fact that it takes us so much to say this is an area where we definitely have to manage risk, you know, and within your organization, it also takes special people, you know, That can go to leadership and be like this investment is worth it because XY and Z will happen if we don't have it Now. Let's hope we never have to use it, Right? Like let's hope that we never have to say, see if we didn't have this Right? Cause that means something really bad happened. But I want you to take that insurance out anyway, Right? Cause, you would do that, Right? And I think like it's not a hard sell. So, I think like You all building kind of that for like you got to sell yourself, right? But I'm building that kind of marketing, and branding around the risk management of it. All, right? Like and jazz that up a little bit, is really important. It's a lot like that's. How I was able to do it, right? Like Every single time we count, we call them UBEs, every single time we count a UBE, and they're not certified. We're at risk. So why wouldn't we enter go to a company that can say, like, can validate our data, right? So that we're no longer at risk, right? And using the terminology because they often look at this work as the fluffy side of the business. So you have to talk to them In a way that it's not the fluffy side of business. You have to marry it to the business side of the business, which some sometimes is difficult, Right? But yeah, to John's, point, like especially with like our portfolios moving more into like data centers and stuff which are highly polarized. The community is already ticked off before we even have a shovel in the ground, Right? So you have to, You have to really make sure that you're involving that community And that's where like Where, like John said, having the data to back it up, right? No, you can't argue facts. This is what we've contracted with And then having a mechanism to go, We're going into areas where we've never been before, right? Because they build these data centers in the middle of nowhere, We don't have offices in there. So the ability to find qualified trade partners is huge in those areas, Right? So I know I'm kind of all over the place too. But like that's my train of thought right now. It's just, you know, There's so much value in what you're building, so much value in what you're building and the different components of it that, you know, you kind of have to sell that whole package, right? Like we're going to manage risks. We're going to help you find them. We're going to like, But."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "actually, I mean, I, this is actually a big part of it. It's funny. My next question is what are two, what's a two sentence description for this software that would sell it to you? And why I think that's an interesting question is How do you both sell? We take peas off your plate? And we protect you from risk. Like those feel to me like two very different branding messages. But to me it sounds like I mean they are part of one project or one product. We."
+  },
+  {
+    "speaker": "John",
+    "text": "Take peas off your plate so that you can be more in the doing and the strategy. And like the real time action, We need to be more in the action and left in the trying to figure out what's going on. So I feel like that's how you relate, you connect the two."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Okay."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "So basically like we make it, we make it, we take the piece off your plate so that you can really focus on this risk Risk. And also these other, I think for particularly people like you who see it as a real kind of ethical imperative to like increase participation. We allow you to do focus on risk and participation by taking these peas off your plate And Brigham."
+  },
+  {
+    "speaker": "John",
+    "text": "What you take off of our plate is not gratifying work, Right? You take off your plate. The part of our job that we have to tolerate, right? So that and often that can keep us from being effective in our jobs. If we don't have good data, enough data, timely data. So it's not just, I would say it's a little bit what you take, You compress the amount of time it takes to be able to see clearly what's going on in a project and help us figure out how we can best use our time to intervene in projects and make sure that there are Course correcting or they're on the path to success and that we can be of service to project teams as needed to make sure to usher that in. So they're not just telling project teams you're short, but we're like you're short. And here's some firms which you have to connect this."
+  },
+  {
+    "speaker": "John",
+    "text": "That would be huge. I know you said you're working on it, but that is such a big deal. We already have a 1,000,000 systems that we're working with. That's one of the things I was going to say earlier If we have to do anything extra beyond the plate Like this product as far as I'm concerned, is most successful if it's making use of all the information that's already out there in our system. So, you'd have to work with us to some degree rather than, you know what I mean? And not having us duplicate any efforts, not having us redo anything. And Sir ClearSource is a good product that you guys have, but that's not married to this. I feel like that Really, it devalues your potential in a lot of ways."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "That's interesting. I mean, as, you know, we've definitely thought about that connection, but maybe we need to prioritize it like bring it forward as part of the value proposition position. I'd said this."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "What, and then the kind of the obligatory?"
+  },
+  {
+    "speaker": "John",
+    "text": "What?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Are the steps in the buying process? So let's say we've marketed this as a way to free you up to address the strategic issues like risk and… participation. Yeah. What's the process? Like who do you have to convince? And if we're selling to somebody or where our initial conversation is with somebody who's like actually a user? Because a lot of our conversations are, how do they have to pitch you? And then who do you have to pitch to kind of get this approved? And what's that process like?"
+  },
+  {
+    "speaker": "John",
+    "text": "I'm already kind of doing that. I know I think Chris might use and I'm sure Latoya will use your system in some way. I, we don't at Gilbane, Part of it is we do a lot of this internally. We have B2 G and it's woefully inadequate but I have had to train myself and like I've always done Excel well Excel. But like Power BI all this stuff I had to learn because I'm a big I'm big on the data. And so now I, We have all this capability to do all this internal reporting. So for me like the use case for this would be different. But, and I'm having ongoing conversations with the song about it because we did look at ClearSource Circumfy whatever And it did unveil some of our, you know, firms that we weren't counting for its participation. So… Anyway, so like the thing with me is like it has to add value and add functionality. And honestly, I would love to be able to make the case which I already did. I talked to Steve Duvel today who was like high up at our company, planting the seed for Toughleaf Cause I said like, you know, we don't necessarily have a use for this right now, but I would love to make the case to switching to your system from V2 G because V2 G doesn't deserve it. They're private equity owned. They're not trying to make their product better And it's making me mad. I really want to help you be way better than that. And, you know, I have to believe in the product though. So, could that going to be? I imagine you'll be more expensive than VTG. Hopefully you won't be that much more expensive. Like I believe what they charge us is kind of low. So I think there's room there, but it can't be like 300,000 dollars a year. You know what I mean? And, and I have to believe in their product. I mean, I don't like this to be better than B2 G. I want it to be worth the effort that it's going to take to move from that system to this. So anything you can do to create whatever and let me know how easy it can be to switch the system If there was some kind of export I could do from B2 G and put it into your system. If there's something that is how you're going to get a lot of people like to switch. I mean, and I would say if anybody else uses B2 G like we do. I know like there's another bit. I forgot the big construction company you're able to do that. They're probably a prime target too because B2 G is just they suck. What?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Would we, what would we need to be able to do that? I mean, I feel like part of our part of our concern with like making that pitch, we're going to replace B2 G. Is, first of all, they've got this sort of almost… government monopoly in that like people have to submit to the government through them. So that's a challenge for us. But what like you've seen roughly like kind of everything we have, at least everything we will broadly cover, what are we missing that you would need for it to be actually able to replace B2 G? I think, John froze."
+  },
+  {
+    "speaker": "Jason",
+    "text": "I thought he was just thinking intently for a second. There. I thought I froze."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "No."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "He's definitely frozen. He's."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "frozen. Do."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Chris or Latoya? Do you have any kind of thoughts on that? Like I don't use B2 G at all."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "So I can give you my thoughts where I use B2 G typically with like HPD project, esd projects and just the input more so like where we are with the participation of the goal. That's the only reason why I use them for reporting purposes, not really as a compliance monitoring but more compliance monitoring for the agency. I would say from a, I would say outside looking from an agency perspective, they just need something easy and accessible. So, B2 G has been around for a while in terms of platform of software that is able to build it for they could get a quick see of what they think that they need versus no one has been around to do it like that. So it's I think it's just familiarity. Now where the state is concerned, they didn't go with B2 G. They went with axi because I think where agencies are going, they're trying to centralize their own cycles but agencies has their own insufficiencies within themselves. So I would say where the government contracts and stuff. I don't know how you could compete with that. But what I can say is I think in terms of the work that you do here with your clients can create that reputation for you to potentially be… in the running for that in the future because things are changing and, you know, most of them used to use Salesforce. And again different people use different softwares for different things. And there was never really a centralized. Again, B2 G is more centralized than anything else. And because there isn't a lot of competitiveness in that, we just go with what we know. So now that we're in a place where what we've been doing isn't working. I think you're in a great spot to make a name for yourself in terms of you're. Just leading in terms of developers constructions, or any, whoever your clients may be. But just making a more central place where it could be used for any services, whether it's for agency or organization. I think you're in a good spot to create that reputation."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Okay. So keep doing what we're doing and make it work really well. It's kind of your."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "Basically because B2 G doesn't work, right? And everyone can, but they have to use it because who else can they use? So that's essentially what it is as you continue to see what the bottlenecks are? What are things that aren't working and making it more efficient? You can continue to make a name for yourself to basically be in that number? Okay?"
+  },
+  {
+    "speaker": "Kristine",
+    "text": "I do think you're going to eventually have to expand beyond… diverse companies, like I think you're going to have to look."
+  },
+  {
+    "speaker": "John",
+    "text": "at the."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "broader pool, right? Because I think it's a very hard sell when you only have a subsection of the market. And I know that, that's that, you know, because we don't want to multiple systems, right? So if I'm looking to find a contractor, I want to find all contractors, right? Because I might need to do that, right? You're."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "thinking sourcing is where you're talking about this? Yeah. Well."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "I mean, just a little bit of everything, right? Like when I look at my data, I compare like, you know, when I'm looking at my data just from a company perspective, I'm comparing it against our prime contracts that are not diverse, non certified firms, right? So I'm looking at all of that, right? I want to see how my data compares so that I know I'm actually being equitable to the companies, right? So I think like having the ability to broaden your scope, right? There's a few competitors on the market. You probably know, who they are. They, they're not subsections to just diverse companies. They are broad wide open, Right? And I think that, you know, because it's really, it's also very difficult to sell another platform, right? Yeah. I have to go here to do this here to do this. And now you want me to go here to do this, Right? So the more it can be like a cradle to grave, you know, supplier program, the easier it is to sell that. And I know that's really difficult for, you know, it's easy for me to say and, you know, very difficult to build out, right? But the minute you're missing a piece that's going to turn somebody off. Well, it doesn't do that. So now, I, you know, well, I'm just going to go and leave all my systems the way they are. I'm not going to have this piece."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Yeah, I mean, I think one of the things we've been talking about a lot is that there's not really any difference between sourcing MBEs and sourcing everyone else. And there's not, and for compliance like section three, all the labor stuff that's not in our initial focus, but clearly we need to do it. So, I think we're kind of already building the underlying pieces for it. It's just a question of expanding the target. Yeah. John, are you back with us?"
+  },
+  {
+    "speaker": "John",
+    "text": "Yeah. I forgot. What was You were saying? What would it take for?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "To replace BTG? What would you need us to be able to do that we haven't done yet? That we haven't built yet?"
+  },
+  {
+    "speaker": "John",
+    "text": "I would be happy to tell you that. And, you know, like I said, it would entail telling you what BTG, what is, what goes well? I mean to Chris's point first of all, like if you build, if you, if your system… if your system incorporates like talks to our systems, it's going to take, any primes whether they're you know, diverse or not. And we would need it to be that piece of it to be automated. There's just too. We're doing products that are too large… And it needs to limit any kind of manual entry that we would be doing. And the truth is this, the information exists in different systems That's why I chose scattered systems or scattered data as my first one because it's there. It just like whatever you're building should be able to pull in things that are already there Because it's not just that it makes it easier. It's more likely to be correct. It's more likely to have the data and have a holistic full view of the data. I can't tell you like the integrity of BTG has been questioned because people look at it and they're like I don't really, that doesn't look right, right? And so I would really want to make sure that the things look right because that's part of what makes people take this seriously or not. And if we don't seem to have our ducks in a row with data that's that can undermine rather than help us even though we have good intentions. So there are a lot, but I can tell you exactly what I would need to make a strong case. But I do think that I'm happy to share with you what we currently use in terms of our reporting. So you see what we would be interested in? I'm happy to share that with you. I don't care. I will share whatever can help you improve the product. Yeah."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "You should set up another call and go through that in detail."
+  },
+  {
+    "speaker": "John",
+    "text": "Yeah. I'm happy to help you in that way. I really do want you guys to get this right, Right? And… because I really think the industry needs it And frankly, it doesn't exist And you talked about costs, right? Like we spend millions of dollars on compliance consultants to do this very thing partially because, it takes too long to do and it shouldn't, but also, they make so much money on something that should not be that difficult to do. And so as far as I'm concerned, there's a very good market for this. I know some people are trying to do it. But if you really perfect this without having like, yeah, I'm happy to talk to you further about it."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "And just at like a feature parody level just from like a, there's a function that B2 G does in your organization that clear comply doesn't just doesn't do at all yet. I'm just trying to get a sense of like where we're."
+  },
+  {
+    "speaker": "John",
+    "text": "well, clear comply just tells you. I, I've just talked to the sound about clear comply. He told me we gave him some information and he told us that what clear comply found, I did it as far as I'm concerned, it tells you who is certified, no."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "I mean, but we showed you what we showed you today, like the demo today that?"
+  },
+  {
+    "speaker": "John",
+    "text": "Range."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "of features… did you have that we just like don't do well?"
+  },
+  {
+    "speaker": "John",
+    "text": "I didn't so to be honest with you, I didn't see enough and I don't know if you just didn't go over it. But like contractor level data, like one of the main things we need to be able to do is see who is, you know, who is working right now based on payments and who is like how much of their commitment they have met, how they have rewarded their sub tiers, like all that stuff like that. Then as far as I'm concerned, the metrics and like there should be more graphical representation, I think that numbers are important like it's also important to keep workforce and suppliers diff like very clearly on, in different areas… and I'll send you a snapshot of, what we use and the portfolio piece. I would tell you. Like again, we're not getting enough to do. I think that the B2 G, the main thing is like it like it's largely run here's. The, the benefit we in a perfect state, we want the primes to be reporting on the subs. It's not really happening very much in B2 G right now, but that's where we want to go. So, in terms of being able to pivot, in that sense, it's okay because we really haven't but it works beautifully in the sense that all of the prime awards which I don't see how this can translate to you, right? All the prime awards are going in there automatically change orders which happen. They're just the state of, you know, that happens automatically. And you know, the subcontractors have to be added, but that's it like the prime level like all the information, all the payments, the primes and the award changes, the primes. That is like 75. Some of the products only have that right? That's all we need. We don't have some tier information, right? Like we don't need it. Like that is huge. And so, seeing how we are performing on a project as of today in terms of payments which is not clear in B2 G payments versus awards. Like all this stuff is like you have, it says you have to figure it out in B2 G and it could be very easily rectified, which is why they like, they really have no excuse like they're not investing in their."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Right. Well, it's, that private equity money that's they stop investing in the."
+  },
+  {
+    "speaker": "John",
+    "text": "product. So you have like a very, so I'm happy to walk you through all that stuff because, I would love to pivot and I'm planting the seeds for that. So, so, yeah, and I'm happy, to spend more time… talking to you about, what is going right with it and, what definitely we need. So, yeah, one."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Other question that actually, I think one, I can't remember who one of you inspired about because you guys are doing all this interaction with communities. We have been very focused on regulatory related goals. To what degree is part of your negotiation with a community? When you're trying to build something, is there an appetite for custom goals Like something you can go to the community and say we're going to do this for you and you need the ability to track That's like really just for you. It's not something that would be platform wide."
+  },
+  {
+    "speaker": "John",
+    "text": "You mean like it's something that could help us suggest goals?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Not well. Either we could help you suggest them or just track something that's a goal that's like not a typical goal. So it might be for a given community. You're like, I don't know, we'll commit three percent of revenue from this project to the school system. Like I'm making it up, but is that ever there's never a negotiation like that with the local community?"
+  },
+  {
+    "speaker": "John",
+    "text": "That's not really something we would track but I do like the idea of like suggesting to a community what is like one of the things I want to do with our data and your better position to do. Given hopefully all the people who will do compliance in yours is like what do you typically see as far as participation on a mechanical package, in New York City, on a public product or union product? Like That kind of information like with all the data that you have, you know, it could like, obviously, you're not going to compare just to the average product because the average product we're not trying but like what's possible. And like you can set up that benchmarking?"
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Feature."
+  },
+  {
+    "speaker": "John",
+    "text": "benchmarking right? Which which you can like if you try, if you actually try on this project, given the scopes and, the distribution of the scope and, that it's a union project that all we think we can get 40 participation. And here is how like that's what we do with our roadmap. And, but we do it like from a gut level perspective at first. And then, so like I would love to See something like that. I have a lot of ideas I can overwhelm you."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Clearly."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "I enjoy that kind of thinking. Does anybody else have any questions I'm kind of through the stuff that we had planned on beforehand?"
+  },
+  {
+    "speaker": "John",
+    "text": "Go ahead."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "Chris."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "For, for the question that you just asked there's advantage into having very specific metrics around where we're operating, right? Like how many workers we have from the zip codes directly adjacent to the job site, how many trade partners we have within a radius of the job site, right? Because there's always a lot of complaints that, and rightfully so, right? We're bringing in the big guys from out of town, right? Because, they can do the work and nobody locally is getting an option, right? So to have that to report out, to the local community is really like listen, we, your neighbors like 300 of your neighbors got a job, right? Like, right? That, that would and you already have that data and maybe, we can already do that. But like at Turner, our program just isn't we have four strategic priorities, and one of them is economic development, which is, you know, MWBE stuff, but we have a workforce, we have a future builders. And then we have… what, what's the last one, future builders and community engagement, right? So the more we could again, the more you have a platform that covers everything, the easier it is to sell, right? Like a lot of companies will have more of a holistic program and to be able, to have the way to track some of that stuff is really important. And the other thing while I'm thinking about it because I'm old and I forget having some kind of way, to kind of track our subcontractor engagement in a system where we could put in notes like talk to this. There's there's nothing like that exists that lives on platform."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Like just notes on a vendor?"
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Relationship. I like this like the life cycle of this company. They, we met them at a Turner school. We pre qualified, them exist in entirety. And, I see everybody shaking their head. That is so important to the work that we do. And there's no mechanism to track that right now."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "So I want to echo what John and Christine said. I want to start with the political one first when we have political projects that basically has a lot of… elective officials influence, we have to track it. Why I have to track is most of the times especially for me where I'm at board meetings, we have to talk about the progress we have to, you know, say, and we're having me with the elective officials. So we really have, I have, we have to count them. We have to monitor them even if it's not an agency goal. It's a political goal. And they're expecting that goal and they want to know all the efforts that you did to obtain that goal. And if something goes short, they want to know why if it's great, then it's great. And then they leave you alone. But before, like even for one of my projects, before we even broke ground, we were having meetings about it town halls and all of those things. So essentially, it may not be a goal but it's the network is still tracked as if it was a goal because technically it's a goal is a community goal. And then they also may be concerned about the economic development piece where the MWBE spend as well. I have a project that they were very invested in that as well. They were invested in every pre bid, every outreach. I had to create presentations surrounding everything that I've done and report that back to the board. So it depends on the project and the political climate where it may not, it could be both an agency plus a community gold as well. And, and to mention, in terms of what he said, in terms of having a central place, one of the things, that we have an issue is that life cycle of our relationship. Like we'll know the relationship exists because we use them because that's the diversity we know. But in terms of knowing how many projects did they have? How many projects they were successfully to bid on? And, you know, it's just really there's different stats and trends that we could capture like, yeah, we reached out, we met this person that's an event. Every every new opportunity came out. We bid out to them. They never responded or they didn't bid to us. They didn't agree. It's those kind of information that brings the full circle to everything that we do also demonstrates and shows everything that we've done throughout the life cycle and also building that relationship with all right, So, is."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "That is that just information that at some, in some form you would collect or you're talking also about like the projects that sub has done for other people knowing about those."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "So it's a twofold thing. So that is technically a part of good faith efforts like you would have that, yes, in terms of the project itself. But it would be nice to be able, to see if I pull up BV contracting. I should be able to see what has BV contracted since we started bidding with them from the first, what projects they were on, what they were awarded? And whatever we should be able to see the history. It will be helpful."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "It helps us build a case too, right? So it helps us build a case with the client. If, if we're coming, if we can't like technically reach our goals, we can, if you had a system that showed us, Chris Harrison's painting was on 75 projects and she's the only painter that can be present at, right? This is, this is, she doesn't have the capacity to do it. I can't meet my goal, right? Like the, all of that stuff is extremely important in building the case. When it comes to, you know, compliance and how we approach things. I."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "mean, this is part of the reason I was asking the email question because one thing that we've looked at is like, could we, if there's a way to capture the back and forth, the reach, the reaching out to subcontractors, all of that could just automatically get pulled into the good faith effort, you know, and also this kind of CRM component. So, I'm wondering maybe there's a way to… a more controlled way, to kind of bring in some of that information or make it easy for you to bring that to send that information in because it would be great if everything just composed itself, right?"
+  },
+  {
+    "speaker": "Kristine",
+    "text": "100,100. But I mean, I know we're up against time, but like you're just really thinking about, that whole, you know, cradle to grave, the CRM, everything right? You know, it, it's out there, but it hasn't been perfected, right? It's in very infancy stages, it, but it, it's necessary. We just, it's not there and it, it's a pinch point."
+  },
+  {
+    "speaker": "LaToya",
+    "text": "Okay. Well."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Now, I feel bad that I didn't get to thank everyone else, but this, I feel like we've got a huge amount of information to work with now and hopefully in three months, you know, we'll have created some AI that just does all compliance… But."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "I."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "think we'll probably still have more questions by the time we get there. So I'm definitely looking forward to the next one and showing you what we built. Also. I'm probably going to have a lot of follow ups questions to ask to try to clarify stuff."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Yeah, you should fire away at will because I think, you know, I think you can see the excitement that we all have, right? Like, and very willing, to, you know, do whatever we can to shepherd this along because at the end of the day, it's just gonna help us do it."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Right? Like."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Not do the parts of their job that we cannot stand. Like this is the fact that I'm mirrored down in all of this, you know, ancillary stuff. 90 of my time now, yeah, it's not helping it's not, it's just not helping, right? Chris."
+  },
+  {
+    "speaker": "Jason",
+    "text": "I have one one final question for you. Yeah. What one question do you think we should be asking you that we haven't so far?"
+  },
+  {
+    "speaker": "Kristine",
+    "text": "I'd have to think about. I'd have to ponder that one. Yeah, I mean, I think like again, like I think the more you talk to us, I think the, I think the more you show us what you're building, the more asks we're gonna have, right? Because we're gonna, as you show it, we're gonna come up against like my, I do this and why can't that be something that, this can do, right? Like, we have such advances in technology, the fact that a lot of stuff is still like excel spreadsheets, right? Like there's so much out there. I couldn't give you an answer to that. I think organically we're as we kind of go through this, I think you're going to get a lot more like I wish I had this and I wish I had that, right? And because, I think when you do this every day, you know, you get mirrored down in it, but it's also like, I wish I didn't have to do this. I wish there was some magical thing that happened and it looks like you're trying to build that magical thing."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "And when you have these like inspirations of like man, I wish I didn't have to do that. If you just email me like, yeah, sloppy typos, I don't care That's the stuff that helps me kind of figure out like what's important and what's not. And usually like a lot of times like I do this with Louise and Akira on our team, they'll be like, Hey, this is annoying And I'll suddenly have an idea for how we can fix it. So the more we can get that from you, the faster we'll make something useful. Yeah, of course."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Of course, I mean, you're going to get daily, I hate my job. I hate it here. I don't really… It's just, you know, it's yeah, trying to fix, you know, from 19 two worth of, you know, not bad is really just and then, you know, and then you might get the email that says, I wish I had started saving earlier and I would be out of here by now, But, you know, so just, I mean honestly."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "Send it Really. I'm serious. Just send, you have an idea, just send it and forget about it, right? I will it."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "Will really benefit us. Send me those Chris."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Thank you. You. Yeah, definitely. Cause I, you know, I, you know, not everybody knows that we went through a whole process of like the RFP process and talk to other companies that have a lot of offerings. And, you know, we landed with tough leave not only because of like the product even realizing it was in its infancy, but because of the team, right? Like I picked it because of the team and every single time a new team member is introduced, it just solidifies that I made the right choice, right? Because you all look at things in a very good way and you're also very open to the feedback that we're providing, right? You're listening to your end user at the end of the day, right? You're not building this in a vacuum, which is really important, right? Because like some of the other products were just like, yeah, but you don't do like you're not even come on, you know? So just, you know, You're doing God's work. So continue That sounds like a great note to end the evening on. Yes, it is God's work. I love it."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "You Okay. Well, thank you very much. Thank you. We're definitely a little past time but it's super, I mean, super useful. So we'll put together a little report from the things we learned and send it out."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Awesome. And."
+  },
+  {
+    "speaker": "Jacob",
+    "text": "then probably I'll just like randomly send you questions I have so."
+  },
+  {
+    "speaker": "Hassan",
+    "text": "Love it. Well, I appreciate you. Have a great weekend. Have a happy holidays. Chris. We'll see you in 20 27. Thank you. See you guys."
+  },
+  {
+    "speaker": "Kristine",
+    "text": "Bye bye."
+  }
+]

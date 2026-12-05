@@ -35,15 +35,28 @@ def main():
         records_path = temp / 'Records.swift'
         records_path.write_text('import Foundation\n' +
             'public enum TranscriptRunArtifact {' + assembly.split('public enum TranscriptRunArtifact {', 1)[1].split('struct WorkerSpeakerEmbeddingRecord:', 1)[0])
+        store = (host / 'Jobs/TranscriptStore.swift').read_text()
+        with records_path.open('a') as records:
+            records.write('\nstruct FileStamp: Equatable {' + store.split('struct FileStamp: Equatable {', 1)[1])
         review = (host / 'UI/TranscriptReviewPresentation.swift').read_text()
         with records_path.open('a') as records:
             records.write('\npublic extension TranscriptSegment {' + review.split('public extension TranscriptSegment {', 1)[1])
         names = ['SourceEnergyPrior', 'CanonicalTranscriptValidator', 'UnknownFragmentReconciler', 'TranscriptParagraph', 'CanonicalTranscript', 'WorkerASRTranscript', 'TokenTimingReconciler',
                  'SpeakerTurnBuilder', 'TranscriptDisplayGrouper']
+        # The standalone harness compiles the necessary ScribeAppCore sources in
+        # the same module. Strip only their module imports in temporary copies.
+        sources = []
+        for name in names:
+            source = host / f'Transcript/{name}.swift'
+            copy = temp / f'{name}.swift'
+            copy.write_text(source.read_text().replace('import ScribeAppCore\n', ''))
+            sources.append(str(copy))
         executable = temp / 'replay'
         subprocess.run(['swiftc', '-O', '-module-cache-path', str(temp / 'module-cache'),
-                        *[str(host / f'Transcript/{n}.swift') for n in names],
+                        *sources,
                         str(root / 'Scribe/App/Sources/ScribeAppCore/SourceEnergyTimeline.swift'),
+                        str(root / 'Scribe/App/Sources/ScribeAppCore/JSONValue.swift'),
+                        str(root / 'Scribe/App/Sources/ScribeAppCore/ScribeJSONEncoder.swift'),
                         str(mapping_path), str(bundle_path), str(records_path), str(root / 'Tools/DiarizationAnalysis/Replay.swift'),
                         '-o', str(executable)], check=True,
                        env={**os.environ, 'TMPDIR': str(temp)})

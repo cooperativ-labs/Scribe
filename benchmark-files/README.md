@@ -1,105 +1,63 @@
-# Benchmark files
+# Benchmark inputs
 
-Reusable scripts and corpus metadata for local diarization and ASR benchmarking.
-Meeting references and snapshots are private local inputs and are not tracked.
-Set `SCRIBE_BENCHMARK_DATA_DIR` to a private directory containing `references/`
-and `runs/`; corpus-v1 paths are resolved relative to it.
+The current benchmark is the Q4 2026 Tough Leaf meeting. `q4-2026/source.m4a`
+(62,132,807 bytes) and `q4-2026/reference.txt` are the supplied recording and
+transcript. `reference.json` preserves the transcript's speaker turns as text
+rows for the existing evaluation tools. The original transcript includes turn
+start times but no end times; the JSON intentionally omits timing rather than
+inventing turn boundaries. The transcript is a machine reference, not a
+human-adjudicated ground truth. Its turn boundaries are only a proxy for ideal
+reading paragraphs. The audio and transcript are intentionally tracked as
+requested; run artifacts and results remain local.
 
-| Recording | Speakers | Length | Private references | Private snapshot |
-|---|---:|---:|---|---|
-| `cab` | 9 | 1 h 57 m | `references/cab/` | `runs/cab/meeting--cecb678e…/runs/C465C5EC…` |
-| `latest` | 2 | — | `references/latest/` | `runs/latest/meeting--68b03b5a…/runs/487F2364…` |
+## Prepare a saved Scribe run
 
-The private reference JSON files were removed from Git in commit `3b68e68`
-alongside an unrelated feature. Recover the exact prior copies into private
-storage (never the repository) with, for example:
+The corpus pins the saved Scribe run `FD0F622E-A0AE-4682-907F-480808272655`.
+Set a private data directory outside the checkout, then supply that run from the
+original meeting archive. The setup checks its canonical transcript hash, copies
+only replay inputs, links the repository audio and recreates a 16 kHz mono WAV
+with ffmpeg. It refuses to overwrite a previous setup.
 
 ```sh
 export SCRIBE_BENCHMARK_DATA_DIR="$HOME/Library/Application Support/Scribe/BenchmarkInputs"
-mkdir -p "$SCRIBE_BENCHMARK_DATA_DIR/references/cab" "$SCRIBE_BENCHMARK_DATA_DIR/references/latest"
-git show '3b68e68^:benchmark-files/CAB/BENCHMARK CALL - Transcrpt segments.json' > "$SCRIBE_BENCHMARK_DATA_DIR/references/cab/BENCHMARK CALL - Transcrpt segments.json"
-git show '3b68e68^:benchmark-files/CAB/BENCHMARK CALL - Paragraphs.json' > "$SCRIBE_BENCHMARK_DATA_DIR/references/cab/BENCHMARK CALL - Paragraphs.json"
-git show '3b68e68^:benchmark-files/Jake <> Neah/GroundTruth - Segements.json' > "$SCRIBE_BENCHMARK_DATA_DIR/references/latest/GroundTruth - Segements.json"
-git show '3b68e68^:benchmark-files/Jake <> Neah/GroundTruth - paragraph.json' > "$SCRIBE_BENCHMARK_DATA_DIR/references/latest/GroundTruth - paragraph.json"
+benchmark-files/scripts/setup-q4-2026.sh "$HOME/Meeting Transcripts/meeting--recorder-72ab0cce-ffb3-4415-b543-965d3b16d6b8/runs/FD0F622E-A0AE-4682-907F-480808272655"
 ```
 
-Place each frozen run at the path shown in the table. To recover a run from an
-older meeting archive, follow the snapshot restoration instructions below and
-copy it into `runs/cab/` or `runs/latest/` with the full path above. The corpus
-checks canonical transcript and reference hashes, so edited or reprocessed
-inputs fail validation.
+A different saved run must have its canonical hash and path deliberately updated
+in `Tools/DiarizationAnalysis/experiments/corpus-v1.json` and the setup and
+scoring scripts; do not silently compare it as the pinned baseline. Keep raw
+runs, outputs and voice embeddings private.
 
-## Scoring
+## Score and compare
 
 ```sh
-benchmark-files/scripts/score.sh cab                            # saved VBx baseline
-benchmark-files/scripts/score.sh cab /path/to/candidate.json     # another diarizer
+benchmark-files/scripts/score.sh q4-2026
+benchmark-files/scripts/score.sh q4-2026 /path/to/candidate-diarization.json
 ```
 
-`score.sh` requires `SCRIBE_BENCHMARK_DATA_DIR` and keeps the snapshot's ASR
-`transcript.json` fixed, so only the diarizer changes. It runs `wder.py` in
-canonical and effective label modes and writes transcript-free JSON to
-`$SCRIBE_BENCHMARK_DATA_DIR/results/cab/`. `replay.py` gives `swiftc` a valid
-temporary directory even when the caller inherited a stale session `TMPDIR`.
-
-VBx baseline, FluidAudio 0.15.7, scored 2026-09-24:
-
-| Labels | WDER | Wrong speaker | Unknown |
-|---|---:|---:|---:|
-| Canonical | 4.685% | 0.513% | 4.172% |
-| Effective | 1.888% | 0.585% | 1.303% |
-
-Both rows cover 19,488 scored words. Diarization took 65.8 s for 7,021 s of audio
-(about 107× real time). Details are in
-`docs/investigations/diarization-1049-nemotron3.md`.
-
-## Candidate engines that emit RTTM
-
-`scripts/rttm_to_diarization.py` converts RTTM into the worker's
-`diarization.json`. It names speakers `speaker_N` by first appearance, derives
-`overlapsAnotherSpeaker`, and records `engine.runtimeRevision`. RTTM has no
-quality scores, so every interval gets `qualityScore: 1`.
-
-A round trip of VBx's own intervals (worker JSON → RTTM → converter) scores
-canonical 4.680% instead of 4.685%, a 1-word difference from quality scores, and
-identical effective scores. Treat differences under about 0.01 pp as noise.
-
-Nemotron 3, once a FluidAudio release contains PR #952:
+This replays production host logic and reports canonical and effective speaker
+agreement on exact lexical matches. It uses the saved ASR output, so comparisons
+isolate diarization. Outputs are under `$SCRIBE_BENCHMARK_DATA_DIR/results/`.
+The quality pipeline also measures lexical coverage, speaker attribution,
+reading paragraph counts and paragraph boundary agreement:
 
 ```sh
-REC="$SCRIBE_BENCHMARK_DATA_DIR/runs/cab/meeting--cecb678e89d2e0bc89c9687e1c980d5b/runs/C465C5EC-6EFF-4C43-A472-2EB2367BFA78"
-fluidaudiocli nemotron3-diarize "$REC/prepared.wav" --variant offline --output "$SCRIBE_BENCHMARK_DATA_DIR/results/cab/nemotron3-offline.rttm"
-benchmark-files/scripts/rttm_to_diarization.py "$SCRIBE_BENCHMARK_DATA_DIR/results/cab/nemotron3-offline.rttm" \
-  --output "$SCRIBE_BENCHMARK_DATA_DIR/results/cab/nemotron3-offline.json" \
-  --runtime "FluidAudio <tag> nemotron3 offline" --revision <fluidaudio-sha> --source-duration 7021.027
-benchmark-files/scripts/score.sh cab "$SCRIBE_BENCHMARK_DATA_DIR/results/cab/nemotron3-offline.json"
+python3 Tools/DiarizationAnalysis/quality.py freeze \
+  --corpus Tools/DiarizationAnalysis/experiments/corpus-v1.json \
+  --bundle "$SCRIBE_BENCHMARK_DATA_DIR/q4-baseline" \
+  --models "$HOME/Library/Application Support/Scribe/Models" \
+  --output "$SCRIBE_BENCHMARK_DATA_DIR/q4-quality.json"
 ```
 
-## Restoring or adding a snapshot
+For `quality.py compare` or `verify`, pass `--lock "$SCRIBE_BENCHMARK_DATA_DIR/q4-quality.json"`; the default lock belongs to the historical corpus.
 
-The app removes the prepared WAV from completed runs once it verifies the
-retained source. Keep frozen benchmark snapshots in this directory. For new
-diagnostic captures that need the exact prepared WAV, run the worker directly
-with a private output directory as described in the
-[worker protocol](../Workers/TranscriptionWorker/PROTOCOL.md).
+See [local diarization evaluation](../Tools/DiarizationAnalysis/README.md) for
+candidate comparisons, fresh inference, and measurement limitations. Lexical
+coverage is not word error rate; speaker agreement is not time-weighted DER.
+The pinned saved run predates current host logic: saved and reconstructed words
+can differ. The quality report records that drift and freezes current replay, so
+interpret comparisons against that replay. The recreated WAV is for new inference,
+not a byte-identical copy of the deleted original prepared audio.
 
-The former `CAB/snapshot-manifest.json` can be recovered from the parent of
-commit `3b68e68`. To restore
-from an older app run that still has the WAV, use APFS clones (`cp -c`) and verify
-the hashes:
-
-```sh
-MEETINGS=${SCRIBE_MEETINGS_DIR:-"$HOME/Meeting Transcripts"}
-M="$MEETINGS/meeting--cecb678e89d2e0bc89c9687e1c980d5b"
-D="$SCRIBE_BENCHMARK_DATA_DIR/runs/cab/meeting--cecb678e89d2e0bc89c9687e1c980d5b"
-mkdir -p "$D/runs/C465C5EC-6EFF-4C43-A472-2EB2367BFA78"
-cp -c "$M/source.mp4" "$M/import.json" "$D/"
-cp -c "$M"/runs/C465C5EC-6EFF-4C43-A472-2EB2367BFA78/{canonical-transcript,diarization,job,prepare,transcript,words,speaker-recognition}.json \
-      "$M/runs/C465C5EC-6EFF-4C43-A472-2EB2367BFA78/prepared.wav" "$D/runs/C465C5EC-6EFF-4C43-A472-2EB2367BFA78/"
-```
-
-`embeddings.json` (voiceprints) is left out on purpose because replay does not
-need it. For a new recording, keep references under
-`$SCRIBE_BENCHMARK_DATA_DIR/references/<name>/` and the snapshot under
-`$SCRIBE_BENCHMARK_DATA_DIR/runs/<name>/meeting--<id>/`. Then add a
-`corpus-v1.json` entry (and a `score.sh` case when scoring through that wrapper).
+The old CAB and latest corpora and their historical reports are not the current
+benchmark; prior published findings describe their original inputs.

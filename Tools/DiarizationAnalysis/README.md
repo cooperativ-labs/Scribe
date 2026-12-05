@@ -4,9 +4,10 @@
 
 Requirements: macOS, Swift/Xcode, Python 3, installed Scribe models. Excerpt generation also uses `ffmpeg`. Model download/build access is separate from inference: all meeting audio stays local. Keep raw outputs, transcripts, clips and embeddings in a private directory outside tracked source.
 
-Benchmark references and frozen runs are private inputs. Set
-`SCRIBE_BENCHMARK_DATA_DIR` to their local root and recover the references and
-place the runs as described in [benchmark input setup](../../benchmark-files/README.md).
+The current Q4 2026 benchmark audio and reference are in the repository. Set
+`SCRIBE_BENCHMARK_DATA_DIR` for private saved runs and results, and prepare the
+pinned run as described in [benchmark input setup](../../benchmark-files/README.md).
+Historical examples below describe earlier investigations and their inputs.
 
 ## Build and pin before running
 

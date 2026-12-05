@@ -2,8 +2,8 @@
 # Score one diarization hypothesis against a benchmark recording's timestamped
 # reference, with canonical and effective (reconciled) labels.
 #
-#   benchmark-files/scripts/score.sh cab                          # saved VBx baseline
-#   benchmark-files/scripts/score.sh cab path/to/diarization.json # candidate engine
+#   benchmark-files/scripts/score.sh q4-2026                          # saved VBx baseline
+#   benchmark-files/scripts/score.sh q4-2026 path/to/diarization.json # candidate engine
 #
 # ASR words stay fixed (the snapshot's transcript.json), so only the diarizer
 # changes. Outputs are transcript-free JSON under benchmark-files/<rec>/results/.
@@ -12,15 +12,15 @@ set -euo pipefail
 ROOT=${0:A:h:h:h}
 RECORDING=${1:?usage: score.sh <recording-id> [diarization.json]}
 case $RECORDING in
-  cab)
+  q4-2026)
     DATA=${SCRIBE_BENCHMARK_DATA_DIR:?Set SCRIBE_BENCHMARK_DATA_DIR to your private benchmark input directory}
-    RUN="$DATA/runs/cab/meeting--cecb678e89d2e0bc89c9687e1c980d5b/runs/C465C5EC-6EFF-4C43-A472-2EB2367BFA78"
-    REF="$DATA/references/cab/BENCHMARK CALL - Transcrpt segments.json"
-    OUT="$DATA/results/cab" ;;
+    RUN="$DATA/runs/q4-2026/meeting--q4-2026/runs/FD0F622E-A0AE-4682-907F-480808272655"
+    REF="$ROOT/benchmark-files/q4-2026/reference.json"
+    OUT="$DATA/results/q4-2026" ;;
   *) print -u2 "Unknown recording: $RECORDING"; exit 2 ;;
 esac
 [[ -f $RUN/prepared.wav ]] || { print -u2 "Snapshot missing: $RUN (see benchmark-files/README.md)"; exit 1; }
-[[ -f $REF ]] || { print -u2 "Private reference missing: $REF (see benchmark-files/README.md for recovery instructions)"; exit 1; }
+[[ -f $REF ]] || { print -u2 "Reference missing: $REF (see benchmark-files/README.md for recovery instructions)"; exit 1; }
 DIARIZATION=${2:-$RUN/diarization.json}
 LABEL=${3:-${${DIARIZATION:t}:r}}
 
