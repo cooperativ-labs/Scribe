@@ -52,12 +52,68 @@ final class PastedTranscriptImportTests: XCTestCase {
         try CanonicalTranscriptValidator.validate(transcript)
     }
 
+    @MainActor
+    func testGongBenchmarkExportPersistsAndReloadsAllTurns() throws {
+        struct ReferenceTurn: Decodable {
+            let speaker: String
+            let text: String
+        }
+
+        var checkout = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { checkout.deleteLastPathComponent() }
+        let benchmark = checkout.appending(path: "benchmark-files/q4-2026")
+        let text = try String(contentsOf: benchmark.appending(path: "reference.txt"), encoding: .utf8)
+        let reference = try JSONDecoder().decode(
+            [ReferenceTurn].self, from: Data(contentsOf: benchmark.appending(path: "reference.json"))
+        )
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = TranscriptStore(storeDirectoryURL: root)
+        let model = TranscriptViewModel(files: [], playback: ImportPlaybackStub(),
+                                        pastedTranscriptImporter: StoredPastedTranscriptImporter(store: store))
+        try model.importPastedTranscript(text, format: .gong, title: "Benchmark")
+
+        let imported = try XCTUnwrap(model.selectedFile)
+        let transcript = try XCTUnwrap(imported.transcript)
+        XCTAssertEqual(transcript.segments.map(\.speakerLabel), reference.map(\.speaker))
+        XCTAssertEqual(transcript.segments.map(\.text), reference.map(\.text))
+        XCTAssertEqual(transcript.segments.first?.startMs, 0)
+        XCTAssertEqual(transcript.segments.last?.startMs, 7_609_000)
+        XCTAssertEqual(transcript.source.filename, "Gong transcript.txt")
+        XCTAssertEqual(transcript.processingOptions["import_format"], .string("gong"))
+        XCTAssertFalse(imported.hasAudio)
+        XCTAssertEqual(TranscriptStore(storeDirectoryURL: root).latestRunPerSource().map(TranscriptReviewFile.init), [imported])
+
+        let run = try XCTUnwrap(store.runs().first)
+        XCTAssertEqual(run.job.request.modelProfileID, "import:gong")
+        let original = run.runDirectoryURL.deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "imported-gong.txt")
+        XCTAssertEqual(try Data(contentsOf: original), Data(text.utf8))
+        for format in TranscriptExportFormat.allCases {
+            XCTAssertFalse(try TranscriptExporter.export(transcript, as: format).isEmpty)
+        }
+    }
+
+    func testGongTurnsWithoutPreamblePreserveWrappedTextAndSimultaneousStarts() throws {
+        let text = "\u{FEFF}0:07 | Zoë\r\nFirst line.\r\nTranscript\r\n0:07 | 李\r\nSecond turn."
+        let transcript = try PastedTranscriptParser.parse(text, format: .gong, title: "Meeting")
+        XCTAssertEqual(transcript.segments.map(\.text), ["First line.\nTranscript", "Second turn."])
+        XCTAssertEqual(transcript.segments.map(\.speakerLabel), ["Zoë", "李"])
+        XCTAssertEqual(transcript.segments.map(\.startMs), [7_000, 7_000])
+        XCTAssertEqual(transcript.segments.map(\.endMs), [7_001, 8_000])
+        XCTAssertEqual(transcript.warnings.first?.code, "import_estimated_timing")
+    }
+
     func testInvalidInputIsRejectedWithoutWritingPartialMeetings() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let importer = StoredPastedTranscriptImporter(store: TranscriptStore(storeDirectoryURL: root))
         for text in ["", "Just text", "A (01:60): Invalid", "A (02:00): First\nB (01:00): Earlier", "A (00:00):", "A (00:00): First\nB (bad): Lost"] {
             XCTAssertThrowsError(try importer.importTranscript(text, format: .fireflies, title: "Meeting"), text)
+        }
+        for text in ["Participants\nTranscript", "0:00 |\nMissing name", "0:00 | A", "0:60 | A\nBad time",
+                     "0:02 | A\nFirst\n0:01 | B\nEarlier", "0:00 | A\nFirst\n0:ab | B\nBroken"] {
+            XCTAssertThrowsError(try importer.importTranscript(text, format: .gong, title: "Meeting"), text)
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
     }

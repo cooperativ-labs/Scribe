@@ -19,7 +19,8 @@ struct TranscriptImportSheet: View {
                 }
             }
             .pickerStyle(.menu)
-            Text("Paste turns in the format: Speaker (01:35): Text. You can also use HH:MM:SS timestamps.")
+            .onChange(of: format) { error = nil }
+            Text(format.pasteInstructions)
                 .font(.callout).foregroundStyle(.secondary)
             TextEditor(text: $text)
                 .font(.body.monospaced())

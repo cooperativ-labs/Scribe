@@ -6,10 +6,17 @@ Transcript import, canonical transcript model, export, and the review UI
 ## Paste a transcript
 
 In the Transcripts window, choose **+ → Paste Transcript…**, enter a title,
-select **Fireflies** in the import format menu, and paste turns such as
-`Mary Laut (01:35): Waiting.`. Timestamps may use `MM:SS` or `HH:MM:SS`;
-wrapped text stays with its speaker. Invalid or decreasing timestamps are
-reported before anything is saved.
+and select the format that matches the text you paste.
+
+- **Fireflies** puts the speaker, timestamp, and text on one line, as in
+  `Mary Laut (01:35): Waiting.`.
+- **Gong** puts the timestamp and speaker on a header line, as in
+  `1:35 | Mary Laut`, with the spoken text starting on the next line.
+  You can paste the full text export, including the meeting details above
+  the `Transcript` heading, or just paste the speaker turns.
+
+Timestamps may include hours. Wrapped text stays with its speaker.
+Invalid or decreasing timestamps are reported before anything is saved.
 
 Import adds a completed transcript to the durable library and selects it.
 It supports the usual editing, TXT, Scribe JSON, Knowledgebase JSON, SRT, and
@@ -18,7 +25,7 @@ does not infer identities from the spoken text. No audio or word timings are
 imported. Turn end times use the next turn start (at least one millisecond),
 and the last turn is assigned one second. The transcript retains a warning
 that end times and duration are estimated. The original paste is kept beside
-the saved run as `imported-fireflies.txt`.
+the saved run as `imported-fireflies.txt` or `imported-gong.txt`.
 
 ## Meeting drafts
 
