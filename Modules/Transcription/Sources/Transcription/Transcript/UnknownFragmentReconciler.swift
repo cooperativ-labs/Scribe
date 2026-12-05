@@ -109,6 +109,11 @@ public struct UnknownFragmentReconciler: Sendable {
         fileManager: FileManager = .default
     ) -> CanonicalTranscript? {
         guard let transcript else { return nil }
+        // Assembly has already applied the per-word voice gate. A legacy repair
+        // pass here would assign the deliberately rejected words again.
+        if transcript.processingOptions["meeting_attribution_policy"] == .string(MeetingAttributionPolicy.profileID) {
+            return transcript
+        }
         // Only a turn with no speaker, inference or manual choice can change.
         // Without one there is nothing to decide, and the diarization and the
         // energy timeline (several megabytes per meeting) are not read.

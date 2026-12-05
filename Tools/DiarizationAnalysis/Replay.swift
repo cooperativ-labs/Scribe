@@ -6,7 +6,17 @@ struct Replay {
     static func main() throws {
         let joinApostrophes = CommandLine.arguments.contains("--intraword-apostrophes")
         let sentenceTurns = CommandLine.arguments.contains("--sentence-turns")
-        let args = CommandLine.arguments.filter { $0 != "--intraword-apostrophes" && $0 != "--sentence-turns" }
+        let minimumWordsPrefix = "--paragraph-minimum-words="
+        var paragraphPolicy = sentenceTurns ? TranscriptParagraphGrouper.Configuration.sentenceTurns : .init()
+        paragraphPolicy.reserveNextSentence = CommandLine.arguments.contains("--reserve-next-sentence")
+        if let option = CommandLine.arguments.first(where: { $0.hasPrefix(minimumWordsPrefix) }) {
+            guard !sentenceTurns, let count = Int(option.dropFirst(minimumWordsPrefix.count)),
+                  (1...paragraphPolicy.maximumWordCount).contains(count) else {
+                throw NSError(domain: "Invalid reading paragraph minimum", code: 1)
+            }
+            paragraphPolicy.minimumWordCount = count
+        }
+        let args = CommandLine.arguments.filter { $0 != "--intraword-apostrophes" && $0 != "--sentence-turns" && $0 != "--reserve-next-sentence" && !$0.hasPrefix(minimumWordsPrefix) }
         let run = URL(fileURLWithPath: args[1])
         let prepared = try JSONSerialization.jsonObject(with: Data(contentsOf: run.appendingPathComponent("prepare.json"))) as! [String: Any]
         let canonical = try JSONSerialization.jsonObject(with: Data(contentsOf: run.appendingPathComponent("canonical-transcript.json"))) as! [String: Any]
@@ -54,15 +64,28 @@ struct Replay {
         let minimumAgreement = args.count > 5 ? Double(args[5])! : 0.95
         precondition((0...1).contains(minimumAgreement))
         let prior = energy.flatMap { SourceEnergyPrior(timeline: $0, intervals: intervals, minimumAgreement: minimumAgreement) }
-        let reconciled = UnknownFragmentReconciler().reconcile(
+        var reconciled = UnknownFragmentReconciler().reconcile(
             segments: result.segments, speakers: result.speakers, intervals: intervals, sourceEnergyPrior: prior
         ).map { prior?.confidenceAdjusted($0) ?? $0 }
+        var assignments = result.wordAssignments
+        var canonicalRows = result.segments
+        if document["controlIntervals"] != nil {
+            let record = try JSONDecoder().decode(DiarizationRecord.self, from: JSONSerialization.data(withJSONObject: document))
+            let gated = try ShortTurnVoiceGate.apply(record: record, sourceDurationMs: source["duration_ms"] as! Int,
+                words: words, builder: SpeakerTurnBuilder(), build: result, rows: reconciled, energy: energy)
+            reconciled = gated.segments
+            canonicalRows = gated.segments
+            assignments = gated.assignments
+            if !sentenceTurns && !CommandLine.arguments.contains(where: { $0.hasPrefix(minimumWordsPrefix) }) {
+                paragraphPolicy = .shortTurns
+            }
+        }
         let effectiveBySegment = Dictionary(uniqueKeysWithValues: reconciled.map { ($0.id, $0.effectiveSpeakerID) })
-        let paragraphs = TranscriptParagraphGrouper(configuration: sentenceTurns ? .sentenceTurns : .init()).paragraphs(from: reconciled)
+        let paragraphs = TranscriptParagraphGrouper(configuration: paragraphPolicy).paragraphs(from: reconciled)
         let encoder = JSONEncoder()
-        let segments = try JSONSerialization.jsonObject(with: encoder.encode(result.segments))
+        let segments = try JSONSerialization.jsonObject(with: encoder.encode(canonicalRows))
         let reconciledJSON = try JSONSerialization.jsonObject(with: encoder.encode(reconciled))
-        let wordIDsBySegment = Dictionary(grouping: result.wordAssignments, by: \.segmentID).mapValues { $0.map(\.wordID) }
+        let wordIDsBySegment = Dictionary(grouping: assignments, by: \.segmentID).mapValues { $0.map(\.wordID) }
         func row(_ p: TranscriptParagraph) -> [String: Any] {
             ["word_count": p.words?.count ?? p.text.split(whereSeparator: \.isWhitespace).count,
              "words": (p.words ?? []).map { ["text": $0.text, "start_ms": $0.startMs, "end_ms": $0.endMs] },
@@ -73,8 +96,8 @@ struct Replay {
             ["id": w.id, "text": w.text, "startMs": w.startMs as Any? ?? NSNull(),
              "endMs": w.endMs as Any? ?? NSNull(), "enclosingStartMs": w.enclosingStartMs,
              "enclosingEndMs": w.enclosingEndMs]
-        }, "reconciled_segments": reconciledJSON, "labels": result.wordAssignments.map { $0.speakerID as Any? ?? NSNull() }, "segments": segments,
-            "effective_labels": result.wordAssignments.map { (effectiveBySegment[$0.segmentID] ?? nil) as Any? ?? NSNull() },
+        }, "reconciled_segments": reconciledJSON, "labels": assignments.map { $0.speakerID as Any? ?? NSNull() }, "segments": segments,
+            "effective_labels": assignments.map { (effectiveBySegment[$0.segmentID] ?? nil) as Any? ?? NSNull() },
             "display_paragraphs": paragraphs.map(row),
             "display_asides": paragraphs.flatMap(\.asides).map {
                 ["word_count": $0.words?.count ?? $0.text.split(whereSeparator: \.isWhitespace).count,

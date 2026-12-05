@@ -89,7 +89,9 @@ struct DiarizationRecord: Codable, Sendable {
         }
     }
 
-    let intervals: [Interval]
+    var controlIntervals: [Interval]? = nil
+    var voiceWindows: [SpeakerMarginWindow]? = nil
+    var intervals: [Interval]
     let sourceDurationSeconds: TimeInterval
     /// Optional for backward compatibility with runs created before clustering
     /// diagnostics were added.
@@ -283,12 +285,14 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
         let energy = job.request.microphoneSpeakerPrior == true
             ? (try? JSONDecoder().decode(SourceEnergyTimeline.self, from: Data(contentsOf: energyURL))) : nil
         let sourcePrior = energy.flatMap { SourceEnergyPrior(timeline: $0, intervals: acousticIntervals) }
-        let reconciledSegments = UnknownFragmentReconciler().reconcile(
+        var reconciledSegments = UnknownFragmentReconciler().reconcile(
             segments: build.segments,
             speakers: build.speakers,
             intervals: acousticIntervals,
             sourceEnergyPrior: sourcePrior
         ).map { sourcePrior?.confidenceAdjusted($0) ?? $0 }
+        reconciledSegments = try ShortTurnVoiceGate.apply(record: diarization, sourceDurationMs: sourceDurationMs,
+            words: words, builder: turnBuilder, build: build, rows: reconciledSegments, energy: energy).segments
         for diagnostic in build.diagnostics {
             guard case let .untranscribedSpeech(startMs, endMs) = diagnostic else { continue }
             warnings.append(TranscriptWarning(
@@ -349,6 +353,11 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
                 ]
             }()),
         ]
+        if diarization.controlIntervals != nil {
+            processingOptions["meeting_attribution_policy"] = .string(MeetingAttributionPolicy.profileID)
+            processingOptions["diarization_output_floor_seconds"] = .number(MeetingAttributionPolicy.outputFloorSeconds)
+            processingOptions["short_turn_minimum_voice_margin"] = .number(MeetingAttributionPolicy.minimumVoiceMargin)
+        }
         if let vocabulary = job.vocabularySnapshot {
             processingOptions["vocabulary_revision"] = vocabulary.revision.map(JSONValue.string) ?? .null
             processingOptions["vocabulary_snapshot"] = .string("vocabulary.json")

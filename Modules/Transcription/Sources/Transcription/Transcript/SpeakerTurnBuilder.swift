@@ -173,7 +173,8 @@ public struct SpeakerTurnBuilder: Sendable {
         let diagnostics = untranscribedSpeech.map {
             SpeakerTurnDiagnostic.untranscribedSpeech(startMs: $0.startMs, endMs: $0.endMs)
         }
-        return SpeakerTurnBuildResult(speakers: speakers, segments: segments, diagnostics: diagnostics, wordAssignments: assignments)
+        return SpeakerTurnBuildResult(speakers: speakers, segments: segments, diagnostics: diagnostics, wordAssignments: assignments,
+                                      diarizerIDs: Dictionary(uniqueKeysWithValues: canonicalSpeakerIDs.map { ($0.value, $0.key) }))
     }
 
     private func validateConfiguration() throws {
@@ -392,7 +393,7 @@ public struct SpeakerTurnBuilder: Sendable {
                 speakerLabel: attributions[0].nearestDistanceMs == nil ? speakerLabel : "Unknown speaker",
                 startMs: startMs,
                 endMs: endMs,
-                text: join(attributions.map { $0.word.word.text }),
+                text: SpeakerTurnBuilder.join(attributions.map { $0.word.word.text }),
                 overlap: attributions.contains(where: \.overlap),
                 timingQuality: hasOnlyPreciseWordTimings ? .asrWord : .segmentOnly,
                 speakerConfidence: attributions.map(\.confidence).min(),
@@ -407,14 +408,15 @@ public struct SpeakerTurnBuilder: Sendable {
             )
         }
 
-        private func join(_ words: [String]) -> String {
-            words.reduce("") { partial, word in
-                guard !partial.isEmpty else { return word }
-                let startsWithClosingPunctuation = word.unicodeScalars.first.map {
-                    CharacterSet(charactersIn: ".,;:!?)]}").contains($0)
-                } ?? false
-                return partial + (startsWithClosingPunctuation ? "" : " ") + word
-            }
+    }
+
+    static func join(_ words: [String]) -> String {
+        words.reduce("") { partial, word in
+            guard !partial.isEmpty else { return word }
+            let startsWithClosingPunctuation = word.unicodeScalars.first.map {
+                CharacterSet(charactersIn: ".,;:!?)]}").contains($0)
+            } ?? false
+            return partial + (startsWithClosingPunctuation ? "" : " ") + word
         }
     }
 
@@ -477,6 +479,7 @@ public struct SpeakerTurnBuildResult: Sendable, Equatable {
     public let diagnostics: [SpeakerTurnDiagnostic]
     /// Traceability for the construction stage; every recognized input word is represented once.
     public let wordAssignments: [SpeakerTurnWordAssignment]
+    var diarizerIDs: [String: String] = [:]
 }
 
 public struct SpeakerTurnWordAssignment: Sendable, Equatable {

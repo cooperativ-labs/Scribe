@@ -1,0 +1,25 @@
+import Foundation
+
+/// A new profile changes the import fingerprint and keeps earlier runs replayable.
+public enum MeetingAttributionPolicy {
+    public static let profileID = "parakeet-v3-short-turn-voice-v1"
+    public static let legacyProfileID = "parakeet-v3-offline-diarization-v2"
+    public static func selectedProfile(legacy: String = legacyProfileID) -> String {
+        UserDefaults.standard.bool(forKey: "ScribeUseLegacyMeetingPipeline") ? legacy : profileID
+    }
+    public static let outputFloorSeconds = 0.75
+    public static let minimumVoiceMargin = 0.20
+}
+
+/// Per-track cosine advantages only. Raw acoustic vectors stay inside the worker.
+public struct SpeakerMarginWindow: Codable, Sendable {
+    public let startSeconds: Double
+    public let endSeconds: Double
+    public let margins: [String: Double]
+
+    public init(startSeconds: Double, endSeconds: Double, margins: [String: Double]) {
+        self.startSeconds = startSeconds
+        self.endSeconds = endSeconds
+        self.margins = margins
+    }
+}

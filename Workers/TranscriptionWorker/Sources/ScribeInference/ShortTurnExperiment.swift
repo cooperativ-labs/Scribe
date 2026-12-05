@@ -1,7 +1,7 @@
 import FluidAudio
 import Foundation
 
-/// Explicit benchmark surface. The production diarize(fileURL:) path is unchanged.
+/// Shared short-turn reconstruction for meeting transcription and benchmark sweeps.
 /// Audited against FluidAudio 21493f8: cluster(_:) does not use the embedding
 /// duration outside reconstruction when zeroVoteReembed is disabled.
 extension OfflineDiarizationAdapter {
@@ -34,7 +34,7 @@ extension OfflineDiarizationAdapter {
     /// Runs model inference once, then serial clustering/reconstruction for each floor.
     /// Call on separate adapters for embedding floors 1.0 and 0.5; do not reuse a
     /// prepared value across those two experiments.
-    public func shortTurnVariants(fileURL: URL, outputFloors: [Double]) async throws -> [ShortTurnVariant] {
+    public func shortTurnVariants(fileURL: URL, outputFloors: [Double], verifyChunkIdentity: Bool = true) async throws -> [ShortTurnVariant] {
         let preparation = try makeDiarizerConfiguration()
         guard configuration.minimumEmbeddingDurationSeconds.isFinite,
               configuration.minimumEmbeddingDurationSeconds >= 0 else {
@@ -66,11 +66,13 @@ extension OfflineDiarizationAdapter {
             manager.initialize(models: models)
             let raw = try manager.cluster(prepared)
             guard let chunks = raw.chunkEmbeddings, !chunks.isEmpty else { throw Error.noEmbeddings }
-            let encoded = try encoder.encode(chunks)
-            if let clusterControl, clusterControl != encoded {
-                throw Error.invalidConfiguration("Output-floor experiment changed chunk embeddings or cluster assignments")
+            if verifyChunkIdentity {
+                let encoded = try encoder.encode(chunks)
+                if let clusterControl, clusterControl != encoded {
+                    throw Error.invalidConfiguration("Output-floor experiment changed chunk embeddings or cluster assignments")
+                }
+                clusterControl = encoded
             }
-            clusterControl = encoded
             let result = try makeResult(raw, sourceDuration: duration, diarizerConfiguration: preparation)
             // Match makeResult's chronological renaming, including database-only IDs.
             var rawIDs: [String] = []

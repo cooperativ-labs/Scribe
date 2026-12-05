@@ -1,11 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { get } from 'node:http';
+import { Readable } from 'node:stream';
 import { promisify } from 'node:util';
 import { readFile, readdir, access, writeFile, mkdir, stat, constants } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { fixture } from './fixture.js';
+import { startRelay } from './relay-fixture.js';
+import packageInfo from '../package.json' with { type: 'json' };
 import Ajv2020 from 'ajv/dist/2020.js';
 import { PLUGIN_SCHEMA, directoryListing, validateChatGPTPackage, writeChatGPTPackage } from '../scripts/chatgpt-package.js';
 const exec = promisify(execFile);
@@ -36,7 +41,7 @@ test('one portable ChatGPT package and marketplace serve every owner through the
   assert.equal(ui.termsOfServiceURL, 'https://relay.example/terms'); assert.equal(ui.supportURL, 'https://relay.example/support');
   assert.equal(ui.websiteURL, 'https://relay.example/');
   // The directory submission archive holds exactly the plugin, at its root.
-  const { stdout } = await exec('unzip', ['-Z1', path.join(root, 'submission/scribe-0.1.0.zip')]);
+  const { stdout } = await exec('unzip', ['-Z1', path.join(root, `submission/scribe-${packageInfo.version}.zip`)]);
   assert.deepEqual(stdout.trim().split('\n').sort(), ['assets/icon.png', 'assets/logo.png', 'mcp.json', 'plugin.json', 'skills/scribe-transcripts/SKILL.md']);
   // Nothing per user or per account: no registered app mapping, no credentials, one shared endpoint.
   assert.equal(plugin.extensions['com.openai'].apps, undefined);
@@ -45,7 +50,7 @@ test('one portable ChatGPT package and marketplace serve every owner through the
   for (const file of ['skills/scribe-transcripts/SKILL.md', 'assets/icon.png', 'assets/logo.png']) await access(path.join(root, 'chatgpt/plugins/scribe', file));
   // The relay connection's CLI and Scribe's Settings learn the same relay from connector.json.
   assert.deepEqual(await json('relay/connector.json'), { connector_url: 'https://relay.example/mcp' });
-  for (const file of ['relay/dist/cli.mjs', 'relay/THIRD-PARTY-NOTICES.txt']) await access(path.join(root, file));
+  for (const file of ['relay/dist/cli.mjs', 'relay/THIRD-PARTY-NOTICES.txt', 'relay/assets/logo.png', 'relay/skills/scribe-transcripts/SKILL.md']) await access(path.join(root, file));
 
   const marketplaceJSON = await json('claude/.claude-plugin/marketplace.json');
   assert.equal(marketplaceJSON.plugins[0].source, './plugins/scribe');
@@ -182,4 +187,51 @@ test('one local plugin tree serves Claude Code, Codex and Cursor through the lau
 test('local packaging requires the Swift launcher', async t => {
   const { root } = await fixture(t);
   await assert.rejects(exec(process.execPath, [script, '--output', root]), /--launcher/);
+});
+
+
+test('the relay publishes matching remote-only Marketplace releases for both hosts', async t => {
+  const { root } = await fixture(t);
+  const domain = 'https://relay.example';
+  const relay = await startRelay(t, root, { origin: domain });
+  // Emulate the reverse proxy forwarding the relay's public Host.
+  const request = path => new Promise((resolve, reject) => {
+    get(relay.origin + path, { headers: { Host: new URL(domain).host } }, response =>
+      resolve(new Response(Readable.toWeb(response), { status: response.statusCode, headers: response.headers })),
+    ).on('error', reject);
+  });
+  const response = await request('/plugins/index.json');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+  assert.match(response.headers.get('cache-control'), /public/);
+  const index = await response.json();
+  assert.equal(index.version, packageInfo.version);
+  assert.equal(index.mcp_url, domain + '/mcp');
+
+  const cases = [
+    { artifact: index.codex, prefix: 'scribe/', manifest: 'plugin.json', mcp: 'mcp.json', transport: 'streamable-http',
+      files: ['assets/icon.png', 'assets/logo.png', 'mcp.json', 'plugin.json', 'skills/scribe-transcripts/SKILL.md'] },
+    { artifact: index.claude.claude_code, prefix: '', manifest: '.claude-plugin/plugin.json', mcp: '.mcp.json', transport: 'http',
+      files: ['.claude-plugin/plugin.json', '.mcp.json', 'skills/scribe-transcripts/SKILL.md'] },
+  ];
+  for (const host of cases) {
+    const url = new URL(host.artifact.plugin_package);
+    assert.equal(url.origin, domain);
+    const archive = await request(url.pathname);
+    assert.equal(archive.status, 200);
+    assert.match(archive.headers.get('content-type'), /application\/zip/);
+    const bytes = Buffer.from(await archive.arrayBuffer());
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), host.artifact.plugin_package_sha256);
+    const filename = path.join(root, path.basename(url.pathname));
+    await writeFile(filename, bytes);
+    const listing = await exec('unzip', ['-Z1', filename]);
+    assert.deepEqual(listing.stdout.trim().split('\n').sort(), host.files.map(file => host.prefix + file).sort());
+    const readEntry = async file => (await exec('unzip', ['-p', filename, host.prefix + file])).stdout;
+    const manifest = JSON.parse(await readEntry(host.manifest));
+    assert.equal(manifest.name, 'scribe');
+    assert.equal(manifest.version, index.version);
+    assert.deepEqual(JSON.parse(await readEntry(host.mcp)).mcpServers, { scribe: { type: host.transport, url: index.mcp_url } });
+    const skill = 'skills/scribe-transcripts/SKILL.md';
+    assert.equal(await readEntry(skill), await readFile(new URL('../' + skill, import.meta.url), 'utf8'));
+  }
 });

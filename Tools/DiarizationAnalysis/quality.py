@@ -254,8 +254,8 @@ def verify_bundle(bundle, lock=None):
 
 def source_files():
     host = ROOT/'Modules/Transcription/Sources/Transcription'
-    names = ['SourceEnergyPrior', 'CanonicalTranscriptValidator', 'UnknownFragmentReconciler', 'TranscriptParagraph', 'CanonicalTranscript', 'WorkerASRTranscript', 'TokenTimingReconciler', 'SpeakerTurnBuilder', 'TranscriptDisplayGrouper']
-    return [host/f'Transcript/{n}.swift' for n in names] + [host/'Import/AudioTimeMapping.swift', host/'Jobs/TranscriptAssemblyStageRunner.swift', host/'Jobs/TranscriptStore.swift', ROOT/'Scribe/App/Sources/ScribeAppCore/JSONValue.swift', ROOT/'Scribe/App/Sources/ScribeAppCore/ScribeJSONEncoder.swift', host/'UI/TranscriptReviewPresentation.swift', ROOT/'Scribe/App/Sources/ScribeAppCore/SourceEnergyTimeline.swift'] + list(pathlib.Path(__file__).parent.glob('*.py')) + [pathlib.Path(__file__).with_name('Replay.swift'), ROOT/'Workers/TranscriptionWorker/model_manifest.json', ROOT/'Workers/TranscriptionWorker/Package.resolved']
+    names = ['ShortTurnVoiceGate', 'SourceEnergyPrior', 'CanonicalTranscriptValidator', 'UnknownFragmentReconciler', 'TranscriptParagraph', 'CanonicalTranscript', 'WorkerASRTranscript', 'TokenTimingReconciler', 'SpeakerTurnBuilder', 'TranscriptDisplayGrouper']
+    return [host/f'Transcript/{n}.swift' for n in names] + [host/'Import/AudioTimeMapping.swift', host/'Jobs/TranscriptAssemblyStageRunner.swift', host/'Jobs/TranscriptStore.swift', ROOT/'Scribe/App/Sources/ScribeAppCore/JSONValue.swift', ROOT/'Scribe/App/Sources/ScribeAppCore/ScribeJSONEncoder.swift', host/'UI/TranscriptReviewPresentation.swift', ROOT/'Scribe/App/Sources/ScribeAppCore/SourceEnergyTimeline.swift', ROOT/'Scribe/App/Sources/ScribeAppCore/MeetingAttributionPolicy.swift'] + list(pathlib.Path(__file__).parent.glob('*.py')) + [pathlib.Path(__file__).with_name('Replay.swift'), ROOT/'Workers/TranscriptionWorker/model_manifest.json', ROOT/'Workers/TranscriptionWorker/Package.resolved']
 
 
 def freeze(args):
@@ -423,6 +423,10 @@ def compare(args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__); sub = p.add_subparsers(dest='command', required=True)
+    s = sub.add_parser('score', help='Score a single host replay against reference speaker turns')
+    s.add_argument('--replay', type=pathlib.Path, required=True)
+    s.add_argument('--reference', type=pathlib.Path, required=True)
+    s.add_argument('--output', type=pathlib.Path, required=True)
     f = sub.add_parser('freeze'); f.add_argument('--corpus', type=pathlib.Path, required=True); f.add_argument('--bundle', type=pathlib.Path, required=True)
     f.add_argument('--models', type=pathlib.Path, required=True); f.add_argument('--output', type=pathlib.Path, required=True)
     c = sub.add_parser('compare'); c.add_argument('--bundle', type=pathlib.Path, required=True); c.add_argument('--config', type=pathlib.Path, required=True)
@@ -431,7 +435,15 @@ def main():
     for parser in (c,v):
         parser.add_argument('--lock', type=pathlib.Path, default=ROOT/'docs/investigations/transcript-quality-baseline-v1.json')
     args = p.parse_args()
-    if args.command == 'freeze': freeze(args)
+    if args.command == 'score':
+        replay, refs = read(args.replay), reference(args.reference)
+        pairs = align(tokens(replay['words']), tokens(refs))
+        mapping = mapping_for(replay, refs, pairs)
+        result = evaluate(replay, refs, refs, mapping)
+        result['provenance'] = dict(replay_sha256=sha256(args.replay), reference_sha256=sha256(args.reference),
+                                    mapping_policy='one-to-one mapping fitted to this replay')
+        write(args.output, result)
+    elif args.command == 'freeze': freeze(args)
     elif args.command == 'compare': compare(args)
     else: verify_bundle(args.bundle, args.lock); print('Frozen bundle hashes verified')
 

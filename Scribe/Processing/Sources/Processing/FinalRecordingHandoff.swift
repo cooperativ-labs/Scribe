@@ -91,7 +91,7 @@ public struct FinalRecordingHandoff: Sendable {
     public static let producerID = TranscriptionProvenance.recorderProducerID
     /// The transcription module owns the real profile registry; until it lands,
     /// the handoff asks for that module's default.
-    public static let defaultModelProfileID = "default"
+    public static var defaultModelProfileID: String { MeetingAttributionPolicy.selectedProfile(legacy: "default") }
     public static let supportedSchemaVersions: Set<Int> = [RecorderSessionManifest.currentSchemaVersion]
 
     private let modelProfileID: String

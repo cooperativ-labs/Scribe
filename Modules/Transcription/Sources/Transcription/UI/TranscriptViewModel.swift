@@ -270,8 +270,9 @@ public final class TranscriptViewModel {
     /// exactly as before; only the derived arrays are remembered.
     private var order: TranscriptOrder {
         let source = selectedTranscript?.segments ?? []
-        if let cached = orderCache, cached.source == source { return cached }
-        let order = TranscriptOrder(source: source)
+        let shortTurns = selectedTranscript?.processingOptions["meeting_attribution_policy"] == .string(MeetingAttributionPolicy.profileID)
+        if let cached = orderCache, cached.shortTurns == shortTurns, cached.source == source { return cached }
+        let order = TranscriptOrder(source: source, shortTurns: shortTurns)
         orderCache = order
         return order
     }
@@ -1629,7 +1630,10 @@ private final class TranscriptOrder {
     let segmentIndexByID: [TranscriptSegment.ID: Int]
     private var grouped: (paragraphs: [TranscriptParagraph], indexBySegmentID: [TranscriptSegment.ID: Int])?
 
-    init(source: [TranscriptSegment]) {
+    let shortTurns: Bool
+
+    init(source: [TranscriptSegment], shortTurns: Bool) {
+        self.shortTurns = shortTurns
         self.source = source
         segments = source.sorted { ($0.startMs, $0.endMs, $0.id) < ($1.startMs, $1.endMs, $1.id) }
         segmentIndexByID = Dictionary(segments.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -1643,7 +1647,7 @@ private final class TranscriptOrder {
 
     private func group() -> (paragraphs: [TranscriptParagraph], indexBySegmentID: [TranscriptSegment.ID: Int]) {
         if let grouped { return grouped }
-        let paragraphs = TranscriptParagraphGrouper().paragraphs(from: segments)
+        let paragraphs = TranscriptParagraphGrouper(configuration: shortTurns ? .shortTurns : .init()).paragraphs(from: segments)
         var index: [TranscriptSegment.ID: Int] = [:]
         for (offset, paragraph) in paragraphs.enumerated() {
             for id in paragraph.allSourceSegmentIDs where index[id] == nil { index[id] = offset }

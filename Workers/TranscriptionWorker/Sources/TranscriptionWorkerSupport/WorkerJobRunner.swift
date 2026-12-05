@@ -122,6 +122,8 @@ public struct WorkerJobRunner: Sendable {
         emit(progress(requestID: requestID, stage: "diarize", state: "started"))
         try testCrashIfNeeded(job, during: "diarize")
         let result: OfflineDiarizationAdapter.Result
+        var controlIntervals: [OfflineDiarizationAdapter.SpeakerInterval]?
+        var voiceWindows: [SpeakerMarginWindow]?
         if job.testMode {
             result = OfflineDiarizationAdapter.Result(
                 intervals: [],
@@ -157,13 +159,24 @@ public struct WorkerJobRunner: Sendable {
                 )
             )
         } else {
-            result = try await OfflineDiarizationAdapter(
+            let adapter = OfflineDiarizationAdapter(
                 manifest: manifest,
                 modelsDirectory: configuration.modelsDirectory,
                 configuration: .init(knownSpeakerCount: job.knownSpeakerCount, maximumSpeakerCount: job.maximumSpeakerCount)
-            ).diarize(fileURL: URL(fileURLWithPath: prepared.preparedAudioPath))
+            )
+            let audio = URL(fileURLWithPath: prepared.preparedAudioPath)
+            if job.usesShortTurns {
+                let variants = try await adapter.shortTurnVariants(fileURL: audio,
+                    outputFloors: [1, MeetingAttributionPolicy.outputFloorSeconds], verifyChunkIdentity: false)
+                controlIntervals = variants[0].result.intervals
+                result = variants[1].result
+                voiceWindows = Self.marginWindows(variants[1])
+            } else {
+                result = try await adapter.diarize(fileURL: audio)
+            }
         }
         let checkpoint = DiarizationStage(
+            controlIntervals: controlIntervals, voiceWindows: voiceWindows,
             intervals: result.intervals,
             sourceDurationSeconds: result.sourceDurationSeconds,
             usedDiskBackedAudio: result.usedDiskBackedAudio,
@@ -177,6 +190,29 @@ public struct WorkerJobRunner: Sendable {
         emit(stageResult(requestID: requestID, stage: "diarize", resultURL: resultURL))
         try await testPauseIfNeeded(job)
         return result
+    }
+
+    private static func marginWindows(_ variant: OfflineDiarizationAdapter.ShortTurnVariant) -> [SpeakerMarginWindow] {
+        let centers = variant.result.embeddings
+        guard centers.count >= 2 else { return [] }
+        return variant.chunkEmbeddings.compactMap { chunk in
+            let vector = chunk.embedding256
+            let length = sqrt(vector.reduce(0.0) { $0 + Double($1) * Double($1) })
+            guard length.isFinite, length > 0 else { return nil }
+            let scores = centers.compactMap { center -> (String, Double)? in
+                guard center.vector.count == vector.count else { return nil }
+                // SpeakerEmbedding.vector is L2-normalized by the adapter.
+                let dot = zip(vector, center.vector).reduce(0.0) { $0 + Double($1.0) * Double($1.1) }
+                return (center.speakerID, dot / length)
+            }.sorted { $0.1 > $1.1 }
+            guard scores.count == centers.count else { return nil }
+            var margins: [String: Double] = [:]
+            for (index, score) in scores.enumerated() {
+                margins[score.0] = score.1 - scores[index == 0 ? 1 : 0].1
+            }
+            return SpeakerMarginWindow(startSeconds: Double(chunk.startTimeSeconds),
+                                       endSeconds: Double(chunk.endTimeSeconds), margins: margins)
+        }
     }
 
     private func runEmbedding(job: Job, diarization: OfflineDiarizationAdapter.Result, requestID: String, isCancelled: @escaping CancellationCheck, emit: @escaping Emitter) async throws {
@@ -228,6 +264,7 @@ private struct Job {
     let vocabularyPath: String?
     let sourceURL: URL
     let runDirectory: URL
+    let usesShortTurns: Bool
     let knownSpeakerCount: Int?
     let maximumSpeakerCount: Int?
     let testMode: Bool
@@ -238,6 +275,7 @@ private struct Job {
         guard let sourcePath = payload["sourcePath"]?.stringValue else { throw WorkerJobRunner.Error.missingValue("sourcePath") }
         guard let runPath = payload["runDirectory"]?.stringValue else { throw WorkerJobRunner.Error.missingValue("runDirectory") }
         guard sourcePath.hasPrefix("/"), runPath.hasPrefix("/") else { throw WorkerJobRunner.Error.invalidPath("sourcePath and runDirectory must be absolute local paths.") }
+        usesShortTurns = payload["meetingAttributionPolicy"]?.stringValue == MeetingAttributionPolicy.profileID
         vocabularyPath = payload["vocabularyPath"]?.stringValue
         sourceURL = URL(fileURLWithPath: sourcePath)
         runDirectory = URL(fileURLWithPath: runPath, isDirectory: true)
@@ -268,6 +306,8 @@ private struct PreparedStage: Codable {
 }
 
 private struct DiarizationStage: Codable {
+    let controlIntervals: [OfflineDiarizationAdapter.SpeakerInterval]?
+    let voiceWindows: [SpeakerMarginWindow]?
     let intervals: [OfflineDiarizationAdapter.SpeakerInterval]
     let sourceDurationSeconds: TimeInterval
     let usedDiskBackedAudio: Bool

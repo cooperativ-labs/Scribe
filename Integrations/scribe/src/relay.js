@@ -5,6 +5,7 @@ import { rateLimit } from 'express-rate-limit';
 import { createHTTPApp } from './http.js';
 import { CHATGPT_CLIENT_METADATA, CODEX_CLIENT_METADATA, hash } from './auth.js';
 import { createSiteRouter } from './site.js';
+import { createMarketplaceRouter } from './marketplace.js';
 import { createLegalRouter } from './legal.js';
 import { DEMO_OWNER, DemoLibrary } from './demo.js';
 import { StoreError } from './store.js';
@@ -196,6 +197,7 @@ export function createRelayApp(config) {
     app.use('/agent', agent);
     // OpenAI's directory proves domain ownership by fetching this exact token.
     app.get('/.well-known/openai-apps-challenge', (_req, res) => config.appsChallenge ? res.type('text/plain').send(config.appsChallenge) : res.status(404).end());
+    app.use(createMarketplaceRouter(config.origin));
     app.use(createLegalRouter({ host: new URL(config.origin).host, ...config.legal }));
     // The relay's origin is also Scribe's public address: the page and the
     // download button live at the root, where no relay route ever goes.

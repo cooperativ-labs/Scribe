@@ -150,13 +150,18 @@ public actor WorkerStageRunner: TranscriptionStageRunning {
         let requestID = "\(job.runID.uuidString)"
         do {
             try await client.handshake()
+            var options = additionalRunOptions
+            if job.vocabularySnapshot != nil { options["vocabularyPath"] = .string("vocabulary.json") }
+            if job.request.modelProfileID == MeetingAttributionPolicy.profileID {
+                options["meetingAttributionPolicy"] = .string(MeetingAttributionPolicy.profileID)
+            }
             try await client.startRun(WorkerRunRequest(
                 requestID: requestID,
                 sourceURL: job.sourceSnapshotURL,
                 runDirectoryURL: job.runDirectoryURL,
                 knownSpeakerCount: job.request.speakerCount.knownCount,
                 maximumSpeakerCount: job.request.speakerCount.maximumCount,
-                additionalOptions: additionalRunOptions.merging(job.vocabularySnapshot == nil ? [:] : ["vocabularyPath": .string("vocabulary.json")]) { _, new in new }
+                additionalOptions: options
             ))
         } catch {
             await client.shutdown()

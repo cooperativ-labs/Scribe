@@ -5,6 +5,23 @@ import XCTest
 /// Presentation paragraphs are derived from canonical segments. They must not
 /// rewrite speaker assignments, words, timestamps, or manual edits.
 final class TranscriptParagraphGroupingTests: XCTestCase {
+    func testSentenceLookaheadBreaksBeforeAHardCapWouldSplitTheNextSentence() {
+        let rows = [
+            segment("a", speaker: "speaker_1", start: 0, end: 500, text: "Sounds good."),
+            segment("b", speaker: "speaker_1", start: 500, end: 850, text: "We can"),
+            segment("c", speaker: "speaker_1", start: 850, end: 1_100, text: "begin now."),
+        ]
+        var policy = TranscriptParagraphGrouper.Configuration(minimumWordCount: 4, maximumWordCount: 5)
+        func groups(_ policy: TranscriptParagraphGrouper.Configuration) -> [[String]] {
+            TranscriptParagraphGrouper(configuration: policy).paragraphs(from: rows).map(\.sourceSegmentIDs)
+        }
+        XCTAssertEqual(groups(policy), [["a", "b"], ["c"]])
+        policy.reserveNextSentence = true
+        XCTAssertEqual(groups(policy), [["a"], ["b", "c"]])
+        policy.maximumWordCount = 6
+        XCTAssertEqual(groups(policy), [["a", "b", "c"]])
+    }
+
     func testConsecutiveSameSpeakerSegmentsGroupIntoOneParagraph() {
         let segments = [
             segment("a", speaker: "speaker_1", start: 0, end: 400, text: "That's fine.", words: [

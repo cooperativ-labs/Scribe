@@ -113,6 +113,13 @@ public struct TranscriptParagraphGrouper: Sendable {
     /// sentence ending past it, so paragraphs normally land in the 40-80 word
     /// reading range.
     public struct Configuration: Sendable, Equatable {
+        /// Reading policy recorded by the short-turn meeting profile.
+        public static var shortTurns: Self {
+            var policy = Self(minimumWordCount: 80)
+            policy.reserveNextSentence = true
+            return policy
+        }
+
         /// Experimental sentence/turn presentation, selectable independently of
         /// the existing reading view. Only joins whole source segments: neither
         /// source IDs nor the builder's per-segment evidence guard are changed.
@@ -133,6 +140,8 @@ public struct TranscriptParagraphGrouper: Sendable {
         /// A sentence ending below this many words is not a break, so short
         /// connected sentences stay in one paragraph.
         public var minimumWordCount: Int
+        /// Look ahead to avoid splitting the next sentence at a hard cap.
+        public var reserveNextSentence = false
         /// A hard cap: speech splits at a segment boundary here even mid-sentence.
         public var maximumWordCount: Int
         /// A hard cap on paragraph duration.
@@ -191,7 +200,8 @@ public struct TranscriptParagraphGrouper: Sendable {
                 index += 2
                 continue
             }
-            if var current = drafts.last, canAppend(segment, to: current) {
+            if var current = drafts.last, canAppend(segment, to: current),
+               !needsEarlierSentenceBreak(current, before: chronological[index...]) {
                 current.append(segment)
                 drafts[drafts.count - 1] = current
             } else {
@@ -200,6 +210,23 @@ public struct TranscriptParagraphGrouper: Sendable {
             index += 1
         }
         return drafts.map { $0.paragraph() }
+    }
+
+    // At a legal sentence boundary, reserve space for the next complete
+    // sentence within this speaker turn. Stop at any independent hard boundary.
+    private func needsEarlierSentenceBreak(_ current: Draft, before rest: ArraySlice<TranscriptSegment>) -> Bool {
+        guard configuration.reserveNextSentence, current.groupingSpeakerID != nil, sentences.endsSentence(current.lastText) else { return false }
+        var words = current.wordCount
+        var end = current.endMs
+        for row in rest {
+            guard row.effectiveSpeakerID == current.groupingSpeakerID, row.overlap == current.overlap,
+                  row.startMs - end < configuration.hardPauseMs else { return false }
+            words += row.storedWordCount
+            if words > configuration.maximumWordCount || row.endMs - current.startMs > configuration.maximumDurationMs { return true }
+            if sentences.endsSentence(row.text) { return false }
+            end = row.endMs
+        }
+        return false
     }
 
     private static let backchannels: Set<String> = [

@@ -20,6 +20,9 @@ const relay = path.join(output, 'relay');
 await rm(relay, { recursive: true, force: true });
 await mkdir(path.join(relay, 'dist'), { recursive: true });
 await cp(path.join(root, 'dist/cli.mjs'), path.join(relay, 'dist/cli.mjs'));
+await mkdir(path.join(relay, 'assets'));
+for (const name of ['icon.png', 'logo.png']) await cp(path.join(root, 'assets', name), path.join(relay, 'assets', name));
+await cp(path.join(root, 'skills'), path.join(relay, 'skills'), { recursive: true });
 // Bundle dependency notices with the distributable, including transitive packages.
 const licenses = [];
 async function collect(directory) {

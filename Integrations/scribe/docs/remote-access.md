@@ -202,3 +202,19 @@ directory as credentials.
 `GET /health` reports liveness only. Limits: 10 owner registrations per IP per
 hour, 50 grants per owner, 20 calls queued per owner, a 30 s call timeout, and
 2 MB per agent response.
+
+## Overlord Marketplace releases
+
+The relay serves a public release index at `/plugins/index.json` with SHA-256
+checksums for the Codex and Claude Code archives. Both packages ship the same
+Scribe transcript skill and connect to the relay over HTTPS. On first use, link
+your library with a code from Scribe → Settings → Assistants → Scribe Relay.
+Keep Scribe running on the Mac that holds the library.
+
+When changing the published packages, bump the plugin version and its lockfile together with
+`npm version <version> --no-git-tag-version` from `Integrations/scribe`.
+Deploy the relay through its normal release path. The Marketplace polls the
+index every six hours and opens a release PR automatically. An operator can
+also run the Marketplace **ingest** workflow with `plugin=scribe`. Once the
+release PR merges, refresh the Overlord Marketplace in your client and install
+`scribe@Overlord`. Marketplace releases do not use the Mac app's local launcher.

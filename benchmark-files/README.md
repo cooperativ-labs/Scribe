@@ -10,7 +10,37 @@ human-adjudicated ground truth. Its turn boundaries are only a proxy for ideal
 reading paragraphs. The audio and transcript are intentionally tracked as
 requested; run artifacts and results remain local.
 
-## Prepare a saved Scribe run
+See the [production settings, measured results and rollback instructions](../docs/investigations/q4-2026-diarization-grouping.md#production-change-and-rollback) for the promoted meeting pipeline.
+
+## Benchmark current app behavior
+
+Import `q4-2026/source.m4a` into Scribe as a new transcription with automatic
+speaker count. Let it finish before editing any labels. Use the resulting run
+directory for `RUN` and a private output directory for `OUT`. This audio-only
+baseline needs no speaker library, custom vocabulary or recorder sidecar.
+
+```sh
+python3 Tools/DiarizationAnalysis/replay.py "$RUN" saved "$RUN/diarization.json" \
+  --output "$OUT/replay.json" --keep-executable "$OUT/host-replay"
+python3 Tools/DiarizationAnalysis/quality.py score --replay "$OUT/replay.json" \
+  --reference benchmark-files/q4-2026/reference.json --output "$OUT/metrics.json"
+```
+
+Here `saved` selects word timings produced by **that fresh job**. The scorer
+fits one speaker mapping per invocation. When comparing different clusterings,
+use the baseline mapping and acoustic correspondence for paired error counts.
+The following trial uses the same fresh words and intervals, an 80-word
+reading threshold and a lookahead for sentence endings near the hard cap.
+
+```sh
+"$OUT/host-replay" "$RUN" --saved-words "$RUN/diarization.json" \
+  --paragraph-minimum-words=80 --reserve-next-sentence > "$OUT/paragraph-80.json"
+```
+
+The [Q4 experiment and results](../docs/investigations/q4-2026-diarization-grouping.md)
+use a fresh transcription of the repository audio.
+
+## Reproduce the historical saved run
 
 The corpus pins the saved Scribe run `FD0F622E-A0AE-4682-907F-480808272655`.
 Set a private data directory outside the checkout, then supply that run from the

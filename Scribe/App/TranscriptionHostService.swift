@@ -122,7 +122,7 @@ final class TranscriptionHostService {
         settings: ScribeSettings,
         scheduler: (any ProcessingScheduler)?,
         storeDirectoryURL: URL = TranscriptStore.defaultStoreDirectoryURL(),
-        modelProfileID: String = "parakeet-v3-offline-diarization-v2",
+        modelProfileID: String = MeetingAttributionPolicy.selectedProfile(),
         vocabularyStore: VocabularyStore? = try? VocabularyStore.openApplicationSupportLibrary()
     ) throws {
         self.settings = settings
