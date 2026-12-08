@@ -9,6 +9,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { CHATGPT_CLIENT_METADATA, CODEX_CLIENT_METADATA, ScribeOAuthProvider } from '../src/auth.js';
 import { writeChatGPTPackage } from '../scripts/chatgpt-package.js';
 import { fixture } from './fixture.js';
+import { DEFAULT_RELAY_REDIRECT_URIS } from '../src/relay.js';
 import { CALLBACK, startMac, startRelay } from './relay-fixture.js';
 
 // ChatGPT's published client metadata document, as served at CHATGPT_CLIENT_METADATA.
@@ -135,6 +136,31 @@ test('the ChatGPT desktop app signs in as its native client on a loopback callba
   for (const redirect of ['http://127.0.0.1:53682/other', 'http://attacker.example:53682/callback', 'https://127.0.0.1:53682/callback']) {
     assert.equal(relay.provider.allowedRedirect(redirect), false, redirect);
   }
+});
+
+test('the Claude Code marketplace plugin authorizes its public client and reads the linked library', async t => {
+  const { root } = await fixture(t);
+  const fetched = [];
+  const relay = await startRelay(t, root, { redirectURIs: DEFAULT_RELAY_REDIRECT_URIS, fetch: async url => {
+    fetched.push(url);
+    return new Response(null, { status: 403 });
+  } });
+  const clientID = 'https://claude.ai/oauth/claude-code-client-metadata';
+  const mac = await startMac(t, relay.origin, 'Alice');
+  const tokens = await install(relay, mac, { clientID, callbackURL: 'http://localhost:53682/callback', name: 'Claude Code' });
+  const client = await connectClient(t, relay, tokens.access_token);
+  assert.deepEqual((await client.callTool({ name: 'scribe_recent_transcripts', arguments: {} })).structuredContent.transcripts.map(item => item.title), ['Alice planning']);
+  assert.equal((await mac.grants()).grants[0].client_name, 'Claude Code');
+
+  for (const redirect of ['http://localhost:53682/other', 'https://claude.ai/api/mcp/auth_callback']) {
+    const response = await fetch(relay.origin + '/authorize?' + new URLSearchParams({ client_id: clientID, redirect_uri: redirect }), { redirect: 'manual' });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error_description, 'Unregistered redirect_uri');
+  }
+  assert.equal(await relay.provider.clientsStore.getClient(clientID + '/unknown'), undefined);
+  assert.deepEqual(fetched, [], 'the relay does not fetch Claude Code metadata or unrecognized client IDs');
+  const restrictedRelay = await startRelay(t, root, { redirectURIs: [CALLBACK] });
+  assert.equal(await restrictedRelay.provider.clientsStore.getClient(clientID), undefined);
 });
 
 test('only allowlisted, consistent client metadata documents identify a client', async () => {

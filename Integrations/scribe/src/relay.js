@@ -21,10 +21,17 @@ export const DEFAULT_RELAY_REDIRECT_URIS = [
   // ChatGPT's stable callback, used because this server returns RFC 9207 `iss`.
   'https://chatgpt.com/connector_platform_oauth_redirect',
   'https://claude.ai/api/mcp/auth_callback',
-  // The ChatGPT desktop app (Codex) and other native clients, on any loopback port.
+  // Codex, Claude Code and other native clients, on any loopback port.
   'http://127.0.0.1/callback',
   'http://localhost/callback',
 ];
+// Register Claude Code's published public client locally because its metadata
+// endpoint can deny requests from cloud egress. PKCE and owner consent still apply.
+const CLAUDE_CODE_CLIENT = {
+  client_id: 'https://claude.ai/oauth/claude-code-client-metadata',
+  client_name: 'Claude Code',
+  redirect_uris: ['http://localhost/callback', 'http://127.0.0.1/callback'],
+};
 const LINK_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32
 const LINK_CODE_LENGTH = 10; // 50 bits, single use, ten minutes
 const now = () => Math.floor(Date.now() / 1000);
@@ -204,7 +211,8 @@ export function createRelayApp(config) {
     app.use(createSiteRouter(config.site));
   };
   const { app, provider } = createHTTPApp(ownerId => ownerId === DEMO_OWNER ? demo : new RemoteLibrary(hub, ownerId), {
-    clientMetadataDocuments: [CHATGPT_CLIENT_METADATA, CODEX_CLIENT_METADATA], ...config, owners, routes, largeBodies: new Set(['/agent/responses']),
+    clientMetadataDocuments: [CHATGPT_CLIENT_METADATA, CODEX_CLIENT_METADATA], registeredPublicClients: [CLAUDE_CODE_CLIENT],
+    ...config, owners, routes, largeBodies: new Set(['/agent/responses']),
     limits: { clients: 100000, grants: 200000, grantsPerOwner: 50, grantsPerOwnerFor: { [DEMO_OWNER]: 2000 }, ...config.limits },
   });
   return { app, provider, owners, hub };

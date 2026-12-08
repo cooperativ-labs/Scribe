@@ -29,7 +29,7 @@ const CIMD_TTL = 86400;
 // Persist only token hashes. Client records survive restarts; authorization codes
 // and browser consent requests do not.
 export class ScribeOAuthProvider {
-  constructor({ origin, ownerKey, owners, redirectURIs, stateFile, limits = {}, clientMetadataDocuments = [], fetch: fetchDocument = fetch }) {
+  constructor({ origin, ownerKey, owners, redirectURIs, stateFile, limits = {}, clientMetadataDocuments = [], registeredPublicClients = [], fetch: fetchDocument = fetch }) {
     if (!owners && !(ownerKey?.length >= 32)) throw new Error('Scribe owner key must have at least 32 characters.');
     if (!redirectURIs.length) throw new Error('Configure exact SCRIBE_OAUTH_REDIRECT_URIS before serving HTTP.');
     for (const uri of redirectURIs) {
@@ -45,6 +45,13 @@ export class ScribeOAuthProvider {
     this.ownerHash = owners ? undefined : hash(ownerKey);
     this.limits = { clients: 1000, grants: 1000, grantsPerOwner: 50, ...limits };
     this.redirectURIs = new Set(redirectURIs);
+    this.registeredPublicClients = new Map();
+    for (const client of registeredPublicClients) {
+      const redirects = client.redirect_uris.filter(uri => this.allowedRedirect(uri));
+      if (redirects.length) this.registeredPublicClients.set(client.client_id, {
+        ...client, redirect_uris: redirects, token_endpoint_auth_method: 'none',
+      });
+    }
     // Only these exact CIMD URLs are ever fetched, so client_id cannot steer requests.
     this.clientMetadataDocuments = new Set(clientMetadataDocuments);
     this.fetchDocument = fetchDocument;
@@ -53,8 +60,7 @@ export class ScribeOAuthProvider {
     this.state = stateFile && existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : { clients: {}, access: {}, refresh: {} };
     if (!this.state.clients || !this.state.access || !this.state.refresh) throw new Error('Invalid Scribe OAuth state.');
     this.clientsStore = {
-      getClient: id => this.clientMetadataDocuments.has(id) ? this.metadataClient(id)
-        : Object.hasOwn(this.state.clients, id) ? this.state.clients[id] : undefined,
+      getClient: id => this.clientMetadataDocuments.has(id) ? this.metadataClient(id) : this.knownClient(id),
       registerClient: async client => {
         if (!client.redirect_uris?.length || client.redirect_uris.some(uri => !this.allowedRedirect(uri))) {
           throw new InvalidClientMetadataError('Redirect URI is not in the Scribe operator allowlist.');
@@ -66,6 +72,9 @@ export class ScribeOAuthProvider {
         this.state.clients[record.client_id] = record; this.save(); return record;
       },
     };
+  }
+  knownClient(id) {
+    return this.registeredPublicClients.get(id) ?? (Object.hasOwn(this.state.clients, id) ? this.state.clients[id] : undefined);
   }
   // A CIMD client is the document at its client_id URL, refreshed daily. It is a
   // public client: PKCE protects the code, and only allowlisted callbacks are kept.
@@ -242,7 +251,7 @@ export class ScribeOAuthProvider {
     const families = new Map();
     for (const grant of Object.values(this.state.refresh)) {
       if (this.ownerOf(grant) !== ownerId || grant.expiresAt <= now()) continue;
-      const client = this.state.clients[grant.clientId];
+      const client = this.knownClient(grant.clientId);
       const current = families.get(grant.family);
       if (!current || current.expires_at < grant.expiresAt) families.set(grant.family, { id: grant.family,
         client_name: client?.client_name || 'MCP client', granted_at: grant.grantedAt ?? null, expires_at: grant.expiresAt });

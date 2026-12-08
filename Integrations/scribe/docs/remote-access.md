@@ -64,7 +64,7 @@ the host it returns to.
 authorization-server metadata, sees `client_id_metadata_document_supported`, and
 uses its published client ID `https://chatgpt.com/oauth/client.json` instead
 of registering a client per user. The relay fetches only the exact CIMD URLs it
-is configured with (default: that one), so a `client_id` can never steer a
+is configured with, so a `client_id` can never steer a
 request elsewhere. It checks that the document names itself and allows `none`
 token authentication, and it keeps only callbacks that are also in the
 operator allowlist. It caches the result for a day, and if the document cannot
@@ -74,8 +74,12 @@ desktop app's plugin runtime signs in as a different, native client,
 `https://chatgpt.com/oauth/codex/client.json`. Its callback is
 `http://127.0.0.1/callback` on a port chosen at sign-in, so the relay allows
 any port on an allowlisted loopback callback (RFC 8252 §7.3), but never a
-different host, path or scheme. From then
-on, the flow is the link-code consent above.
+different host, path or scheme. Claude Code uses the published client ID
+`https://claude.ai/oauth/claude-code-client-metadata`. The relay registers that
+public client with the published `localhost/callback` and `127.0.0.1/callback`
+addresses so sign-in can work when the metadata host blocks cloud requests.
+The operator allowlist still applies. Both native clients use PKCE and the same
+link-code consent.
 
 **Call a tool.** `/mcp` verifies the bearer token (hash lookup, expiry,
 audience, scope, and that the owner still exists). It builds the MCP server over
