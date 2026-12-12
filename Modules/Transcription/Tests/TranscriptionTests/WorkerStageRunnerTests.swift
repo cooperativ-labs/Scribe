@@ -47,40 +47,32 @@ final class WorkerStageRunnerTests: XCTestCase {
         await runner.shutdown()
     }
 
-    func testKnownSpeakerCountIsDeliveredToTheWorkerRunRequest() async throws {
-        var worker = FakeTranscriptionWorker.healthyRun()
-        worker.steps.insert(.requireRunRequestContains(#""knownSpeakerCount":12"#), at: 0)
-        let runner = try makeRunner(worker)
-        let coordinator = try TranscriptionCoordinator(configuration: .init(transcriptStoreURL: root.appending(path: "store")), stageRunner: runner)
-        let job = try await coordinator.enqueue(.init(
-            sourceURL: try makeSource(),
-            speakerCount: .known(12),
-            modelProfileID: "parakeet-v3"
-        ))
+    /// The helper gets an exact count, a maximum or neither, and is never told
+    /// who was expected: names are matched in this process.
+    func testTheWorkerReceivesOneKindOfSpeakerCountAndNoParticipants() async throws {
+        let person = UUID()
+        let cases: [(count: TranscriptionSpeakerCount, steps: [FakeTranscriptionWorker.Step])] = [
+            (.known(12), [.requireRunRequestContains(#""knownSpeakerCount":12"#), .requireRunRequestOmits("maximumSpeakerCount")]),
+            (.upTo(12), [.requireRunRequestContains(#""maximumSpeakerCount":12"#), .requireRunRequestOmits("knownSpeakerCount")]),
+            (.automatic, [.requireRunRequestOmits("SpeakerCount")]),
+        ]
+        for (index, (count, steps)) in cases.enumerated() {
+            var worker = FakeTranscriptionWorker.healthyRun()
+            worker.steps.insert(contentsOf: steps + [.requireRunRequestOmits(person.uuidString)], at: 0)
+            let runner = try makeRunner(worker)
+            let coordinator = try TranscriptionCoordinator(
+                configuration: .init(transcriptStoreURL: root.appending(path: "store \(index)")), stageRunner: runner
+            )
+            let job = try await coordinator.enqueue(.init(
+                sourceURL: try makeSource(), speakerCount: count, modelProfileID: "parakeet-v3", participantProfileIDs: [person]
+            ))
 
-        await coordinator.runPending()
+            await coordinator.runPending()
 
-        let completed = await coordinator.job(id: job.id)
-        XCTAssertEqual(completed?.state, .complete)
-        await runner.shutdown()
-    }
-
-    func testMaximumSpeakerCountIsDeliveredToTheWorkerRunRequest() async throws {
-        var worker = FakeTranscriptionWorker.healthyRun()
-        worker.steps.insert(.requireRunRequestContains(#""maximumSpeakerCount":12"#), at: 0)
-        let runner = try makeRunner(worker)
-        let coordinator = try TranscriptionCoordinator(configuration: .init(transcriptStoreURL: root.appending(path: "store")), stageRunner: runner)
-        let job = try await coordinator.enqueue(.init(
-            sourceURL: try makeSource(),
-            speakerCount: .upTo(12),
-            modelProfileID: "parakeet-v3"
-        ))
-
-        await coordinator.runPending()
-
-        let completed = await coordinator.job(id: job.id)
-        XCTAssertEqual(completed?.state, .complete)
-        await runner.shutdown()
+            let completed = await coordinator.job(id: job.id)
+            XCTAssertEqual(completed?.state, .complete, "\(count)")
+            await runner.shutdown()
+        }
     }
 
     func testAHelperCrashFailsTheJobAndLeavesTheEarlierCheckpointForARetry() async throws {

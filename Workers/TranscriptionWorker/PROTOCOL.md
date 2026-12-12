@@ -57,13 +57,18 @@ local path and checksum is present. Otherwise it returns the structured
 path, and reason. It never attempts a model download.
 
 `run` executes one offline job. Its payload requires absolute local
-`sourcePath` and `runDirectory` values; it may include a positive integer
-`knownSpeakerCount`. The worker creates the supplied run directory when needed,
-then runs these sequential stages:
+`sourcePath` and `runDirectory` values. It may include one positive integer:
+`knownSpeakerCount` for an exact count or `maximumSpeakerCount` for a ceiling.
+With neither, the diarizer chooses the count; sending both is an error. The
+maximum is applied only when clustering without it finds more speakers. The
+worker creates the supplied run directory when needed, then runs these
+sequential stages:
 
 1. `prepare` writes `prepared.wav` (16 kHz mono) and `prepare.json`.
 2. `transcribe` writes `transcript.json`.
 3. `diarize` writes overlap-preserving intervals to `diarization.json`.
+   A recording without speech has no intervals. When a maximum was sent,
+   `clusteringDiagnostics.speakerMaximumApplied` says whether it was needed.
 4. `embed` writes compatible speaker vectors to `embeddings.json`. When the
    request has `includeTurnEmbeddings: true`, centroid records may also carry
    `turnEmbeddings` with spans contained in a single nonoverlapping interval.

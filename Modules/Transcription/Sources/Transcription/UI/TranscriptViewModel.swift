@@ -131,11 +131,14 @@ public final class TranscriptViewModel {
     /// Read only by `notesContent(draftID:)`, which only the editors' own
     /// small views call, so a keystroke never redraws a whole transcript.
     var notesRevision = 0
-    /// People who can be chosen as a recording's participants: those whose
-    /// saved voice the matcher can use. Refreshed when the picker is shown.
-    public internal(set) var participantCandidates: [SpeakerPersonRef] = []
-    /// Bumped when a draft's participants are written from here, so the
-    /// headers reading them through the draft editor redraw.
+    /// Everyone who can be chosen as a recording's participant, or nil until
+    /// read. Refreshed when the picker is shown.
+    public internal(set) var participantCandidates: [TranscriptParticipantCandidate]?
+    /// The last maximum each recording held, so returning to "Up to" after
+    /// Automatic restores it.
+    @ObservationIgnored var rememberedMaximums: [UUID: Int] = [:]
+    /// Bumped when a draft's participants are written from here or may have
+    /// changed behind the editor, so the headers reading them redraw.
     var participantRevision = 0
 
     public init(
@@ -212,6 +215,8 @@ public final class TranscriptViewModel {
     /// silently discard an edit that is still being made.
     public func reload(files incoming: [TranscriptReviewFile]) {
         let previousSelection = selectedFile
+        // Calendar defaults change a draft's participants without an edit here.
+        participantRevision &+= 1
         let edited = Dictionary(files.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         self.files = incoming.map { incomingFile in
             var file = incomingFile

@@ -226,7 +226,9 @@ struct MeetingNotesPanelView: View {
                 .controlSize(.small)
                 .help("Show this meeting in the Transcripts window")
             }
-            HStack(alignment: .center, spacing: 8) {
+            // The speaker controls take their own line when they do not fit
+            // beside the status.
+            BesideOrBelow {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Label(Self.statusText(for: file, now: context.date), systemImage: Self.statusSymbol(for: file))
                         .monospacedDigit()
@@ -234,9 +236,8 @@ struct MeetingNotesPanelView: View {
                 }
                 .font(.callout)
                 .foregroundStyle(file.isRecording ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
-                if viewModel.canChooseParticipants(for: file) {
-                    Spacer(minLength: 8)
-                    MeetingParticipantPicker(viewModel: viewModel, draftID: draftID, maxLabelWidth: 160)
+                if viewModel.canEditSpeakerHints(for: file) {
+                    MeetingSpeakerControls(viewModel: viewModel, file: file, draftID: draftID, maxLabelWidth: 160)
                         .controlSize(.small)
                 }
             }
@@ -262,6 +263,50 @@ struct MeetingNotesPanelView: View {
         if file.transcript != nil { return "checkmark.circle" }
         if file.draft?.isOrphaned == true { return "note.text" }
         return "waveform"
+    }
+}
+
+/// The first view leading and the second trailing on one line, or the second
+/// on a line of its own when both do not fit. Unlike switching between two
+/// stacks, the views keep their identity, so an open popover stays open.
+struct BesideOrBelow: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 4
+
+    private func arrange(width proposed: CGFloat?, _ subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
+        guard let first = subviews.first else { return (.zero, []) }
+        let leading = first.sizeThatFits(.unspecified)
+        guard subviews.count > 1 else {
+            let width = min(proposed ?? leading.width, leading.width)
+            return (CGSize(width: proposed ?? width, height: leading.height), [CGRect(origin: .zero, size: CGSize(width: width, height: leading.height))])
+        }
+        let ideal = subviews[1].sizeThatFits(.unspecified)
+        let width = proposed ?? leading.width + spacing + ideal.width
+        if leading.width + spacing + ideal.width <= width {
+            let height = max(leading.height, ideal.height)
+            return (CGSize(width: width, height: height), [
+                CGRect(x: 0, y: (height - leading.height) / 2, width: leading.width, height: leading.height),
+                CGRect(x: width - ideal.width, y: (height - ideal.height) / 2, width: ideal.width, height: ideal.height),
+            ])
+        }
+        let below = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return (CGSize(width: width, height: leading.height + lineSpacing + below.height), [
+            CGRect(x: 0, y: 0, width: min(width, leading.width), height: leading.height),
+            CGRect(x: 0, y: leading.height + lineSpacing, width: below.width, height: below.height),
+        ])
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, arrange(width: bounds.width, subviews).frames) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size)
+            )
+        }
     }
 }
 

@@ -227,6 +227,8 @@ public struct TranscriptStore: Sendable {
         let sourceURL = meeting.appending(path: snapshotName)
         // A combined recording has no recorder session behind it, so the
         // session's per-track evidence must not be read on a later rerun.
+        // The first meeting's speaker count does not describe both, so it
+        // carries no source and Retranscribe uses the current setting.
         let request = TranscriptionRequest(
             sourceURL: sourceURL,
             languageMode: previous.request.languageMode,

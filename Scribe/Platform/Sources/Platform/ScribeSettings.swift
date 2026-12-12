@@ -283,7 +283,7 @@ public final class ScribeSettings: ObservableObject {
     // MARK: Calendar
 
     /// Names recordings and transcripts after the Apple Calendar meeting in
-    /// progress when they start. Off by default: it needs calendar access, and
+    /// progress when they start, and suggests speakers from its invitees. Off by default: it needs calendar access, and
     /// that is a question to ask only once the person has chosen the feature.
     @Published public var useCalendarMeetingNames: Bool {
         didSet { defaults.set(useCalendarMeetingNames, forKey: Key.useCalendarMeetingNames) }

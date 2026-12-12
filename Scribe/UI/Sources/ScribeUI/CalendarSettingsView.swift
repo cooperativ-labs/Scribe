@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// One switch. Turning it on asks macOS for calendar access the first time,
 /// and afterwards every recording is named after the meeting in progress
-/// when it starts. The section also shows which meeting that would be right
+/// when it starts and takes its expected speakers from the invitation. The section also shows which meeting that would be right
 /// now, so a person can tell the rule is doing what they expect before they
 /// depend on it.
 public struct CalendarSettingsView: View {
@@ -20,7 +20,7 @@ public struct CalendarSettingsView: View {
     public var body: some View {
         Section {
             Toggle(
-                "Name recordings after Apple Calendar meetings",
+                "Use Apple Calendar for recording names and expected speakers",
                 isOn: Binding(
                     get: { settings.useCalendarMeetingNames },
                     set: { enabled in Task { await calendar.setEnabled(enabled) } }
@@ -35,7 +35,7 @@ public struct CalendarSettingsView: View {
                 }
             }
 
-            Text("When a recording starts during a meeting on your calendar, the recording folder and its transcript take the meeting's name, and the meeting prompt says which meeting it is. Declined invitations and all-day events are ignored.")
+            Text("When a recording starts during a meeting on your calendar, the recording folder and its transcript take the meeting's name, and the meeting prompt says which meeting it is. Scribe also reads who is invited to suggest how many people may speak, and which people in Speakers they are by email address. Invitee names and addresses are not saved. Declined invitations and all-day events are ignored.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         } header: {

@@ -196,8 +196,8 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
             ))
             // The name is looked up at the moment of starting, so a recording
             // begun from the menu, a shortcut, or the chip is named the same way.
-            let title = await recordingTitleProvider?.suggestedRecordingTitle(at: Date())
-            await engine.start(title: title)
+            let context = await recordingTitleProvider?.recordingTitleContext(at: Date())
+            await engine.start(title: context?.title, calendarMeeting: context?.calendarMeeting)
             if case .recording = await engine.state() { permissionMonitor?.startMonitoring() }
         case .stop: await engine.stop()
         case .pause: await engine.pause()
@@ -228,7 +228,8 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
                 sessionID: started.activity.sessionID,
                 startedAt: started.activity.startedAt,
                 title: started.activity.title,
-                sessionDirectory: started.sessionDirectory
+                sessionDirectory: started.sessionDirectory,
+                calendarMeeting: started.calendarMeeting
             ))
         case .stateChanged(let state):
             let previous = snapshot.state
@@ -337,7 +338,7 @@ public final class LiveRecordingCoordinator: RecordingCoordinating {
 /// A session's capture lifecycle, as the app composition root sees it.
 public enum RecordingLifecycleEvent: Sendable, Equatable {
     /// Capture is active. Sent once per session, not on resume.
-    case captureStarted(sessionID: UUID, startedAt: Date, title: String?, sessionDirectory: URL)
+    case captureStarted(sessionID: UUID, startedAt: Date, title: String?, sessionDirectory: URL, calendarMeeting: CalendarMeetingReference? = nil)
     case pauseChanged(sessionID: UUID, isPaused: Bool)
     /// Raw capture is committed, with the reason it ended.
     case captureStopped(sessionID: UUID, sessionDirectory: URL, reason: RecordingStopReason)

@@ -164,3 +164,52 @@ private func perfectLocalSpeaker() -> RecordingLocalSpeaker {
     await viewModel.removeSignature(UUID(), from: person.profileID)
     #expect(viewModel.errorMessage == "That enrollment sample is no longer stored.")
 }
+
+@MainActor
+@Test func emailEditsPersistForAProfileWithoutAVoiceAndReportValidationInline() async throws {
+    let (store, directory) = try makeStore("emails")
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let viewModel = SpeakerLibraryViewModel(store: store)
+    let ana = try #require(await viewModel.addPerson(named: "Ana")).profileID
+
+    #expect(await viewModel.addEmailAddress("  Ana@Example.com ", to: ana) == nil)
+    #expect(await viewModel.addEmailAddress("ana@work.example", to: ana) == nil)
+    #expect(await viewModel.addEmailAddress("ana@example.com", to: ana) == "Already on this profile.")
+    #expect(await viewModel.addEmailAddress("ana", to: ana) == "Enter a valid email address.")
+    #expect(
+        await viewModel.updateEmailAddress("ana@work.example", to: "ANA@example.com", for: ana)
+            == "Already on this profile."
+    )
+    #expect(viewModel.emailAddresses[ana] == ["Ana@Example.com", "ana@work.example"])
+    #expect(viewModel.errorMessage == nil, "email failures stay beside the field")
+
+    #expect(await viewModel.updateEmailAddress("ana@work.example", to: "ana@new.example", for: ana) == nil)
+    #expect(await viewModel.removeEmailAddress("Ana@Example.com", from: ana) == nil)
+
+    let reopened = SpeakerLibraryViewModel(store: try SpeakerProfileStore(directoryURL: directory))
+    await reopened.load()
+    #expect(reopened.emailAddresses[ana] == ["ana@new.example"])
+    #expect(reopened.rows.first?.isNameOnly == true)
+}
+
+@MainActor
+@Test func aSharedEmailAddressIsSavedAndNamesTheOtherProfile() async throws {
+    let (store, directory) = try makeStore("shared-email")
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let viewModel = SpeakerLibraryViewModel(store: store)
+    let ana = try #require(await viewModel.addPerson(named: "Ana")).profileID
+    let ben = try #require(await viewModel.addPerson(named: "Ben")).profileID
+
+    #expect(await viewModel.addEmailAddress("team@example.com", to: ben) == nil)
+    #expect(viewModel.sharedEmailNote(for: "team@example.com", profileID: ben) == nil)
+    #expect(await viewModel.addEmailAddress("Team@Example.com", to: ana) == nil)
+
+    #expect(
+        viewModel.sharedEmailNote(for: "Team@Example.com", profileID: ana)
+            == "Also on Ben's profile. Scribe won't choose between them."
+    )
+
+    await viewModel.deleteProfile(ben)
+    #expect(viewModel.sharedEmailNote(for: "Team@Example.com", profileID: ana) == nil)
+    #expect(viewModel.emailAddresses[ben] == nil)
+}

@@ -96,14 +96,12 @@ public struct FinalRecordingHandoff: Sendable {
 
     private let modelProfileID: String
     private let microphoneSpeakerPrior: Bool
-    private let speakerCount: TranscriptionSpeakerCount
     private let supportedSchemaVersions: Set<Int>
     private let exportDirectory: URL?
     private let checksumOfFile: @Sendable (URL) throws -> String
 
     public init(
         modelProfileID: String = FinalRecordingHandoff.defaultModelProfileID,
-        speakerCount: TranscriptionSpeakerCount = .automatic,
         microphoneSpeakerPrior: Bool = false,
         supportedSchemaVersions: Set<Int> = FinalRecordingHandoff.supportedSchemaVersions,
         exportDirectory: URL? = nil,
@@ -112,7 +110,6 @@ public struct FinalRecordingHandoff: Sendable {
         checksumOfFile: @escaping @Sendable (URL) throws -> String = { try AACM4AEncoder.sha256(ofFileAt: $0) }
     ) {
         self.modelProfileID = modelProfileID
-        self.speakerCount = speakerCount
         self.microphoneSpeakerPrior = microphoneSpeakerPrior
         self.supportedSchemaVersions = supportedSchemaVersions
         self.exportDirectory = exportDirectory
@@ -128,10 +125,14 @@ public struct FinalRecordingHandoff: Sendable {
     /// recognises it instead of starting a second run. `draftID` names the
     /// meeting draft opened when capture started, when there is one, and
     /// `participantProfileIDs` the people chosen in it while recording.
+    /// `speakerCount` is the count resolved for this session, and
+    /// `speakerCountSource` says whether the recording itself supplied it.
     public func request(
         forSessionAt sessionDirectory: URL,
         draftID: UUID? = nil,
-        participantProfileIDs: [UUID] = []
+        participantProfileIDs: [UUID] = [],
+        speakerCount: TranscriptionSpeakerCount = .automatic,
+        speakerCountSource: TranscriptionSpeakerCountSource? = nil
     ) throws -> TranscriptionRequest {
         let manifest = try readManifest(in: sessionDirectory)
 
@@ -178,7 +179,8 @@ public struct FinalRecordingHandoff: Sendable {
             provenance: TranscriptionProvenance(producerID: Self.producerID, sessionID: manifest.sessionID),
             title: manifest.title,
             draftID: draftID,
-            participantProfileIDs: participantProfileIDs
+            participantProfileIDs: participantProfileIDs,
+            speakerCountSource: speakerCountSource
         )
     }
 

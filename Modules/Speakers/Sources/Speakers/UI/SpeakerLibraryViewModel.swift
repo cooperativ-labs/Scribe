@@ -59,6 +59,7 @@ public final class SpeakerLibraryViewModel {
             }
         }
     }
+    public private(set) var emailAddresses: [UUID: [String]] = [:]
     public var selectedProfileID: UUID?
 
     @ObservationIgnored private let store: SpeakerProfileStore
@@ -77,6 +78,7 @@ public final class SpeakerLibraryViewModel {
             let snapshot = try await self.store.snapshot()
             self.revision = snapshot.revision
             self.ownerProfileID = try await self.store.owner()?.profileID
+            self.emailAddresses = try await self.store.emailAddressesByProfile()
             self.rows = snapshot.profiles
                 .map(SpeakerLibraryRow.init)
                 .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
@@ -117,6 +119,49 @@ public final class SpeakerLibraryViewModel {
 
     public func deleteProfile(_ profileID: UUID) async {
         await reloading { try await self.store.deleteProfile(profileID: profileID) }
+    }
+
+    // Email edits return their failure message instead of setting `errorMessage`,
+    // so it appears beside the field being edited. Each returns nil on success.
+
+    public func addEmailAddress(_ address: String, to profileID: UUID) async -> String? {
+        await editingEmail { try await self.store.addEmailAddress(profileID: profileID, address: address) }
+    }
+
+    public func updateEmailAddress(_ oldAddress: String, to newAddress: String, for profileID: UUID) async -> String? {
+        await editingEmail {
+            try await self.store.updateEmailAddress(
+                profileID: profileID, oldAddress: oldAddress, newAddress: newAddress
+            )
+        }
+    }
+
+    public func removeEmailAddress(_ address: String, from profileID: UUID) async -> String? {
+        await editingEmail { try await self.store.removeEmailAddress(profileID: profileID, address: address) }
+    }
+
+    /// Says who else has this address. Sharing is allowed, so this is not an error.
+    public func sharedEmailNote(for address: String, profileID: UUID) -> String? {
+        let key = SpeakerProfileStore.emailAddressKey(address)
+        let others = rows.filter { row in
+            row.id != profileID
+                && emailAddresses[row.id, default: []].contains { SpeakerProfileStore.emailAddressKey($0) == key }
+        }
+        guard let first = others.first else { return nil }
+        let owners = others.count == 1 ? "\(first.displayName)'s profile" : "\(others.count) other profiles"
+        return "Also on \(owners). Scribe won't choose between them."
+    }
+
+    /// Reloads even after a failure, so a stale list corrects itself.
+    private func editingEmail(_ work: () async throws -> Void) async -> String? {
+        var failure: String?
+        do {
+            try await work()
+        } catch {
+            failure = Self.describe(error)
+        }
+        await load()
+        return failure
     }
 
     /// Reloads only after a successful write, so a failure's message survives.

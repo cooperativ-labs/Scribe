@@ -456,7 +456,9 @@ final class ModuleIntegrationTests: XCTestCase {
             configuration: .init(transcriptStoreURL: storeURL),
             stageRunner: ScriptedWorkerStageRunner(hostStageRunner: TranscriptAssemblyStageRunner())
         )
-        _ = try await coordinator.enqueue(TranscriptionRequest(sourceURL: firstSource, modelProfileID: "parakeet-v3"))
+        _ = try await coordinator.enqueue(TranscriptionRequest(
+            sourceURL: firstSource, speakerCount: .upTo(3), modelProfileID: "parakeet-v3", speakerCountSource: .recording
+        ))
         _ = try await coordinator.enqueue(TranscriptionRequest(sourceURL: secondSource, modelProfileID: "parakeet-v3"))
         await coordinator.runPending()
 
@@ -496,6 +498,8 @@ final class ModuleIntegrationTests: XCTestCase {
         // A rerun of the combined recording stays in its meeting rather than
         // starting a separate one.
         let rerun = try await coordinator.retranscribe(combined.job, modelProfileID: "parakeet-v3", speakerCount: .automatic)
+        XCTAssertNil(combined.job.request.speakerCountSource, "one meeting's maximum does not describe both")
+        XCTAssertEqual(rerun.request.speakerCount, .automatic)
         XCTAssertEqual(
             rerun.runDirectoryURL.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL,
             combined.runDirectoryURL.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL

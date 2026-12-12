@@ -19,6 +19,8 @@ struct FakeTranscriptionWorker {
         case pauseSeconds(Double)
         /// Fails the helper unless the run request contains this JSON fragment.
         case requireRunRequestContains(String)
+        /// Fails the helper if the run request contains this text.
+        case requireRunRequestOmits(String)
         /// Blocks until the host sends another record, such as a cancel.
         case awaitRecord
         /// Leaves abruptly, the way a crashing helper does.
@@ -82,6 +84,8 @@ struct FakeTranscriptionWorker {
             case let .requireRunRequestContains(fragment):
                 let quoted = fragment.replacingOccurrences(of: "'", with: "'\\\"'\\\"'")
                 lines.append("printf '%s' \"$line\" | grep -F '\(quoted)' >/dev/null || exit 42")
+            case let .requireRunRequestOmits(text):
+                lines.append("printf '%s' \"$line\" | grep -F '\(text)' >/dev/null && exit 42")
             case .awaitRecord:
                 lines.append("IFS= read -r cancel_line || exit 0")
             case .crash:

@@ -78,10 +78,12 @@ public enum RecordingCoordinatorEvent: Sendable, Equatable {
 public struct CaptureStartedEvent: Sendable, Equatable {
     public let activity: RecordingActivity
     public let sessionDirectory: URL
+    public let calendarMeeting: CalendarMeetingReference?
 
-    public init(activity: RecordingActivity, sessionDirectory: URL) {
+    public init(activity: RecordingActivity, sessionDirectory: URL, calendarMeeting: CalendarMeetingReference? = nil) {
         self.activity = activity
         self.sessionDirectory = sessionDirectory
+        self.calendarMeeting = calendarMeeting
     }
 }
 
@@ -214,7 +216,7 @@ public actor RecordingCoordinator {
     ///
     /// - Parameter title: the meeting being recorded, when known. It names the
     ///   session directory and is carried in the manifest to the transcript.
-    public func start(title: String? = nil) async {
+    public func start(title: String? = nil, calendarMeeting: CalendarMeetingReference? = nil) async {
         guard currentState == .idle || isErrorState else { return }
         transition(to: .starting)
         do {
@@ -249,7 +251,9 @@ public actor RecordingCoordinator {
             try store.updateCaptureSources(CaptureSourceUpdate(scope: sources.scope, microphone: sources.microphone))
             let activity = RecordingActivity(sessionID: sessionID, startedAt: now(), title: store.manifest.title)
             transition(to: .recording(activity))
-            emit(.captureStarted(CaptureStartedEvent(activity: activity, sessionDirectory: store.sessionDirectory)))
+            emit(.captureStarted(CaptureStartedEvent(
+                activity: activity, sessionDirectory: store.sessionDirectory, calendarMeeting: calendarMeeting
+            )))
             if let pendingInterruption {
                 self.pendingInterruption = nil
                 await stop(reason: pendingInterruption)

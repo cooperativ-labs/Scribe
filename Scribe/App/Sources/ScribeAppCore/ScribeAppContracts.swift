@@ -69,6 +69,11 @@ public struct TranscriptionRequest: Codable, Sendable, Equatable, Identifiable {
     /// unlisted people can still be recognised. Nil when none were chosen,
     /// which leaves attribution exactly as it was before hints existed.
     public let participantProfileIDs: [UUID]?
+    /// Where `speakerCount` came from when it was chosen for this meeting, so
+    /// a later rerun keeps it. Nil when Settings supplied it, as in every
+    /// request from before this existed. Not part of the import fingerprint:
+    /// it does not change the transcript.
+    public let speakerCountSource: TranscriptionSpeakerCountSource?
 
     public var id: UUID { requestID }
 
@@ -88,7 +93,8 @@ public struct TranscriptionRequest: Codable, Sendable, Equatable, Identifiable {
         provenance: TranscriptionProvenance? = nil,
         title: String? = nil,
         draftID: UUID? = nil,
-        participantProfileIDs: [UUID]? = nil
+        participantProfileIDs: [UUID]? = nil,
+        speakerCountSource: TranscriptionSpeakerCountSource? = nil
     ) {
         self.requestID = requestID
         self.sourceURL = sourceURL
@@ -106,6 +112,7 @@ public struct TranscriptionRequest: Codable, Sendable, Equatable, Identifiable {
         self.title = title
         self.draftID = draftID
         self.participantProfileIDs = Self.normalizedParticipants(participantProfileIDs)
+        self.speakerCountSource = speakerCountSource
     }
 
     /// Distinct IDs in the order chosen, or nil for none, so an empty choice
@@ -150,7 +157,16 @@ public enum TranscriptionLanguageMode: String, Codable, Sendable, Equatable {
     case automatic
 }
 
+public enum TranscriptionSpeakerCountSource: String, Codable, Sendable, Equatable {
+    /// Set for the recording, by the person or its calendar invitation.
+    case recording
+    /// Chosen when reprocessing the meeting.
+    case rerun
+}
+
 public enum TranscriptionSpeakerCount: Sendable, Equatable {
+    public static let recordingMaximumLimit = 50
+
     case automatic
     case known(Int)
     case upTo(Int)

@@ -13,16 +13,58 @@ public protocol TranscriptSpeakerDirectory: Sendable {
     /// confirmed signatures is not eligible for automatic matching.
     func createPerson(named name: String) async throws -> SpeakerPersonRef
     func enroll(_ request: SpeakerEnrollmentRequest) async throws -> SpeakerEnrollmentResult
-    /// People whose saved voice the matcher can use: automatic matching on
-    /// and at least one signature compatible with the current model. Only
-    /// they can be chosen as a recording's participants.
-    func voiceMatchablePeople() async throws -> [SpeakerPersonRef]
+    /// Every saved person, any of whom can be chosen as a recording's
+    /// participant, with whether the matcher can name them by voice.
+    func participantCandidates() async throws -> [TranscriptParticipantCandidate]
 }
 
 public extension TranscriptSpeakerDirectory {
-    /// A directory that cannot tell offers nobody, rather than people whose
-    /// voices the matcher would ignore.
-    func voiceMatchablePeople() async throws -> [SpeakerPersonRef] { [] }
+    /// A directory that cannot tell offers nobody, rather than guessing
+    /// whose voice is saved.
+    func participantCandidates() async throws -> [TranscriptParticipantCandidate] { [] }
+}
+
+/// Whether automatic matching can name a saved person, and if not, why.
+public enum ParticipantVoiceStatus: Equatable, Sendable {
+    case usable
+    case noSavedVoice
+    /// Every signature came from an older embedding model.
+    case needsReenrollment
+    case matchingOff
+
+    init(_ profile: SpeakerProfile) {
+        self = if profile.signatures.isEmpty {
+            .noSavedVoice
+        } else if !profile.automaticMatchingEnabled {
+            .matchingOff
+        } else if !profile.isMatchingEligible {
+            .needsReenrollment
+        } else {
+            .usable
+        }
+    }
+
+    /// What the participant list says beside the name; nothing when usable.
+    public var label: String? {
+        switch self {
+        case .usable: nil
+        case .noSavedVoice: "No saved voice"
+        case .needsReenrollment: "Voice needs re-enrolling"
+        case .matchingOff: "Matching off"
+        }
+    }
+}
+
+public struct TranscriptParticipantCandidate: Identifiable, Equatable, Sendable {
+    public let person: SpeakerPersonRef
+    public let voice: ParticipantVoiceStatus
+
+    public var id: UUID { person.profileID }
+
+    public init(person: SpeakerPersonRef, voice: ParticipantVoiceStatus) {
+        self.person = person
+        self.voice = voice
+    }
 }
 
 /// Binds the review window to the real speaker library and enrollment pipeline.
@@ -53,8 +95,10 @@ public struct SpeakerLibraryTranscriptDirectory: TranscriptSpeakerDirectory {
         try await pipeline.enroll(request: request, into: store, using: extractor)
     }
 
-    public func voiceMatchablePeople() async throws -> [SpeakerPersonRef] {
-        try await store.matchingEligibleProfiles().map(\.personRef)
+    public func participantCandidates() async throws -> [TranscriptParticipantCandidate] {
+        try await store.profiles().map {
+            TranscriptParticipantCandidate(person: $0.personRef, voice: ParticipantVoiceStatus($0))
+        }
     }
 }
 

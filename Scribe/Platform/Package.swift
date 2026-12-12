@@ -9,9 +9,13 @@ let package = Package(
         .library(name: "ScribeFileHash", targets: ["ScribeFileHash"]),
         .library(name: "PlatformTestSupport", targets: ["PlatformTestSupport"]),
     ],
+    dependencies: [.package(path: "../App")],
     targets: [
         .target(name: "ScribeFileHash"),
-        .target(name: "Platform", dependencies: ["ScribeFileHash"]),
+        .target(name: "Platform", dependencies: [
+            "ScribeFileHash",
+            .product(name: "ScribeAppCore", package: "app")
+        ]),
         .target(name: "PlatformTestSupport", dependencies: ["Platform"], path: "Tests/Support"),
         .testTarget(name: "PlatformTests", dependencies: ["Platform", "PlatformTestSupport"])
     ]

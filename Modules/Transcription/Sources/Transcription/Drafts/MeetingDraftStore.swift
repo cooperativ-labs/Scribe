@@ -106,10 +106,17 @@ public actor MeetingDraftStore {
         sessionID: UUID,
         defaultTitle: String,
         handoff: MeetingHandoffSettings = MeetingHandoffSettings(),
+        speakerHints: MeetingSpeakerHints? = nil,
         now: Date = Date()
     ) -> (draft: MeetingDraft, created: Bool) {
         if let existing = draft(forSession: sessionID) { return (existing, false) }
-        let draft = MeetingDraft(recorderSessionID: sessionID, createdAt: now, defaultTitle: defaultTitle, handoff: handoff)
+        let draft = MeetingDraft(
+            recorderSessionID: sessionID,
+            createdAt: now,
+            defaultTitle: defaultTitle,
+            handoff: handoff,
+            speakerHints: speakerHints
+        )
         drafts[draft.id] = draft
         dirty.insert(draft.id)
         write(draft.id)

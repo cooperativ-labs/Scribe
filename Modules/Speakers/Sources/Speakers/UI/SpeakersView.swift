@@ -140,6 +140,10 @@ private struct SpeakerProfileDetail: View {
                     .disabled(editedName.trimmingCharacters(in: .whitespacesAndNewlines) == row.displayName)
             }
 
+            // Keyed by profile so unsaved text never follows a change of selection.
+            SpeakerEmailSection(profileID: row.id, viewModel: viewModel)
+                .id(row.id)
+
             Section("My profile") {
                 Toggle("This is me", isOn: Binding(
                     get: { viewModel.ownerProfileID == row.id },

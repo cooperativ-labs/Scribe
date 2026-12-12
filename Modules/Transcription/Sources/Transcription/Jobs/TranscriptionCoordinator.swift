@@ -265,6 +265,7 @@ public actor TranscriptionCoordinator {
         let request = retainedSourceRequest(
             from: previous,
             speakerCount: speakerCount,
+            speakerCountSource: .rerun,
             speakerLibraryRevision: previous.request.speakerLibraryRevision,
             vocabularyRevision: previous.request.vocabularyRevision,
             modelProfileID: previous.request.modelProfileID,
@@ -275,7 +276,8 @@ public actor TranscriptionCoordinator {
     }
 
     /// Queues a fresh run over a retained source with the host's current model
-    /// profile and speaker-count setting. Vocabulary revision is left unset so
+    /// profile. A count that came from the recording or an earlier rerun is
+    /// kept; otherwise `speakerCount`, the current setting, applies. Vocabulary revision is left unset so
     /// enqueue records whatever glossary is in force now. No checkpoint is
     /// copied: a model or settings change must not mix with old ASR output.
     /// The prior run directory, including review revisions, is never touched.
@@ -287,9 +289,11 @@ public actor TranscriptionCoordinator {
         microphoneSpeakerPrior: Bool? = nil,
         title: String? = nil
     ) throws -> TranscriptionJob {
+        let countSource = previous.request.speakerCountSource
         let request = retainedSourceRequest(
             from: previous,
-            speakerCount: speakerCount,
+            speakerCount: countSource == nil ? speakerCount : previous.request.speakerCount,
+            speakerCountSource: countSource,
             speakerLibraryRevision: nil,
             vocabularyRevision: nil,
             modelProfileID: modelProfileID,
@@ -320,6 +324,7 @@ public actor TranscriptionCoordinator {
     private func retainedSourceRequest(
         from previous: TranscriptionJob,
         speakerCount: TranscriptionSpeakerCount,
+        speakerCountSource: TranscriptionSpeakerCountSource?,
         speakerLibraryRevision: String?,
         vocabularyRevision: String?,
         modelProfileID: String,
@@ -345,7 +350,8 @@ public actor TranscriptionCoordinator {
             provenance: previous.request.provenance,
             title: title ?? previous.request.title,
             draftID: previous.request.draftID,
-            participantProfileIDs: previous.request.participantProfileIDs
+            participantProfileIDs: previous.request.participantProfileIDs,
+            speakerCountSource: speakerCountSource
         )
     }
 
@@ -488,9 +494,15 @@ public actor TranscriptionCoordinator {
     }
 
     private func isCompatible(_ checkpoint: TranscriptionStageCheckpoint, with job: TranscriptionJob) -> Bool {
-        checkpoint.sourceFingerprint == job.sourceFingerprint &&
-        checkpoint.modelFingerprint == job.modelFingerprint &&
-        checkpoint.configurationFingerprint == job.configurationFingerprint
+        // The host reads artifacts from this run. A retry in a fresh
+        // directory cannot skip a stage on the strength of another run's file.
+        if let artifact = checkpoint.artifactURL {
+            guard artifact.deletingLastPathComponent().standardizedFileURL.path == job.runDirectoryURL.standardizedFileURL.path,
+                  fileManager.fileExists(atPath: artifact.path) else { return false }
+        }
+        return checkpoint.sourceFingerprint == job.sourceFingerprint &&
+            checkpoint.modelFingerprint == job.modelFingerprint &&
+            checkpoint.configurationFingerprint == job.configurationFingerprint
     }
 
     private static func requeuePersistedJobs(

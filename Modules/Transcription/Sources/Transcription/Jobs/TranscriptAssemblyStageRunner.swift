@@ -80,6 +80,9 @@ struct DiarizationRecord: Codable, Sendable {
         let dominantEmbeddingFraction: Double?
         let dominantIntervalFraction: Double?
         let separationAppearsCollapsed: Bool
+        /// Whether the requested maximum changed the clustering. Nil without a
+        /// maximum and in runs made before it was recorded.
+        var speakerMaximumApplied: Bool? = nil
 
         struct Occupancy: Codable, Sendable {
             let clusterID: String
@@ -282,12 +285,16 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
 
         var warnings = reconciled.warnings
         if diarization.clusteringDiagnostics?.separationAppearsCollapsed == true {
-            let automatic = diarization.configuration?.knownSpeakerCount == nil && diarization.configuration?.maximumSpeakerCount == nil
+            let message = if diarization.configuration?.knownSpeakerCount != nil {
+                "Speaker separation appears highly imbalanced despite the selected speaker count. Review the speaker labels before relying on attribution."
+            } else if diarization.configuration?.maximumSpeakerCount != nil {
+                "Speaker separation appears highly imbalanced with the selected maximum. Review the speaker labels before relying on attribution."
+            } else {
+                "Automatic speaker separation appears highly imbalanced. Review speaker labels or reprocess with the known speaker count."
+            }
             warnings.append(TranscriptWarning(
                 code: "transcription.diarization.collapsedOccupancy",
-                message: automatic
-                    ? "Automatic speaker separation appears highly imbalanced. Review speaker labels or reprocess with the known speaker count."
-                    : "Speaker separation appears highly imbalanced despite the selected speaker count. Review the speaker labels before relying on attribution."
+                message: message
             ))
         }
         let build: SpeakerTurnBuildResult
@@ -425,7 +432,7 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
             ])
         }
         if let diagnostics = diarization.clusteringDiagnostics {
-            processingOptions["diarization_diagnostics"] = .object([
+            var recorded: [String: JSONValue] = [
                 "heuristic_version": .string(diagnostics.heuristicVersion),
                 "embedding_count": .number(Double(diagnostics.embeddingCount)),
                 "interval_count": .number(Double(diagnostics.intervalCount)),
@@ -439,7 +446,9 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
                     "interval_count": .number(Double(occupancy.intervalCount)),
                     "interval_seconds": .number(occupancy.intervalSeconds),
                 ]) }),
-            ])
+            ]
+            if let applied = diagnostics.speakerMaximumApplied { recorded["speaker_maximum_applied"] = .boolean(applied) }
+            processingOptions["diarization_diagnostics"] = .object(recorded)
         }
         var resolvedEngineRevisions = engineRevisions
         if let engine = diarization.engine {

@@ -241,7 +241,8 @@ final class TranscriptionHostService {
             )
         }
         lifecycle.publishHandoff = { [weak self] directory, draftID in
-            await self?.publish(sessionDirectory: directory, draftID: draftID) ?? "Transcription is not available right now."
+            guard let self else { return "Transcription is not available right now." }
+            return await self.publish(sessionDirectory: directory, draftID: draftID)
         }
         lifecycle.sessionDirectory = { [weak self] sessionID in
             self?.reviewSessions[sessionID]?.directoryURL
@@ -300,8 +301,33 @@ final class TranscriptionHostService {
 
     /// Capture became active for a session: its placeholder row appears now.
     func draftCaptureStarted(sessionID: UUID, startedAt: Date, title: String?, sessionName: String) {
+        // Read now: a later change in Settings is for later recordings.
+        let exactSpeakerCount: Int? = if case .known(let count) = speakerCount { count } else { nil }
         enqueueDraftWork { drafts in
-            await drafts.captureStarted(sessionID: sessionID, startedAt: startedAt, title: title, sessionName: sessionName)
+            await drafts.captureStarted(
+                sessionID: sessionID,
+                startedAt: startedAt,
+                title: title,
+                sessionName: sessionName,
+                exactSpeakerCount: exactSpeakerCount
+            )
+        }
+    }
+
+    /// Resolves a new recording's calendar defaults on their own task, so a
+    /// slow calendar holds up neither capture nor Stop. Only applying the
+    /// result waits its turn behind the draft's opening; a recording that has
+    /// ended by then ignores it.
+    func fillSpeakerDefaults(
+        sessionID: UUID,
+        resolve: @escaping @MainActor (
+            _ profileIDsForAddresses: @escaping @Sendable (Set<String>) async throws -> [String: Set<UUID>]
+        ) async -> MeetingCalendarDefaults
+    ) {
+        let speakerStore = speakerStore
+        Task { [weak self] in
+            let defaults = await resolve { try await speakerStore?.profileIDs(forAddressKeys: $0) ?? [:] }
+            self?.enqueueDraftWork { $0.applyCalendarDefaults(sessionID: sessionID, defaults) }
         }
     }
 
@@ -366,8 +392,11 @@ final class TranscriptionHostService {
             }
             finish()
         }
-        Task { @MainActor in
+        Task { @MainActor [weak self] in
             await chain?.value
+            // The lifecycle first: an edit made a moment ago may not have
+            // reached the store yet.
+            await self?.drafts?.flushAll()
             await store.flushAll()
             timeout.cancel()
             finish()
@@ -738,7 +767,8 @@ final class TranscriptionHostService {
     }
 
     /// Re-runs recognition and diarization from the retained source using the
-    /// models and speaker-count setting currently configured for new imports.
+    /// models configured for new imports. The speaker-count setting applies
+    /// only when no count was chosen for the meeting.
     func retranscribeTranscript(fileID: TranscriptReviewFile.ID) async -> TranscriptReprocessingOutcome {
         guard let previous = reviewedRun(fileID: fileID) else {
             return TranscriptReprocessingOutcome(message: "The original transcription run could not be found.", isFailure: true)
@@ -753,7 +783,7 @@ final class TranscriptionHostService {
             )
             await refreshAndRunPending()
             return TranscriptReprocessingOutcome(
-                message: "Queued a new transcription with the current models and settings. This transcript and its edits were kept.",
+                message: "Queued a new transcription with the current models. This transcript and its edits were kept.",
                 isFailure: false
             )
         } catch {
@@ -964,6 +994,14 @@ extension TranscriptionHostService: MeetingDraftEditing {
 
     func setParticipantProfileIDs(draftID: UUID, _ profileIDs: [UUID]) {
         drafts?.setParticipantProfileIDs(draftID: draftID, profileIDs)
+    }
+
+    func speakerHints(draftID: UUID) -> MeetingSpeakerHints? {
+        drafts?.speakerHints(draftID: draftID)
+    }
+
+    func setMaximumSpeakers(draftID: UUID, _ maximum: Int?) {
+        drafts?.setMaximumSpeakers(draftID: draftID, maximum)
     }
 }
 

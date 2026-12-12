@@ -87,13 +87,17 @@ final class WorkerIntegrationTests: XCTestCase {
         await client.shutdown()
     }
 
-    func testARealWorkerFailureLeavesTheJobRetryableFromItsCompletedStage() async throws {
+    func testWorkerCrashAndRelaunchKeepRecordingChoicesThroughRetry() async throws {
         // The helper's guarded crash hook leaves abruptly part-way through the
         // transcription stage, after the prepare checkpoint is committed.
         let runner = try makeStageRunner(additionalRunOptions: ["testMode": .boolean(true), "testCrashDuringStage": .string("transcribe")])
         let store = root.appending(path: "Meeting Transcripts", directoryHint: .isDirectory)
         let coordinator = try TranscriptionCoordinator(configuration: .init(transcriptStoreURL: store), stageRunner: runner)
-        let job = try await coordinator.enqueue(.init(sourceURL: try fixtureURL(), modelProfileID: "parakeet-v3"))
+        let sam = UUID()
+        let job = try await coordinator.enqueue(.init(
+            sourceURL: try fixtureURL(), speakerCount: .upTo(3), modelProfileID: "parakeet-v3",
+            participantProfileIDs: [sam], speakerCountSource: .recording
+        ))
 
         await coordinator.runPending()
 
@@ -107,6 +111,17 @@ final class WorkerIntegrationTests: XCTestCase {
         let retry = try await coordinator.retry(jobID: job.id)
         XCTAssertEqual(Set(retry.checkpoints.keys), [.preparing])
         await runner.shutdown()
+
+        let healthy = try makeStageRunner()
+        let relaunched = try TranscriptionCoordinator(configuration: .init(transcriptStoreURL: store), stageRunner: healthy)
+        await relaunched.runPending()
+        let result = await relaunched.job(id: retry.id)
+        let completed = try XCTUnwrap(result)
+        XCTAssertEqual(completed.state, .complete)
+        XCTAssertEqual(completed.request.speakerCount, .upTo(3))
+        XCTAssertEqual(completed.request.participantProfileIDs, [sam])
+        XCTAssertEqual(completed.checkpoints[.preparing]?.artifactURL, retry.runDirectoryURL.appending(path: "prepare.json"))
+        await healthy.shutdown()
     }
 
     // MARK: - Helpers
@@ -211,7 +226,7 @@ final class WorkerIntegrationTests: XCTestCase {
         XCTAssertNil(transcript.vocabularyWarning)
     }
 
-    private func installation() throws -> WorkerInstallation {
+    func installation() throws -> WorkerInstallation {
         let package = repositoryRoot.appending(path: "Workers/TranscriptionWorker", directoryHint: .isDirectory)
         var candidates: [URL] = []
         if let override = ProcessInfo.processInfo.environment[WorkerLocator.executablePathEnvironmentKey] {

@@ -51,7 +51,8 @@ import Testing
         let stream = await coordinator.events()
         var iterator = stream.makeAsyncIterator()
 
-        await coordinator.start(title: "Planning")
+        let meeting = CalendarMeetingReference(eventIdentifier: "private-event-id", occurrenceStart: Date(), title: "Planning")
+        await coordinator.start(title: "Planning", calendarMeeting: meeting)
         await coordinator.pause()
         await coordinator.resume()
         await coordinator.stop()
@@ -70,6 +71,9 @@ import Testing
         let directory = try onlySessionDirectory(in: root)
         #expect(started.first?.sessionDirectory.standardizedFileURL == directory.standardizedFileURL)
         #expect(started.first?.activity.title == "Planning")
+        #expect(started.first?.calendarMeeting == meeting)
+        let manifest = try String(contentsOf: directory.appendingPathComponent("metadata.json"), encoding: .utf8)
+        #expect(!manifest.contains(meeting.eventIdentifier))
         let stopped = observed.compactMap { event -> RecordingStoppedEvent? in
             if case .recordingStopped(let stopped) = event { return stopped }
             return nil

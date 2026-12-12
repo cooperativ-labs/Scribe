@@ -77,7 +77,12 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
     /// Handoff edits not yet in the draft store; the mirror keeps the newest
     /// local settings meanwhile, as it does for notes.
     private var pendingHandoffs: [UUID: Int] = [:]
-    /// Serialises draft writes made from here (notes and handoff settings),
+    /// Maximum and participant edits not yet in the draft store, kept in the
+    /// mirror the same way.
+    private var pendingSpeakerHints: [UUID: Int] = [:]
+    /// Drafts whose recording is ending: their speaker hints take no more edits.
+    private var endingDrafts: Set<UUID> = []
+    /// Serialises draft writes made from here (notes, handoff, speaker hints),
     /// so they reach the store in the order they were made.
     private var notesChain: Task<Void, Never>?
     private static let logger = Logger(subsystem: "com.scribe.app", category: "MeetingNotes")
@@ -119,13 +124,26 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
     // MARK: - Capture
 
     /// Capture is active for a session: open its draft, once. Resume and
-    /// repeated start events find the same draft.
+    /// repeated start events find the same draft. `exactSpeakerCount` is
+    /// "Exactly N" from Settings as it was when capture started.
     @discardableResult
-    public func captureStarted(sessionID: UUID, startedAt: Date, title: String?, sessionName: String) async -> MeetingDraft {
+    public func captureStarted(
+        sessionID: UUID,
+        startedAt: Date,
+        title: String?,
+        sessionName: String,
+        exactSpeakerCount: Int? = nil
+    ) async -> MeetingDraft {
         liveCapture = LiveCaptureState(sessionID: sessionID, startedAt: startedAt)
         let handoff = preferences.map(MeetingHandoffSettings.init(seededFrom:)) ?? MeetingHandoffSettings()
         let defaultTitle = nonEmpty(title) ?? sessionName
-        let (draft, _) = await store.open(sessionID: sessionID, defaultTitle: defaultTitle, handoff: handoff, now: startedAt)
+        let (draft, _) = await store.open(
+            sessionID: sessionID,
+            defaultTitle: defaultTitle,
+            handoff: handoff,
+            speakerHints: MeetingSpeakerHints(exactCountFromSettings: exactSpeakerCount),
+            now: startedAt
+        )
         await refresh(draft.id)
         return draft
     }
@@ -144,7 +162,7 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
         // interrupted recording and overwrite the real stop reason.
         defer { endLiveCapture(sessionID) }
         guard let id = draftID(forSession: sessionID) else { return }
-        await mutate(id, flush: true) { draft in
+        await endRecording(id) { draft in
             if case .recording = draft.phase { draft.phase = .awaitingTranscription(reason) }
             if draft.stopReason == nil { draft.stopReason = reason }
         }
@@ -155,7 +173,7 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
     public func captureFailed(sessionID: UUID, message: String) async {
         defer { endLiveCapture(sessionID) }
         guard let id = draftID(forSession: sessionID) else { return }
-        await mutate(id, flush: true) { draft in
+        await endRecording(id) { draft in
             if case .recording = draft.phase { draft.phase = .awaitingTranscription(.streamFailure) }
             if draft.stopReason == nil { draft.stopReason = .streamFailure }
             draft.captureFailure = message
@@ -229,7 +247,7 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
     private func perform(_ action: MeetingDraftReconciliationAction, runs: [StoredTranscriptRun]) async {
         switch action {
         case .markInterrupted(let id):
-            await mutate(id, flush: true) { draft in
+            await endRecording(id) { draft in
                 guard case .recording = draft.phase else { return }
                 draft.phase = .awaitingTranscription(.interrupted)
                 if draft.stopReason == nil { draft.stopReason = .interrupted }
@@ -239,7 +257,7 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
             // Once per draft per launch: a refused handoff (a checksum
             // mismatch, say) is reported, not retried on every state change.
             guard publishAttempts.insert(id).inserted else { return }
-            await store.flush(id: id)
+            await flush(draftID: id)
             _ = await publishHandoff?(sessionDirectory, id)
         case let .bindQueued(id, runID, recovered):
             await mutate(id, flush: true) { draft in
@@ -321,8 +339,9 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
         guard let directory = sessionDirectory?(draft.recorderSessionID) else {
             return "The recording for this meeting could not be found."
         }
-        await store.flush(id: draftID)
-        return await publishHandoff?(directory, draftID) ?? "Transcription is not available right now."
+        await flush(draftID: draftID)
+        guard let publishHandoff else { return "Transcription is not available right now." }
+        return await publishHandoff(directory, draftID)
     }
 
     public func summary(for draftID: UUID) -> MeetingDraftSummary? {
@@ -417,12 +436,13 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
         await refresh(draftID, onlyIfRowChanged: true)
     }
 
-    /// Whether an edit to this draft's notes or handoff settings made here
+    /// Whether an edit to this draft's notes, handoff or speaker hints made here
     /// has not reached the disk yet, or the last write failed. The floating
     /// notes panel never closes itself while this is true.
     public func hasUnsavedEdits(draftID: UUID) -> Bool {
         (pendingDraftNotes[draftID] ?? 0) > 0
             || (pendingHandoffs[draftID] ?? 0) > 0
+            || (pendingSpeakerHints[draftID] ?? 0) > 0
             || dirtySidecars.contains(draftID)
             || saveStates[draftID]?.isSaved == false
     }
@@ -604,29 +624,69 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
         await refresh(id, onlyIfRowChanged: true)
     }
 
-    // MARK: - Participants
+    // MARK: - Speaker hints
 
     public func participantProfileIDs(draftID: UUID) -> [UUID] {
         drafts[draftID]?.participantProfileIDs ?? []
     }
 
-    /// Replaces a draft's participants with what its header holds. Applied to
-    /// the mirror at once, so a handoff made a moment later already carries
-    /// them, and written after the quiet period. Refused once a run exists:
-    /// that run has its hints, and changing the draft would misdescribe it.
     public func setParticipantProfileIDs(draftID: UUID, _ profileIDs: [UUID]) {
-        guard let current = drafts[draftID], current.phase.isPlaceholder else { return }
-        let next = TranscriptionRequest.normalizedParticipants(profileIDs)
-        guard (current.participantProfileIDs ?? []) != (next ?? []) else { return }
-        drafts[draftID]?.participantProfileIDs = next
-        pendingHandoffs[draftID, default: 0] += 1
+        editSpeakerHints(draftID) { $0.setParticipants(profileIDs) }
+    }
+
+    public func speakerHints(draftID: UUID) -> MeetingSpeakerHints? {
+        drafts[draftID]?.speakerHints
+    }
+
+    public func setMaximumSpeakers(draftID: UUID, _ maximum: Int?) {
+        editSpeakerHints(draftID) { $0.setMaximumSpeakers(maximum) }
+    }
+
+    /// What a recording's calendar invitation suggests, whenever it arrives.
+    /// Looked up by session, so a result for a recording that has stopped is
+    /// dropped and never reaches the one that followed it.
+    public func applyCalendarDefaults(sessionID: UUID, _ defaults: MeetingCalendarDefaults) {
+        guard let id = draftID(forSession: sessionID) else { return }
+        if editSpeakerHints(id, { $0.applyCalendarDefaults(defaults) }) { didChange?() }
+    }
+
+    /// Applies a change to the mirror at once, so a later edit builds on it,
+    /// then writes it to disk in order. The change runs again on the store's
+    /// copy and checks the phase there too. Returns whether it changed
+    /// anything; nothing is accepted once the recording is ending.
+    @discardableResult
+    private func editSpeakerHints(_ id: UUID, _ change: @escaping @Sendable (inout MeetingDraft) -> Void) -> Bool {
+        guard let current = drafts[id], !endingDrafts.contains(id) else { return false }
+        var next = current
+        change(&next)
+        guard next != current else { return false }
+        drafts[id] = next
+        pendingSpeakerHints[id, default: 0] += 1
         let previous = notesChain
         let store = store
         notesChain = Task { [weak self] in
             await previous?.value
-            _ = try? await store.update(id: draftID) { $0.participantProfileIDs = next }
-            await self?.finishHandoffWrite(draftID)
+            _ = try? await store.update(id: id, flush: true, change)
+            await self?.finishSpeakerHintsWrite(id)
         }
+        return true
+    }
+
+    private func finishSpeakerHintsWrite(_ id: UUID) async {
+        let remaining = (pendingSpeakerHints[id] ?? 1) - 1
+        pendingSpeakerHints[id] = remaining > 0 ? remaining : nil
+        guard remaining <= 0 else { return }
+        await refresh(id, onlyIfRowChanged: true)
+    }
+
+    /// Moves a draft out of `recording`, which freezes its speaker hints.
+    /// New edits are refused from here on and the ones already accepted are
+    /// written first, so none is shown and then lost.
+    private func endRecording(_ id: UUID, _ change: @escaping @Sendable (inout MeetingDraft) -> Void) async {
+        endingDrafts.insert(id)
+        defer { endingDrafts.remove(id) }
+        await notesChain?.value
+        await mutate(id, flush: true, change)
     }
 
     // MARK: - Queued send
@@ -749,6 +809,10 @@ public final class MeetingDraftLifecycle: MeetingDraftEditing {
         }
         if pendingHandoffs[draft.id] != nil, let local = drafts[draft.id]?.handoff {
             draft.handoff = local
+        }
+        if pendingSpeakerHints[draft.id] != nil, let local = drafts[draft.id] {
+            draft.participantProfileIDs = local.participantProfileIDs
+            draft.speakerHints = local.speakerHints
         }
         if drafts[draft.id]?.phase != draft.phase {
             attachedNotes[draft.id] = nil

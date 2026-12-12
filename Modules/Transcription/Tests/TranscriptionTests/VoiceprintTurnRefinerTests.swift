@@ -130,6 +130,13 @@ final class VoiceprintTurnRefinerTests: XCTestCase {
             XCTAssertEqual(rows(refined).mapValues(\.startMs), rows(baseline).mapValues(\.startMs))
             XCTAssertEqual(rows(refined).mapValues(\.endMs), rows(baseline).mapValues(\.endMs))
         }
+        // A maximum is not a target: split voices still merge, and turns only
+        // move between voices the diarizer already found.
+        for maximum in [4, 6] {
+            let capped = try await run(with: excerpts, participants: [], count: .upTo(maximum))
+            XCTAssertEqual(capped.speakers.count, 3)
+            XCTAssertEqual(errors(capped), 0)
+        }
         let exactCount = try await run(with: excerpts, participants: [], count: .known(4))
         XCTAssertEqual(exactCount.speakers.count, 4)
         XCTAssertEqual(errors(exactCount), 0)

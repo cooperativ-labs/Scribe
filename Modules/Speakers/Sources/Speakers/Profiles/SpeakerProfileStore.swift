@@ -1,5 +1,19 @@
 import Foundation
 
+public enum SpeakerProfileEmailError: LocalizedError, Sendable, Equatable {
+    case invalidAddress
+    case duplicateAddress
+    case addressNotFound
+
+    public var errorDescription: String? {
+        switch self {
+        case .invalidAddress: "Enter a valid email address."
+        case .duplicateAddress: "Already on this profile."
+        case .addressNotFound: "That email address is no longer on this profile."
+        }
+    }
+}
+
 /// SQLite speaker library stored under a local directory.
 ///
 /// The production directory is Application Support; tests pass a temporary
@@ -81,6 +95,131 @@ public actor SpeakerProfileStore: SpeakerLibrary {
 
     public func currentEmbeddingModel() throws -> SpeakerEmbeddingModelIdentity? {
         try loadCurrentEmbeddingModel()
+    }
+
+    // Email aliases are local calendar lookup data, separate from SpeakerLibrary's matching inputs.
+    public func emailAddresses(profileID: UUID) throws -> [String] {
+        let statement = try database.prepare(
+            """
+            SELECT profile_emails.address FROM profiles
+            LEFT JOIN profile_emails ON profile_emails.profile_id = profiles.profile_id
+            WHERE profiles.profile_id = ?
+            ORDER BY profile_emails.created_at, profile_emails.address_key;
+            """
+        )
+        try statement.bind(index: 1, text: profileID.uuidString)
+        guard try statement.step() else {
+            throw SpeakerProfileStoreError.profileNotFound(profileID)
+        }
+        var addresses: [String] = []
+        repeat {
+            if let address = statement.optionalString(at: 0) { addresses.append(address) }
+        } while try statement.step()
+        return addresses
+    }
+
+    /// Every stored address, grouped by profile in the order it was added.
+    public func emailAddressesByProfile() throws -> [UUID: [String]] {
+        let statement = try database.prepare(
+            "SELECT profile_id, address FROM profile_emails ORDER BY created_at, address_key;"
+        )
+        var addresses: [UUID: [String]] = [:]
+        while try statement.step() {
+            let profileID = try uuid(statement.string(at: 0), field: "profile_id")
+            addresses[profileID, default: []].append(statement.string(at: 1))
+        }
+        return addresses
+    }
+
+    public func addEmailAddress(profileID: UUID, address: String) throws {
+        let address = try Self.validatedEmailAddress(address)
+        let key = Self.emailAddressKey(address)
+        try database.transaction {
+            try requireEmailProfile(profileID)
+            let statement = try database.prepare(
+                """
+                INSERT INTO profile_emails (profile_id, address_key, address, created_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT (profile_id, address_key) DO NOTHING RETURNING 1;
+                """
+            )
+            try statement.bind(index: 1, text: profileID.uuidString)
+            try statement.bind(index: 2, text: key)
+            try statement.bind(index: 3, text: address)
+            try statement.bind(index: 4, double: Date().timeIntervalSince1970)
+            guard try statement.step() else { throw SpeakerProfileEmailError.duplicateAddress }
+            try statement.step()
+        }
+    }
+
+    public func updateEmailAddress(profileID: UUID, oldAddress: String, newAddress: String) throws {
+        let oldKey = Self.emailAddressKey(try Self.validatedEmailAddress(oldAddress))
+        let address = try Self.validatedEmailAddress(newAddress)
+        let key = Self.emailAddressKey(address)
+        try database.transaction {
+            try requireEmailProfile(profileID)
+            let statement = try database.prepare(
+                """
+                UPDATE OR IGNORE profile_emails SET address_key = ?, address = ?
+                WHERE profile_id = ? AND address_key = ? RETURNING 1;
+                """
+            )
+            try statement.bind(index: 1, text: key)
+            try statement.bind(index: 2, text: address)
+            try statement.bind(index: 3, text: profileID.uuidString)
+            try statement.bind(index: 4, text: oldKey)
+            if try statement.step() {
+                try statement.step()
+                return
+            }
+
+            let existing = try database.prepare(
+                "SELECT 1 FROM profile_emails WHERE profile_id = ? AND address_key = ?;"
+            )
+            try existing.bind(index: 1, text: profileID.uuidString)
+            try existing.bind(index: 2, text: oldKey)
+            guard try existing.step() else { throw SpeakerProfileEmailError.addressNotFound }
+            throw SpeakerProfileEmailError.duplicateAddress
+        }
+    }
+
+    public func removeEmailAddress(profileID: UUID, address: String) throws {
+        let key = Self.emailAddressKey(try Self.validatedEmailAddress(address))
+        try database.transaction {
+            try requireEmailProfile(profileID)
+            let statement = try database.prepare(
+                "DELETE FROM profile_emails WHERE profile_id = ? AND address_key = ? RETURNING 1;"
+            )
+            try statement.bind(index: 1, text: profileID.uuidString)
+            try statement.bind(index: 2, text: key)
+            guard try statement.step() else { throw SpeakerProfileEmailError.addressNotFound }
+            try statement.step()
+        }
+    }
+
+    /// Returns every profile for each matched, normalized key, including ambiguous matches.
+    public func profileIDs(forAddressKeys addresses: Set<String>) throws -> [String: Set<UUID>] {
+        let keys = Set(addresses.map(Self.emailAddressKey))
+        guard !keys.isEmpty else { return [:] }
+        let statement = try database.prepare(
+            """
+            SELECT address_key, profile_id FROM profile_emails
+            WHERE address_key IN (SELECT value FROM json_each(?));
+            """
+        )
+        try statement.bind(index: 1, text: encodeJSON(Array(keys)))
+        var matches: [String: Set<UUID>] = [:]
+        while try statement.step() {
+            let profileID = try uuid(statement.string(at: 1), field: "profile_id")
+            matches[statement.string(at: 0), default: []].insert(profileID)
+        }
+        return matches
+    }
+
+    public nonisolated static func emailAddressKey(_ address: String) -> String {
+        address.trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .precomposedStringWithCanonicalMapping
     }
 
     @discardableResult
@@ -265,6 +404,29 @@ public actor SpeakerProfileStore: SpeakerLibrary {
     }
 
     // MARK: - Private
+
+    private func requireEmailProfile(_ profileID: UUID) throws {
+        let statement = try database.prepare("SELECT 1 FROM profiles WHERE profile_id = ?;")
+        try statement.bind(index: 1, text: profileID.uuidString)
+        guard try statement.step() else {
+            throw SpeakerProfileStoreError.profileNotFound(profileID)
+        }
+    }
+
+    private static func validatedEmailAddress(_ input: String) throws -> String {
+        let address = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = address.unicodeScalars.split(separator: "@", omittingEmptySubsequences: false)
+        let invalidCharacters = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
+        guard address.count <= 254,
+              parts.count == 2,
+              !parts[0].isEmpty,
+              !parts[1].isEmpty,
+              address.rangeOfCharacter(from: invalidCharacters) == nil
+        else {
+            throw SpeakerProfileEmailError.invalidAddress
+        }
+        return address
+    }
 
     private func requiredProfile(_ profileID: UUID) throws -> SpeakerProfile {
         guard let profile = try loadProfiles(profileID: profileID).first else {
@@ -527,6 +689,15 @@ public actor SpeakerProfileStore: SpeakerLibrary {
             created_at REAL NOT NULL,
             updated_at REAL NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS profile_emails (
+            profile_id TEXT NOT NULL REFERENCES profiles(profile_id) ON DELETE CASCADE,
+            address_key TEXT NOT NULL,
+            address TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            PRIMARY KEY (profile_id, address_key)
+        );
+        CREATE INDEX IF NOT EXISTS profile_emails_key ON profile_emails(address_key);
 
         CREATE TABLE IF NOT EXISTS library_owner (
             id INTEGER PRIMARY KEY CHECK (id = 1),

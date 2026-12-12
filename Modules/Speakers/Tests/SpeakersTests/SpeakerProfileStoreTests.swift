@@ -78,7 +78,7 @@ func createProfileFromEmptyStorePersistsStableIdentity() async throws {
 }
 
 @Test
-func everyWriteBumpsLibraryRevision() async throws {
+func writesToMatchingDataBumpLibraryRevision() async throws {
     let workspace = try Workspace("revision")
     let store = try SpeakerProfileStore(directoryURL: workspace.url)
     #expect(try await store.revision().sequence == 0)
@@ -195,9 +195,14 @@ func exportIdentityOmitsVectorsAndClips() async throws {
     try Data("clip".utf8).write(to: clipSource)
     let profile = try await store.createProfile(SpeakerProfileDraft(displayName: "Jordan"))
     try await store.addSignature(profileID: profile.profileID, draft: signatureDraft(clipURL: clipSource))
+    let matchingInput = try await store.snapshot()
+    let markerAddress = "export-privacy-marker@example.com"
+    try await store.addEmailAddress(profileID: profile.id, address: markerAddress)
     let loaded = try #require(await store.profile(id: profile.profileID))
 
+    #expect(try await store.snapshot() == matchingInput)
     let data = try JSONEncoder().encode(loaded.personRef)
+    #expect(!String(decoding: data, as: UTF8.self).contains(markerAddress))
     let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     #expect(Set(object.keys) == ["profileID", "displayName"])
     #expect(object["displayName"] as? String == "Jordan")
@@ -209,6 +214,109 @@ func exportIdentityOmitsVectorsAndClips() async throws {
     #expect(support.path.contains("Application Support"))
     #expect(support.lastPathComponent == "Speakers")
     #expect(!support.path.contains("Meeting Transcripts"))
+}
+
+@Test
+func emailMigrationPreservesExistingVoiceDataAndOwner() async throws {
+    let workspace = try Workspace("email-migration")
+    let store = try SpeakerProfileStore(directoryURL: workspace.url)
+    let clipSource = workspace.url.appendingPathComponent("source.wav")
+    let clipData = Data("saved clip".utf8)
+    try clipData.write(to: clipSource)
+    let profile = try await store.createProfile(.init(displayName: "Ana"))
+    let enrolled = try await store.addSignature(profileID: profile.id, draft: signatureDraft(clipURL: clipSource))
+    try await store.setOwner(profileID: profile.id)
+    try await store.setCurrentEmbeddingModel(wespeakerV1)
+    let previousSnapshot = try await store.snapshot()
+
+    // Recreate the prior schema while retaining the real profile, model, and voice data.
+    let legacyDatabase = try SQLiteDatabase(fileURL: store.databaseURL)
+    try legacyDatabase.execute("DROP TABLE profile_emails;")
+
+    let migrated = try SpeakerProfileStore(directoryURL: workspace.url)
+    #expect(try await migrated.emailAddresses(profileID: profile.id).isEmpty)
+    try await migrated.addEmailAddress(profileID: profile.id, address: "ana@example.com")
+    #expect(try await migrated.snapshot() == previousSnapshot)
+    #expect(try await migrated.currentEmbeddingModel() == wespeakerV1)
+    #expect(try await migrated.owner() == enrolled.personRef)
+    let clipURL = try #require(enrolled.signatures.first?.retainedClipURL)
+    #expect(try Data(contentsOf: clipURL) == clipData)
+}
+
+@Test
+func emailAddressesPersistAndEditsAndDeletesAreScopedToOneProfile() async throws {
+    let workspace = try Workspace("email-crud")
+    let store = try SpeakerProfileStore(directoryURL: workspace.url)
+    let ana = try await store.createProfile(.init(displayName: "Ana"))
+    let ben = try await store.createProfile(.init(displayName: "Ben"))
+    let revision = try await store.revision()
+    let workAddress = "Ana.W+Work@Example.com"
+    let workKey = "ana.w+work@example.com"
+    let sharedAddress = "shared@example.com"
+
+    try await store.addEmailAddress(profileID: ana.id, address: " \(workAddress)\n")
+    try await store.addEmailAddress(profileID: ana.id, address: sharedAddress)
+    try await store.addEmailAddress(profileID: ben.id, address: sharedAddress)
+    await #expect(throws: SpeakerProfileEmailError.duplicateAddress) {
+        try await store.addEmailAddress(profileID: ana.id, address: workKey)
+    }
+
+    let reopened = try SpeakerProfileStore(directoryURL: workspace.url)
+    #expect(try await reopened.emailAddresses(profileID: ana.id) == [workAddress, sharedAddress])
+    let matches = try await reopened.profileIDs(
+        forAddressKeys: [workAddress, workKey, " SHARED@example.com ", "anaw@example.com"]
+    )
+    #expect(matches == [workKey: [ana.id], sharedAddress: [ana.id, ben.id]])
+
+    await #expect(throws: SpeakerProfileEmailError.duplicateAddress) {
+        try await reopened.updateEmailAddress(profileID: ana.id, oldAddress: workAddress, newAddress: sharedAddress)
+    }
+    #expect(try await reopened.emailAddresses(profileID: ana.id) == [workAddress, sharedAddress])
+    try await reopened.updateEmailAddress(profileID: ana.id, oldAddress: workKey, newAddress: workKey)
+    #expect(try await reopened.emailAddresses(profileID: ana.id) == [workKey, sharedAddress])
+    let updatedKey = "consulting@example.com"
+    try await reopened.updateEmailAddress(profileID: ana.id, oldAddress: workAddress, newAddress: updatedKey)
+    #expect(try await store.profileIDs(forAddressKeys: [workKey, updatedKey]) == [updatedKey: [ana.id]])
+
+    try await reopened.removeEmailAddress(profileID: ana.id, address: updatedKey.uppercased())
+    await #expect(throws: SpeakerProfileEmailError.addressNotFound) {
+        try await reopened.removeEmailAddress(profileID: ana.id, address: updatedKey)
+    }
+    await #expect(throws: SpeakerProfileEmailError.addressNotFound) {
+        try await reopened.updateEmailAddress(profileID: ana.id, oldAddress: updatedKey, newAddress: workKey)
+    }
+    #expect(try await store.emailAddresses(profileID: ana.id) == [sharedAddress])
+    #expect(try await store.revision() == revision)
+    #expect(try await store.matchingEligibleProfiles().isEmpty)
+
+    try await reopened.deleteProfile(profileID: ana.id)
+    #expect(try await store.profileIDs(forAddressKeys: [sharedAddress]) == [sharedAddress: [ben.id]])
+    await #expect(throws: SpeakerProfileStoreError.profileNotFound(ana.id)) {
+        try await store.addEmailAddress(profileID: ana.id, address: updatedKey)
+    }
+    _ = try await store.createProfile(.init(displayName: "Ana", profileID: ana.id))
+    #expect(try await store.emailAddresses(profileID: ana.id).isEmpty)
+}
+
+@Test(arguments: [
+    "", "example.com", "@example.com", "ana@", "ana@@example.com",
+    "ana @example.com", "ana@exam\nple.com", "ana@example.com\u{0}",
+    String(repeating: "a", count: 243) + "@example.com",
+])
+func invalidEmailAddressDoesNotChangeStoredAliases(address: String) async throws {
+    let workspace = try Workspace("email-validation")
+    let store = try SpeakerProfileStore(directoryURL: workspace.url)
+    let profile = try await store.createProfile(.init(displayName: "Ana"))
+    let savedAddress = "ana@example.com"
+    try await store.addEmailAddress(profileID: profile.id, address: savedAddress)
+
+    await #expect(throws: SpeakerProfileEmailError.invalidAddress) {
+        try await store.addEmailAddress(profileID: profile.id, address: address)
+    }
+    await #expect(throws: SpeakerProfileEmailError.invalidAddress) {
+        try await store.updateEmailAddress(profileID: profile.id, oldAddress: savedAddress, newAddress: address)
+    }
+    #expect(try await store.emailAddresses(profileID: profile.id) == [savedAddress])
 }
 
 @Test func ownerIsExplicitUniquePersistentAndClearedOnDeletion() async throws {

@@ -191,8 +191,8 @@ final class ScribeAppEnvironment: ObservableObject {
             }
         }
         transcription?.publishFinishedRecording = { [weak self] directory, draftID in
-            await self?.publishFinishedRecording(sessionDirectory: directory, draftID: draftID)
-                ?? "Transcription is not available right now."
+            guard let self else { return "Transcription is not available right now." }
+            return await self.publishFinishedRecording(sessionDirectory: directory, draftID: draftID)
         }
         hotkeys.openMeetingNotes = { [weak self] in self?.openLiveMeetingNotes() }
         registerShortcuts()
@@ -590,11 +590,19 @@ final class ScribeAppEnvironment: ObservableObject {
     @discardableResult
     private func publishFinishedRecording(sessionDirectory: URL, draftID: UUID?) async -> String? {
         do {
-            let handoff = FinalRecordingHandoff(speakerCount: Self.transcriptionSpeakerCount(settings.transcriptionSpeakerCount), microphoneSpeakerPrior: settings.microphoneSpeakerPrior)
-            // The participants chosen while recording, read from the draft's
-            // in-memory record so a choice made just before Stop is included.
-            let participants = draftID.flatMap { transcription?.participantProfileIDs(draftID: $0) } ?? []
-            let request = try handoff.request(forSessionAt: sessionDirectory, draftID: draftID, participantProfileIDs: participants)
+            let handoff = FinalRecordingHandoff(microphoneSpeakerPrior: settings.microphoneSpeakerPrior)
+            // Frozen in the draft when the recording ended. Settings supplies
+            // the count only for sessions without a recorded choice.
+            let draft = draftID.flatMap { transcription?.drafts?.drafts[$0] }
+            let setting = Self.transcriptionSpeakerCount(settings.transcriptionSpeakerCount)
+            let resolved = draft?.resolvedSpeakerCount(currentSetting: setting) ?? (count: setting, source: nil)
+            let request = try handoff.request(
+                forSessionAt: sessionDirectory,
+                draftID: draftID,
+                participantProfileIDs: draft?.participantProfileIDs ?? [],
+                speakerCount: resolved.count,
+                speakerCountSource: resolved.source
+            )
             try await outbox.submit(request)
             return nil
         } catch let refusal as FinalRecordingHandoffRefusal {
@@ -621,13 +629,22 @@ final class ScribeAppEnvironment: ObservableObject {
     private func recordingLifecycleDidChange(_ event: RecordingLifecycleEvent) {
         guard let transcription else { return }
         switch event {
-        case let .captureStarted(sessionID, startedAt, title, _):
+        case let .captureStarted(sessionID, startedAt, title, _, calendarMeeting):
             transcription.draftCaptureStarted(
                 sessionID: sessionID,
                 startedAt: startedAt,
                 title: title,
                 sessionName: SessionDirectoryName.make(for: startedAt, timeZone: .current)
             )
+            if let calendarMeeting {
+                transcription.fillSpeakerDefaults(sessionID: sessionID) { [calendar] profileIDs in
+                    await calendar.speakerDefaults(
+                        for: calendarMeeting,
+                        captureStartedAt: startedAt,
+                        profileIDsForAddresses: profileIDs
+                    )
+                }
+            }
         case let .pauseChanged(sessionID, isPaused):
             transcription.draftPauseChanged(sessionID: sessionID, isPaused: isPaused)
         case let .captureStopped(sessionID, _, reason):

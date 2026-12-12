@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.2612052209.0</string>
+	<string>0.2612121534.0</string>
 	<key>CFBundleVersion</key>
-	<string>0.2612052209.0</string>
+	<string>0.2612121534.0</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
 	<key>LSUIElement</key>
@@ -34,7 +34,7 @@
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Scribe reads a browser's open tab addresses to tell whether a tab is on one of your meeting websites, such as meet.google.com.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Scribe reads the meeting on your calendar when a recording starts so the recording and its transcript can be named after it.</string>
+	<string>Scribe reads the meeting on your calendar when a recording starts so the recording and its transcript can be named after it, and reads who is invited to suggest the expected speakers. Invitee names and addresses are not saved.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Scribe records your microphone so it can create a local meeting recording.</string>
 </dict>

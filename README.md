@@ -300,6 +300,11 @@ there is none. Rename it at any time, including while it is recording; the name
 becomes the transcript's title when processing finishes, and reprocessing or
 retranscribing keeps it.
 
+While a meeting records, set **Maximum speakers** and **Participants** in its
+header or in the Meeting Notes panel; with calendar access on, Scribe fills both
+from the invitation. [Speakers in a recording](docs/speaker-settings.md) covers
+profile email addresses, voice recognition, correcting a low maximum and privacy.
+
 Until a transcript exists the row says where the meeting is: processing audio,
 waiting to transcribe, waiting for model setup, or **Not transcribed** when
 **Transcribe when the final recording is ready** is off in Settings (use **Transcribe Now**

@@ -10,6 +10,7 @@ public struct OfflineDiarizationAdapter: Sendable {
     public struct Configuration: Sendable, Equatable {
         /// Applies FluidAudio's exact global-cluster constraint when supplied.
         public let knownSpeakerCount: Int?
+        /// A ceiling, used only when clustering without it finds more speakers.
         public let maximumSpeakerCount: Int?
         public let minimumGapDurationSeconds: Double
         /// Maps to segmentation.minDurationOn; reconstruction also applies the embedding duration floor.
@@ -147,6 +148,9 @@ public struct OfflineDiarizationAdapter: Sendable {
         /// This is deliberately a review signal, not an inferred speaker
         /// count. A genuine monologue can be highly imbalanced too.
         public let separationAppearsCollapsed: Bool
+        /// Whether the requested maximum changed the clustering. Nil when no
+        /// maximum was requested.
+        public let speakerMaximumApplied: Bool?
 
         package init(
             heuristicVersion: String,
@@ -156,7 +160,8 @@ public struct OfflineDiarizationAdapter: Sendable {
             occupancies: [ClusterOccupancy],
             dominantEmbeddingFraction: Double?,
             dominantIntervalFraction: Double?,
-            separationAppearsCollapsed: Bool
+            separationAppearsCollapsed: Bool,
+            speakerMaximumApplied: Bool? = nil
         ) {
             self.heuristicVersion = heuristicVersion
             self.embeddingCount = embeddingCount
@@ -166,6 +171,7 @@ public struct OfflineDiarizationAdapter: Sendable {
             self.dominantEmbeddingFraction = dominantEmbeddingFraction
             self.dominantIntervalFraction = dominantIntervalFraction
             self.separationAppearsCollapsed = separationAppearsCollapsed
+            self.speakerMaximumApplied = speakerMaximumApplied
         }
     }
 
@@ -231,6 +237,9 @@ public struct OfflineDiarizationAdapter: Sendable {
         public let engine: Engine
         public let configuration: AppliedConfiguration
         public let clusteringDiagnostics: ClusteringDiagnostics
+
+        /// Speakers with at least one turn.
+        var speakerCount: Int { Set(intervals.map(\.speakerID)).count }
 
         package init(
             intervals: [SpeakerInterval],
@@ -318,7 +327,7 @@ public struct OfflineDiarizationAdapter: Sendable {
         self.configuration = configuration
     }
 
-    /// Processes the whole recording in one global clustering run.  The source
+    /// Processes the whole recording with global clustering. The source
     /// factory decodes to a temporary mmap-backed 16 kHz mono PCM file; its
     /// temporary data is removed immediately after the manager returns.
     public func diarize(fileURL: URL, includeTurnEmbeddings: Bool = false) async throws -> Result {
@@ -343,18 +352,50 @@ public struct OfflineDiarizationAdapter: Sendable {
             computeUnits: configuration.computeUnits,
             allowLowPrecisionAccumulationOnGPU: configuration.allowLowPrecisionAccumulationOnGPU
         )
-        let manager = OfflineDiarizerManager(config: diarizerConfiguration)
-        manager.initialize(models: models)
-        let rawResult = try await manager.process(
+        let extractor = OfflineDiarizerManager(config: diarizerConfiguration)
+        extractor.initialize(models: models)
+        let prepared = try await extractor.prepare(
             audioSource: sourceResult.source,
             audioLoadingSeconds: sourceResult.loadDuration
         )
         let duration = Double(sourceResult.source.sampleCount) / Double(diarizerConfiguration.segmentation.sampleRate)
-        return try makeResult(rawResult, sourceDuration: duration, diarizerConfiguration: diarizerConfiguration,
-                              includeTurnEmbeddings: includeTurnEmbeddings)
+        return try applyingMaximumIfExceeded(speakerCount: \.speakerCount) { maximum in
+            let clustering = try makeDiarizerConfiguration(applyingMaximum: maximum)
+            let manager = OfflineDiarizerManager(config: clustering)
+            manager.initialize(models: models)
+            return try makeResult(Self.emptyIfSilent { try manager.cluster(prepared) }, sourceDuration: duration,
+                                  diarizerConfiguration: clustering, includeTurnEmbeddings: includeTurnEmbeddings)
+        }
     }
 
-    func makeDiarizerConfiguration() throws -> OfflineDiarizerConfig {
+    /// A recording without speech has no speakers. FluidAudio reports it as an
+    /// error, which would fail the whole job.
+    static func emptyIfSilent(_ cluster: () throws -> DiarizationResult) throws -> DiarizationResult {
+        do {
+            return try cluster()
+        } catch OfflineDiarizationError.noSpeechDetected {
+            return DiarizationResult(segments: [], speakerDatabase: [:], chunkEmbeddings: [])
+        }
+    }
+
+    /// Clusters without the maximum and repeats with it only when too many
+    /// speakers have turns.
+    ///
+    /// FluidAudio compares the maximum with its internal clusters, including
+    /// ones that never get a turn. If those exceed it, it re-clusters to
+    /// *exactly* the maximum, which can split real voices to fill the count.
+    func applyingMaximumIfExceeded<Output>(
+        speakerCount: (Output) -> Int,
+        cluster: (_ maximum: Int?) throws -> Output
+    ) rethrows -> Output {
+        let unlimited = try cluster(nil)
+        guard let maximum = configuration.maximumSpeakerCount, speakerCount(unlimited) > maximum else { return unlimited }
+        return try cluster(maximum)
+    }
+
+    /// `maximum` is separate from the requested one so that a first pass can
+    /// run without it. See `applyingMaximumIfExceeded`.
+    func makeDiarizerConfiguration(applyingMaximum maximum: Int? = nil) throws -> OfflineDiarizerConfig {
         if let count = configuration.maximumSpeakerCount, count <= 0 {
             throw Error.invalidConfiguration("maximumSpeakerCount must be positive")
         }
@@ -371,7 +412,7 @@ public struct OfflineDiarizationAdapter: Sendable {
         diarizerConfiguration.embedding.excludeOverlap = configuration.embeddingExcludeOverlap
         diarizerConfiguration.embedding.minSegmentDurationSeconds = configuration.minimumEmbeddingDurationSeconds
         diarizerConfiguration.segmentation.stepRatio = configuration.segmentationStepRatio
-        diarizerConfiguration.clustering.maxSpeakers = configuration.maximumSpeakerCount
+        diarizerConfiguration.clustering.maxSpeakers = maximum
         diarizerConfiguration.postProcessing.minGapDurationSeconds = configuration.minimumGapDurationSeconds
         diarizerConfiguration.segmentation.minDurationOn = configuration.minimumSegmentDurationSeconds
         diarizerConfiguration.exposeChunkEmbeddings = true
@@ -423,7 +464,8 @@ public struct OfflineDiarizationAdapter: Sendable {
             )
         }
 
-        guard let database = rawResult.speakerDatabase, !database.isEmpty else { throw Error.noEmbeddings }
+        let database = rawResult.speakerDatabase ?? [:]
+        guard !database.isEmpty || intervals.isEmpty else { throw Error.noEmbeddings }
         for rawID in database.keys.sorted() where stableIDs[rawID] == nil {
             stableIDs[rawID] = "speaker_\(stableIDs.count + 1)"
         }
@@ -447,7 +489,7 @@ public struct OfflineDiarizationAdapter: Sendable {
 
         let configurationSnapshot = AppliedConfiguration(
             knownSpeakerCount: configuration.knownSpeakerCount,
-            maximumSpeakerCount: diarizerConfiguration.clustering.maxSpeakers,
+            maximumSpeakerCount: configuration.maximumSpeakerCount,
             minimumGapDurationSeconds: diarizerConfiguration.postProcessing.minGapDurationSeconds,
             minimumSegmentDurationSeconds: diarizerConfiguration.segmentation.minDurationOn,
             clusteringThreshold: diarizerConfiguration.clustering.threshold,
@@ -463,7 +505,10 @@ public struct OfflineDiarizationAdapter: Sendable {
         let diagnostics = makeDiagnostics(
             rawResult: rawResult,
             intervals: intervals,
-            stableIDs: stableIDs
+            stableIDs: stableIDs,
+            speakerMaximumApplied: configuration.maximumSpeakerCount.map { _ in
+                diarizerConfiguration.clustering.maxSpeakers != nil
+            }
         )
 
         return Result(
@@ -520,7 +565,8 @@ public struct OfflineDiarizationAdapter: Sendable {
     private func makeDiagnostics(
         rawResult: DiarizationResult,
         intervals: [SpeakerInterval],
-        stableIDs: [String: String]
+        stableIDs: [String: String],
+        speakerMaximumApplied: Bool?
     ) -> ClusteringDiagnostics {
         let rawEmbeddingCounts = Dictionary(grouping: rawResult.chunkEmbeddings ?? [], by: \.speakerId)
             .mapValues(\.count)
@@ -558,7 +604,8 @@ public struct OfflineDiarizationAdapter: Sendable {
             occupancies: occupancies,
             dominantEmbeddingFraction: dominantEmbeddingFraction,
             dominantIntervalFraction: dominantIntervalFraction,
-            separationAppearsCollapsed: appearsCollapsed
+            separationAppearsCollapsed: appearsCollapsed,
+            speakerMaximumApplied: speakerMaximumApplied
         )
     }
 

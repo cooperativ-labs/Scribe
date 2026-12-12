@@ -289,7 +289,7 @@ public struct TranscriptWindow: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Scribe will run recognition and speaker separation again with the models and settings currently in use. This transcript and its edits stay until the new run finishes.")
+            Text("Scribe will run recognition and speaker separation again with the models currently in use. A speaker count chosen for this meeting is kept. This transcript and its edits stay until the new run finishes.")
         }
     }
 
@@ -363,7 +363,7 @@ public struct TranscriptWindow: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 titleHeader(file: file, showsChips: false)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: .center, spacing: 8) {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Label(placeholderHeadline(file: file, now: context.date), systemImage: placeholderSymbol(file: file))
                             .monospacedDigit()
@@ -371,8 +371,8 @@ public struct TranscriptWindow: View {
                     .font(.callout)
                     .foregroundStyle(file.isRecording ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
                     Spacer(minLength: 8)
-                    if viewModel.canChooseParticipants(for: file), let draft = file.draft {
-                        MeetingParticipantPicker(viewModel: viewModel, draftID: draft.id)
+                    if viewModel.canEditSpeakerHints(for: file), let draft = file.draft {
+                        MeetingSpeakerControls(viewModel: viewModel, file: file, draftID: draft.id)
                     }
                     RecordingControlButtons(viewModel: viewModel, file: file)
                     placeholderActions(file: file)

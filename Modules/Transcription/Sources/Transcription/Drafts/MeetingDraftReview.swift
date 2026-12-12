@@ -361,16 +361,25 @@ public protocol MeetingDraftEditing: AnyObject {
     /// The speaker profiles chosen as this meeting's participants, in the
     /// order they were added. Empty when none were chosen.
     func participantProfileIDs(draftID: UUID) -> [UUID]
-    /// Replaces the meeting's participants. Applied at once, written shortly
-    /// after, like notes; ignored once the recording has been handed to
-    /// transcription, since the run has already taken its hints.
+    /// Replaces the meeting's participants and marks them as the person's
+    /// choice, an empty list included. Applied and saved at once; ignored
+    /// once the recording has ended.
     func setParticipantProfileIDs(draftID: UUID, _ profileIDs: [UUID])
+    /// The meeting's speaker maximum and who set each hint, or nil for a
+    /// draft from before recordings had their own maximum.
+    func speakerHints(draftID: UUID) -> MeetingSpeakerHints?
+    /// Sets the maximum, or nil for Automatic, with the same rules as
+    /// participants. Values outside `MeetingSpeakerHints.supportedMaximum`
+    /// are ignored.
+    func setMaximumSpeakers(draftID: UUID, _ maximum: Int?)
 }
 
 public extension MeetingDraftEditing {
     func hasUnsavedEdits(draftID: UUID) -> Bool { false }
     func participantProfileIDs(draftID: UUID) -> [UUID] { [] }
     func setParticipantProfileIDs(draftID: UUID, _ profileIDs: [UUID]) {}
+    func speakerHints(draftID: UUID) -> MeetingSpeakerHints? { nil }
+    func setMaximumSpeakers(draftID: UUID, _ maximum: Int?) {}
 
     /// Every note attributed to the row's own draft, for editors that keep
     /// no combined meetings.

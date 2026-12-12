@@ -100,7 +100,8 @@ final class MeetingParticipantsTests: XCTestCase {
         XCTAssertTrue(viewModel.canChooseParticipants(for: row))
 
         await viewModel.loadParticipantCandidates()
-        XCTAssertEqual(viewModel.participantCandidates, [ana, ben, cleo], "only voices the matcher can use, by name")
+        XCTAssertEqual(viewModel.participantCandidates?.map(\.person), [ana, ben, cleo, dev], "every saved profile, by name")
+        XCTAssertEqual(viewModel.participantCandidates?.map(\.voice), [.usable, .usable, .usable, .noSavedVoice])
         XCTAssertEqual(MeetingParticipantPicker.summary(of: viewModel.participants(draftID: draft.id)), "Participants")
 
         viewModel.setParticipant(ana, isSelected: true, draftID: draft.id)
@@ -168,7 +169,7 @@ final class MeetingParticipantsTests: XCTestCase {
 
     // MARK: - Picker
 
-    func testThePickerIsOfferedOnlyWhileRecordingAndListsChosenPeopleWhoCannotBeMatched() async throws {
+    func testThePickerIsOfferedOnlyWhileRecordingAndListsProfilesWithoutSavedVoices() async throws {
         let lifecycle = await MeetingDraftLifecycle(
             store: MeetingDraftStore(directoryURL: root.appendingPathComponent("drafts", isDirectory: true)),
             transcriptStore: TranscriptStore(storeDirectoryURL: storeURL)
@@ -176,31 +177,92 @@ final class MeetingParticipantsTests: XCTestCase {
         let session = UUID()
         let draft = await lifecycle.captureStarted(sessionID: session, startedAt: Date(), title: nil, sessionName: "Review")
 
-        // No speaker library connected: no picker.
+        // No speaker library connected: no picker, but still a maximum.
         let unconnected = TranscriptViewModel(files: recordingRows(lifecycle), playback: SilentPlayback(), draftEditor: lifecycle)
         XCTAssertFalse(unconnected.canChooseParticipants(for: try XCTUnwrap(unconnected.files.first)))
+        XCTAssertTrue(unconnected.canEditSpeakerHints(for: try XCTUnwrap(unconnected.files.first)))
 
-        // A library with no usable voices lists nobody.
-        let empty = TranscriptViewModel(files: recordingRows(lifecycle), playback: SilentPlayback(), directory: VoiceDirectory(matchable: [], everyone: [dev]), draftEditor: lifecycle)
-        XCTAssertTrue(empty.canChooseParticipants(for: try XCTUnwrap(empty.files.first)))
+        // An empty library lists nobody.
+        let empty = TranscriptViewModel(files: recordingRows(lifecycle), playback: SilentPlayback(), directory: VoiceDirectory(matchable: [], everyone: []), draftEditor: lifecycle)
+        XCTAssertNil(empty.participantCandidates, "not read yet")
         await empty.loadParticipantCandidates()
         XCTAssertEqual(empty.participantCandidates, [])
 
-        // Someone chosen whose voice later stops matching stays listed so
-        // they can be removed.
-        let viewModel = TranscriptViewModel(files: recordingRows(lifecycle), playback: SilentPlayback(), directory: VoiceDirectory(matchable: [ana], everyone: [ana, ben]), draftEditor: lifecycle)
-        await viewModel.loadPeople()
+        // People without a usable voice are listed, after those with one;
+        // whoever was chosen when the list opened leads it.
+        let viewModel = TranscriptViewModel(files: recordingRows(lifecycle), playback: SilentPlayback(), directory: VoiceDirectory(matchable: [cleo], everyone: [ana, ben, cleo]), draftEditor: lifecycle)
         await viewModel.loadParticipantCandidates()
-        lifecycle.setParticipantProfileIDs(draftID: draft.id, [ben.profileID, ana.profileID])
+        let candidates = try XCTUnwrap(viewModel.participantCandidates)
+        XCTAssertEqual(MeetingParticipantChecklist.listed(candidates, leading: []).map(\.person), [cleo, ana, ben])
+        XCTAssertEqual(MeetingParticipantChecklist.listed(candidates, leading: [ben.profileID]).map(\.person), [ben, cleo, ana])
+
+        // Someone deleted from the library drops out of the names, not the draft.
+        lifecycle.setParticipantProfileIDs(draftID: draft.id, [ben.profileID, dev.profileID])
         viewModel.participantRevision &+= 1
-        XCTAssertEqual(
-            MeetingParticipantPicker.listed(candidates: viewModel.participantCandidates, chosen: viewModel.participants(draftID: draft.id)),
-            [ana, ben]
-        )
+        XCTAssertEqual(viewModel.participants(draftID: draft.id), [ben])
+        XCTAssertEqual(viewModel.participantProfileIDs(draftID: draft.id), [ben.profileID, dev.profileID])
 
         await lifecycle.captureStopped(sessionID: session, reason: .user)
         let stopped = TranscriptViewModel(files: recordingRows(lifecycle), playback: SilentPlayback(), directory: VoiceDirectory(matchable: [ana], everyone: [ana]), draftEditor: lifecycle)
         XCTAssertFalse(stopped.canChooseParticipants(for: try XCTUnwrap(stopped.files.first)), "only while recording")
+    }
+
+    // MARK: - Maximum
+
+    func testTheMaximumSaysWhereItsNumberCameFrom() {
+        func state(_ hints: MeetingSpeakerHints?) -> MaximumSpeakersState { MaximumSpeakersState(hints: hints) }
+        let untouched = state(MeetingSpeakerHints())
+        XCTAssertEqual([untouched.title, untouched.note], ["Automatic", "Scribe decides how many voices it hears."])
+        XCTAssertEqual(untouched.mode, .automatic)
+        XCTAssertEqual(state(nil), untouched)
+        let calendar = state(MeetingSpeakerHints(maximumSpeakers: 6, maximumOrigin: .calendar))
+        XCTAssertEqual([calendar.title, calendar.note], ["Up to 6", "From the calendar invitation: 6 people."])
+        let person = state(MeetingSpeakerHints(maximumSpeakers: 5, maximumOrigin: .person, exactCountFromSettings: 2))
+        XCTAssertEqual([person.title, person.note], ["Up to 5", "Set for this recording."])
+        let cleared = state(MeetingSpeakerHints(maximumOrigin: .person, exactCountFromSettings: 2))
+        XCTAssertEqual([cleared.title, cleared.note], ["Automatic", "Set for this recording."])
+        let exact = state(MeetingSpeakerHints(maximumSpeakers: 6, maximumOrigin: .calendar, exactCountFromSettings: 2))
+        XCTAssertEqual(exact.title, "Exactly 2")
+        XCTAssertEqual(exact.note, "From Settings. Choose a value here to change this recording only.")
+        XCTAssertNil(exact.mode)
+    }
+
+    func testALowMaximumIsExplainedAndTypedValuesAreValidated() {
+        let three = MaximumSpeakersState(hints: MeetingSpeakerHints(maximumSpeakers: 3, maximumOrigin: .person))
+        XCTAssertNil(three.lowCountWarning(listed: 3))
+        XCTAssertEqual(three.lowCountWarning(listed: 5), "You listed 5 people. If more than 3 speak, Scribe will merge some voices.")
+        XCTAssertNil(MaximumSpeakersState(hints: nil).lowCountWarning(listed: 9))
+        XCTAssertEqual(MaximumSpeakersState.parse(" 50 "), 50)
+        for bad in ["", "0", "51", "-2", "2.5", "six"] { XCTAssertNil(MaximumSpeakersState.parse(bad), bad) }
+        XCTAssertEqual(MaximumSpeakersState.invalidMessage, "Enter a number from 1 to 50.")
+    }
+
+    func testTheMaximumAndParticipantsAreEditedAndClearedIndependently() async throws {
+        let lifecycle = await MeetingDraftLifecycle(
+            store: MeetingDraftStore(directoryURL: root.appendingPathComponent("drafts", isDirectory: true)),
+            transcriptStore: TranscriptStore(storeDirectoryURL: storeURL)
+        )
+        let draft = await lifecycle.captureStarted(sessionID: UUID(), startedAt: Date(), title: nil, sessionName: "Sync")
+        let directory = VoiceDirectory(matchable: [ana], everyone: [ana, ben, cleo])
+        let viewModel = TranscriptViewModel(files: recordingRows(lifecycle), playback: SilentPlayback(), directory: directory, draftEditor: lifecycle)
+        await viewModel.loadParticipantCandidates()
+        XCTAssertEqual(viewModel.startingMaximum(draftID: draft.id), 2)
+
+        for person in [ana, ben, cleo] { viewModel.setParticipant(person, isSelected: true, draftID: draft.id) }
+        XCTAssertEqual(viewModel.startingMaximum(draftID: draft.id), 3)
+        viewModel.setMaximumSpeakers(2, draftID: draft.id)
+        XCTAssertEqual(viewModel.participants(draftID: draft.id), [ana, ben, cleo], "more names than the maximum are kept")
+
+        viewModel.setMaximumSpeakers(nil, draftID: draft.id)
+        XCTAssertNil(viewModel.speakerHints(draftID: draft.id)?.maximumSpeakers)
+        XCTAssertEqual(viewModel.participants(draftID: draft.id).count, 3)
+        XCTAssertEqual(viewModel.startingMaximum(draftID: draft.id), 2, "the number it held before Automatic")
+
+        viewModel.setMaximumSpeakers(7, draftID: draft.id)
+        for person in [ana, ben, cleo] { viewModel.setParticipant(person, isSelected: false, draftID: draft.id) }
+        XCTAssertEqual(viewModel.participants(draftID: draft.id), [])
+        XCTAssertEqual(viewModel.speakerHints(draftID: draft.id)?.maximumSpeakers, 7)
+        XCTAssertEqual(viewModel.speakerHints(draftID: draft.id)?.participantsOrigin, .person)
     }
 
     // MARK: - Helpers
@@ -227,7 +289,9 @@ private struct VoiceDirectory: TranscriptSpeakerDirectory {
     let everyone: [SpeakerPersonRef]
 
     func people() async throws -> [SpeakerPersonRef] { everyone }
-    func voiceMatchablePeople() async throws -> [SpeakerPersonRef] { matchable }
+    func participantCandidates() async throws -> [TranscriptParticipantCandidate] {
+        everyone.map { TranscriptParticipantCandidate(person: $0, voice: matchable.contains($0) ? .usable : .noSavedVoice) }
+    }
     func createPerson(named name: String) async throws -> SpeakerPersonRef { SpeakerPersonRef(profileID: UUID(), displayName: name) }
     func enroll(_ request: SpeakerEnrollmentRequest) async throws -> SpeakerEnrollmentResult {
         throw CocoaError(.featureUnsupported)

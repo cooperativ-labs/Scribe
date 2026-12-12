@@ -66,12 +66,16 @@ import Testing
         #expect(request.title == "Weekly Sync")
     }
 
-    @Test func theConfiguredSpeakerCountTravelsWithTheRecorderHandoff() throws {
+    @Test func theSessionsSpeakerCountAndSourceTravelWithTheRequest() throws {
         let session = try handoffSession(finalContents: "verified-final-mix")
-        let request = try FinalRecordingHandoff(speakerCount: .known(2), checksumOfFile: fakeChecksum)
-            .request(forSessionAt: session.directory)
+        let handoff = FinalRecordingHandoff(checksumOfFile: fakeChecksum)
+        let capped = try handoff.request(forSessionAt: session.directory, speakerCount: .upTo(3), speakerCountSource: .recording)
+        #expect(capped.speakerCount == .upTo(3))
+        #expect(capped.speakerCountSource == .recording)
 
-        #expect(request.speakerCount == .known(2))
+        let exact = try handoff.request(forSessionAt: session.directory, speakerCount: .known(2))
+        #expect(exact.speakerCount == .known(2))
+        #expect(exact.speakerCountSource == nil)
     }
 
     @Test func failedCleanupIsSurfacedRatherThanHandingOffARawTrack() throws {

@@ -2,7 +2,7 @@
 import AVFoundation
 @preconcurrency import CoreML
 import Foundation
-import FluidAudio
+@testable import FluidAudio
 import ScribeAppCore
 import Testing
 @testable import TranscriptionWorkerSupport
@@ -352,8 +352,9 @@ func offlineDiarizationConfigurationControls() throws {
     func adapter(_ configuration: OfflineDiarizationAdapter.Configuration) -> OfflineDiarizationAdapter {
         .init(manifest: manifest, modelsDirectory: URL(fileURLWithPath: "/unused"), configuration: configuration)
     }
-    let config = try adapter(.init(maximumSpeakerCount: 12, minimumGapDurationSeconds: 0.5,
-                                   minimumSegmentDurationSeconds: 1.2)).makeDiarizerConfiguration()
+    let capped = adapter(.init(maximumSpeakerCount: 12, minimumGapDurationSeconds: 0.5, minimumSegmentDurationSeconds: 1.2))
+    #expect(try capped.makeDiarizerConfiguration().clustering.maxSpeakers == nil, "the first pass has no limit")
+    let config = try capped.makeDiarizerConfiguration(applyingMaximum: 12)
     #expect(config.clustering.maxSpeakers == 12)
     #expect(config.clustering.numSpeakers == nil)
     #expect(config.clustering.threshold == 0.6)
@@ -376,4 +377,73 @@ func offlineDiarizationConfigurationControls() throws {
     ] {
         #expect(throws: OfflineDiarizationAdapter.Error.self) { try adapter(invalid).makeDiarizerConfiguration() }
     }
+}
+
+@Test("a maximum limits speakers with turns and never splits voices to fill the count")
+func speakerMaximumIsOnlyACeiling() throws {
+    // Three voices own every embedding. Two more clusters keep mixture weight
+    // without winning one, so they never get a turn.
+    let embeddings = (0..<12).map { index -> [Double] in
+        var vector = [0.0, 0.0, 0.0]
+        vector[index % 3] = 1
+        vector[(index + 1) % 3] = Double(index) * 0.01
+        return vector
+    }
+    let natural = VBxOutput(
+        gamma: (0..<12).map { index in (0..<5).map { $0 == index % 3 ? 0.9 : 0.025 } },
+        pi: [0.3, 0.3, 0.3, 0.05, 0.05],
+        hardClusters: [(0..<12).map { $0 % 3 }],
+        centroids: [], numClusters: 5, elbos: []
+    )
+    func cluster(_ maximum: Int?) -> VBxOutput {
+        VBxClustering.applyConstraints(to: natural, trainingEmbeddings: embeddings, constraints: maximum.map {
+            .resolve(numEmbeddings: embeddings.count, numSpeakers: nil, minSpeakers: nil, maxSpeakers: $0)
+        })
+    }
+    func speakers(_ output: VBxOutput) -> Int { Set(output.hardClusters[0]).count }
+    // Why the first pass has no limit. If this stops holding after a FluidAudio
+    // update, the second pass may no longer be needed.
+    #expect(speakers(cluster(4)) == 4)
+
+    let manifest = try ModelManifest.load(from: URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "model_manifest.json"))
+    func limited(to maximum: Int?) -> (speakers: Int, passes: [Int?]) {
+        var passes: [Int?] = []
+        let output = OfflineDiarizationAdapter(manifest: manifest, modelsDirectory: URL(fileURLWithPath: "/unused"),
+                                               configuration: .init(maximumSpeakerCount: maximum))
+            .applyingMaximumIfExceeded(speakerCount: speakers) { passes.append($0); return cluster($0) }
+        return (speakers(output), passes)
+    }
+    for maximum in [nil, 6, 4, 3] {
+        let result = limited(to: maximum)
+        #expect(result.speakers == 3)
+        #expect(result.passes == [nil])
+    }
+    let low = limited(to: 2)
+    #expect(low.speakers == 2)
+    #expect(low.passes == [nil, 2])
+}
+
+@Test("a recording without speech has no speakers instead of failing")
+func silentRecordingHasNoSpeakers() throws {
+    let manifest = try ModelManifest.load(from: URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "model_manifest.json"))
+    let adapter = OfflineDiarizationAdapter(manifest: manifest, modelsDirectory: URL(fileURLWithPath: "/unused"),
+                                            configuration: .init(maximumSpeakerCount: 3))
+    let silent = try OfflineDiarizationAdapter.emptyIfSilent { throw OfflineDiarizationError.noSpeechDetected }
+    let result = try adapter.makeResult(silent, sourceDuration: 30)
+    #expect(result.intervals.isEmpty)
+    #expect(result.embeddings.isEmpty)
+    #expect(result.configuration.maximumSpeakerCount == 3)
+    #expect(result.clusteringDiagnostics.speakerMaximumApplied == false)
+
+    #expect(throws: OfflineDiarizationError.self) {
+        try OfflineDiarizationAdapter.emptyIfSilent { throw OfflineDiarizationError.processingFailed("model") }
+    }
+    let unexported = DiarizationResult(segments: [
+        TimedSpeakerSegment(speakerId: "S1", embedding: [1, 0], startTimeSeconds: 0, endTimeSeconds: 2, qualityScore: 1),
+    ], speakerDatabase: [:])
+    #expect(throws: OfflineDiarizationAdapter.Error.self) { try adapter.makeResult(unexported, sourceDuration: 30) }
 }

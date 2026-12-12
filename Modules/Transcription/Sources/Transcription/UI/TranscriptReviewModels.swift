@@ -575,8 +575,8 @@ public protocol TranscriptReprocessing: Sendable {
 }
 
 /// Re-runs recognition and diarization from a retained source using the host's
-/// current models and settings. Distinct from speaker-count reprocess, which
-/// keeps the prior run's model profile.
+/// current models, keeping a speaker count chosen for the meeting. Distinct
+/// from speaker-count reprocess, which keeps the prior run's model profile.
 public protocol TranscriptRetranscribing: Sendable {
     func retranscribe(fileID: TranscriptReviewFile.ID) async -> TranscriptReprocessingOutcome
 }

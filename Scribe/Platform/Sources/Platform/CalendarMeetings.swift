@@ -60,6 +60,8 @@ public protocol CalendarEventProviding: Sendable {
     /// Events overlapping the window, from every calendar. Empty when access
     /// is missing or the store cannot be read.
     func events(from start: Date, to end: Date) async -> [CalendarEvent]
+    /// Reads the selected occurrence's attendees, followed by its organizer if present.
+    func invitees(for meeting: CalendarMeetingReference, from start: Date, to end: Date) async -> [CalendarInvitee]
 }
 
 // MARK: - Matching
@@ -129,6 +131,13 @@ public struct CalendarMeetingMatcher: Sendable {
 /// a shortcut, or the meeting chip is named the same way.
 public protocol RecordingTitleProviding: Sendable {
     func suggestedRecordingTitle(at date: Date) async -> String?
+    func recordingTitleContext(at date: Date) async -> (title: String?, calendarMeeting: CalendarMeetingReference?)
+}
+
+public extension RecordingTitleProviding {
+    func recordingTitleContext(at date: Date) async -> (title: String?, calendarMeeting: CalendarMeetingReference?) {
+        (await suggestedRecordingTitle(at: date), nil)
+    }
 }
 
 // MARK: - Service
@@ -211,6 +220,28 @@ public final class CalendarMeetingService: ObservableObject {
         return matcher.meeting(at: date, among: events)
     }
 
+    /// Call once after capture starts, using the occurrence that supplied its title.
+    public func speakerDefaults(
+        for meeting: CalendarMeetingReference,
+        captureStartedAt: Date,
+        profileIDsForAddresses: @Sendable (Set<String>) async throws -> [String: Set<UUID>]
+    ) async -> MeetingCalendarDefaults {
+        guard isActive, provider.accessStatus().isGranted else { return MeetingCalendarDefaults() }
+        var window = matcher.fetchWindow(around: captureStartedAt)
+        // A long meeting can begin outside this window. Query its known start
+        // in that case, keeping the lookup narrow and tied to the same occurrence.
+        if meeting.occurrenceStart <= window.start || meeting.occurrenceStart >= window.end {
+            window = (meeting.occurrenceStart.addingTimeInterval(-1), meeting.occurrenceStart.addingTimeInterval(1))
+        }
+        let invitees = await provider.invitees(for: meeting, from: window.start, to: window.end)
+        guard isActive, provider.accessStatus().isGranted, !Task.isCancelled else { return MeetingCalendarDefaults() }
+        let defaults = await MeetingCalendarDefaults.resolve(
+            invitees: invitees, profileIDsForAddresses: profileIDsForAddresses
+        )
+        guard isActive, provider.accessStatus().isGranted, !Task.isCancelled else { return MeetingCalendarDefaults() }
+        return defaults
+    }
+
     /// What Settings says under the switch.
     public var statusMessage: String {
         switch accessStatus {
@@ -229,6 +260,12 @@ public final class CalendarMeetingService: ObservableObject {
 extension CalendarMeetingService: RecordingTitleProviding {
     public func suggestedRecordingTitle(at date: Date) async -> String? {
         await meeting(at: date)?.title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    public func recordingTitleContext(at date: Date) async -> (title: String?, calendarMeeting: CalendarMeetingReference?) {
+        guard let event = await meeting(at: date) else { return (nil, nil) }
+        let title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (title, CalendarMeetingReference(eventIdentifier: event.id, occurrenceStart: event.startDate, title: title))
     }
 }
 
@@ -274,6 +311,36 @@ public final class EventKitCalendarEventProvider: CalendarEventProviding, @unche
                 isDeclined: declined
             )
         }
+    }
+
+    public func invitees(for meeting: CalendarMeetingReference, from start: Date, to end: Date) async -> [CalendarInvitee] {
+        guard accessStatus().isGranted else { return [] }
+        let store = self.store
+        // event(withIdentifier:) returns the first occurrence of a recurring series.
+        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
+        guard let event = store.events(matching: predicate).first(where: {
+            meeting.matches(eventIdentifier: $0.eventIdentifier, start: $0.startDate) && $0.status != .canceled
+        }) else { return [] }
+
+        let attendees = event.attendees ?? []
+        var invitees = attendees.map(Self.invitee)
+        // EventKit can expose the same participant in both properties.
+        if let organizer = event.organizer, !attendees.contains(organizer) {
+            invitees.append(Self.invitee(organizer))
+        }
+        return invitees
+    }
+
+    private static func invitee(_ participant: EKParticipant) -> CalendarInvitee {
+        let kind: CalendarInvitee.Kind = switch participant.participantType {
+        case .person: .person
+        case .room: .room
+        case .resource: .resource
+        case .group: .group
+        case .unknown: .unknown
+        @unknown default: .unknown
+        }
+        return CalendarInvitee(url: participant.url, kind: kind, isCurrentUser: participant.isCurrentUser)
     }
 
     private static func status(_ status: EKAuthorizationStatus) -> CalendarAccessStatus {
