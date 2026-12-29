@@ -5,20 +5,22 @@
   "resourceId": "f22996e8-3e75-43d5-9e68-570cd0e2f33f",
   "resourceKey": "scribe",
   "resourceIdsByExecutionTarget": {
-    "cf857924-0eb4-447d-b999-307c1411f094": "f22996e8-3e75-43d5-9e68-570cd0e2f33f"
+    "cf857924-0eb4-447d-b999-307c1411f094": "f22996e8-3e75-43d5-9e68-570cd0e2f33f",
+    "4fa46552-70a7-44bc-af73-3c660aee20f1": "f22996e8-3e75-43d5-9e68-570cd0e2f33f"
   },
   "isPrimary": true,
-  "linkedAt": "2026-09-03T14:21:28.004Z",
+  "linkedAt": "2026-12-29T17:38:45.070Z",
   "projects": [
     {
       "projectId": "d77d7824-8486-415c-a53d-9b9c98e4c2c6",
       "resourceId": "f22996e8-3e75-43d5-9e68-570cd0e2f33f",
       "resourceKey": "scribe",
       "resourceIdsByExecutionTarget": {
-        "cf857924-0eb4-447d-b999-307c1411f094": "f22996e8-3e75-43d5-9e68-570cd0e2f33f"
+        "cf857924-0eb4-447d-b999-307c1411f094": "f22996e8-3e75-43d5-9e68-570cd0e2f33f",
+        "4fa46552-70a7-44bc-af73-3c660aee20f1": "f22996e8-3e75-43d5-9e68-570cd0e2f33f"
       },
       "isPrimary": true,
-      "linkedAt": "2026-09-03T14:21:28.004Z"
+      "linkedAt": "2026-12-29T17:38:45.070Z"
     }
   ]
 }
