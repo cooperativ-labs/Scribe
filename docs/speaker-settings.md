@@ -127,15 +127,27 @@ count chosen for the meeting.
 A combined recording drops both meetings' maximums, so a later
 **Retranscribe…** uses the current setting. It keeps both participant lists.
 
+## Move speaker profiles to another Mac
+
+In **Speakers**, open the **Manage Profiles** menu beside **Add Person** and
+choose **Export All Profiles…**. The JSON file contains names, email aliases,
+voice signatures, and automatic matching settings. Keep the file somewhere
+secure. Enrollment audio and the **Me** designation stay on the original Mac.
+
+On the other Mac, choose **Import Profiles…** from the same menu and open the
+file. Scribe adds missing profiles and skips profiles that already have the
+same identifier. A signature from an incompatible model needs reenrollment.
+
 ## Privacy
 
-- Email addresses are stored only in the speaker library on your Mac. Deleting a
-  profile deletes its addresses.
+- Scribe stores profile email addresses in the local speaker library. Deleting a
+  profile deletes its stored addresses. A speaker profiles file you export
+  contains a copy of those addresses.
 - Invitee names and addresses are read on your Mac and are not saved.
 - A recording keeps the maximum and the IDs of the selected profiles. The
   participant list is not sent to the transcription model or added to exports.
   An export can identify a speaker who was actually named.
-- Scribe does not add profile addresses to transcripts, exports, agent handoffs
+- Scribe does not add profile addresses to transcripts, transcript exports, agent handoffs
   or MCP results. An address that someone says aloud, or that you type into
   meeting notes, appears there like any other words.
 

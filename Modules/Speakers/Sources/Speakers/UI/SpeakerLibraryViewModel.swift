@@ -121,6 +121,19 @@ public final class SpeakerLibraryViewModel {
         await reloading { try await self.store.deleteProfile(profileID: profileID) }
     }
 
+    func exportProfiles(to url: URL) async {
+        await perform { try await self.store.exportProfiles(to: url) }
+    }
+
+    func importProfiles(from url: URL) async -> SpeakerProfileImportResult? {
+        var result: SpeakerProfileImportResult?
+        guard await perform({
+            result = try await self.store.importProfiles(from: url)
+        }) else { return nil }
+        await load()
+        return result
+    }
+
     // Email edits return their failure message instead of setting `errorMessage`,
     // so it appears beside the field being edited. Each returns nil on success.
 

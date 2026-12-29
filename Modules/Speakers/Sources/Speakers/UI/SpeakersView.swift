@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Manages the local speaker library: names, voice signatures, automatic
 /// matching, enrollment samples, and deletion.
@@ -10,6 +12,8 @@ public struct SpeakersView: View {
     @State private var newPersonName = ""
     @State private var isAddingPerson = false
     @State private var profilePendingDeletion: SpeakerLibraryRow?
+    @State private var isTransferringProfiles = false
+    @State private var importResult: SpeakerProfileImportResult?
 
     public init(viewModel: SpeakerLibraryViewModel) {
         self.viewModel = viewModel
@@ -32,9 +36,21 @@ public struct SpeakersView: View {
                 // Opaque so rows scrolling underneath never show through the button.
                 VStack(spacing: 0) {
                     Divider()
-                    Button("Add Person", systemImage: "person.badge.plus") { isAddingPerson = true }
-                        .padding(8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack {
+                        Button("Add Person", systemImage: "person.badge.plus") { isAddingPerson = true }
+                        Spacer()
+                        Menu("Manage Profiles", systemImage: "ellipsis.circle") {
+                            Button("Import Profiles…", action: importProfiles)
+                            Button("Export All Profiles…", action: exportProfiles)
+                                .disabled(viewModel.rows.isEmpty)
+                        }
+                        .labelStyle(.iconOnly)
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .help("Import or export speaker profiles")
+                        .disabled(isTransferringProfiles)
+                    }
+                    .padding(8)
                 }
                 .background(Color(nsColor: .windowBackgroundColor))
             }
@@ -74,6 +90,15 @@ public struct SpeakersView: View {
         } message: {
             Text("Their voice signatures and retained clips are removed and they stop matching future recordings. Existing transcripts keep the labels they already saved.")
         }
+        .alert(
+            "Speaker Profile Import",
+            isPresented: Binding(get: { importResult != nil }, set: { if !$0 { importResult = nil } }),
+            presenting: importResult
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { result in
+            Text("Profiles imported: \(result.importedCount). Already in this library: \(result.skippedCount).")
+        }
         .safeAreaInset(edge: .bottom) {
             if let message = viewModel.errorMessage {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
@@ -83,6 +108,35 @@ public struct SpeakersView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.bar)
             }
+        }
+    }
+
+    private func importProfiles() {
+        let panel = NSOpenPanel()
+        panel.title = "Import Speaker Profiles"
+        panel.prompt = "Import"
+        panel.allowedContentTypes = [.json]
+        panel.message = "Choose a Scribe speaker profiles file from a source you trust. Imported signatures can be used for automatic speaker matching."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        isTransferringProfiles = true
+        Task {
+            defer { isTransferringProfiles = false }
+            importResult = await viewModel.importProfiles(from: url)
+        }
+    }
+
+    private func exportProfiles() {
+        let panel = NSSavePanel()
+        panel.title = "Export Speaker Profiles"
+        panel.prompt = "Export"
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "Scribe Speaker Profiles.json"
+        panel.message = "This file contains private information, including names, email addresses, and voice signatures. Keep it somewhere secure."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        isTransferringProfiles = true
+        Task {
+            defer { isTransferringProfiles = false }
+            await viewModel.exportProfiles(to: url)
         }
     }
 }

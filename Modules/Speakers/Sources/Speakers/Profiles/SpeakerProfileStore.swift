@@ -136,19 +136,7 @@ public actor SpeakerProfileStore: SpeakerLibrary {
         let key = Self.emailAddressKey(address)
         try database.transaction {
             try requireEmailProfile(profileID)
-            let statement = try database.prepare(
-                """
-                INSERT INTO profile_emails (profile_id, address_key, address, created_at)
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT (profile_id, address_key) DO NOTHING RETURNING 1;
-                """
-            )
-            try statement.bind(index: 1, text: profileID.uuidString)
-            try statement.bind(index: 2, text: key)
-            try statement.bind(index: 3, text: address)
-            try statement.bind(index: 4, double: Date().timeIntervalSince1970)
-            guard try statement.step() else { throw SpeakerProfileEmailError.duplicateAddress }
-            try statement.step()
+            try insertEmailAddress(profileID: profileID, address: address, key: key, createdAt: Date())
         }
     }
 
@@ -230,19 +218,10 @@ public actor SpeakerProfileStore: SpeakerLibrary {
             if try loadProfiles(profileID: draft.profileID).first != nil {
                 throw SpeakerProfileStoreError.profileAlreadyExists(draft.profileID)
             }
-            let statement = try database.prepare(
-                """
-                INSERT INTO profiles (
-                    profile_id, display_name, automatic_matching_enabled, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?);
-                """
+            try insertProfile(
+                id: draft.profileID, name: displayName, automaticMatchingEnabled: draft.automaticMatchingEnabled,
+                createdAt: now, updatedAt: now
             )
-            try statement.bind(index: 1, text: draft.profileID.uuidString)
-            try statement.bind(index: 2, text: displayName)
-            try statement.bind(index: 3, bool: draft.automaticMatchingEnabled)
-            try statement.bind(index: 4, double: now.timeIntervalSince1970)
-            try statement.bind(index: 5, double: now.timeIntervalSince1970)
-            try statement.step()
             try bumpRevision()
         }
         return try requiredProfile(draft.profileID)
@@ -287,39 +266,11 @@ public actor SpeakerProfileStore: SpeakerLibrary {
             if let sourceURL = draft.retainedClipURL {
                 copiedClipPath = try copyClip(from: sourceURL, signatureID: draft.signatureID)
             }
-            let qualityJSON = try encodeJSON(draft.qualityIndicators)
-            let rangesJSON = try encodeJSON(draft.selectedTimeRanges)
-            let compatibility = try compatibility(for: draft.embeddingModel)
-            let vector = Self.encodeVector(draft.embeddingVector)
             try database.transaction {
-                let statement = try database.prepare(
-                    """
-                    INSERT INTO signatures (
-                        signature_id, profile_id, embedding_vector,
-                        embedding_model_id, embedding_model_revision,
-                        preprocessing_version, normalization_version, transform_version,
-                        usable_speech_duration, quality_indicators,
-                        enrollment_source_id, selected_time_ranges,
-                        retained_clip_path, confirmed_at, compatibility
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-                    """
+                try insertSignature(
+                    profileID: profileID, draft: draft, copiedClipPath: copiedClipPath,
+                    compatibility: compatibility(for: draft.embeddingModel)
                 )
-                try statement.bind(index: 1, text: draft.signatureID.uuidString)
-                try statement.bind(index: 2, text: profileID.uuidString)
-                try statement.bind(index: 3, data: vector)
-                try statement.bind(index: 4, text: draft.embeddingModel.modelID)
-                try statement.bind(index: 5, text: draft.embeddingModel.revision)
-                try statement.bind(index: 6, text: draft.preprocessingVersion)
-                try statement.bind(index: 7, text: draft.normalizationVersion)
-                try statement.bind(index: 8, text: draft.transformVersion)
-                try statement.bind(index: 9, double: draft.usableSpeechDuration)
-                try statement.bind(index: 10, text: qualityJSON)
-                try statement.bind(index: 11, text: draft.enrollmentSourceID)
-                try statement.bind(index: 12, text: rangesJSON)
-                try statement.bind(index: 13, optionalText: copiedClipPath)
-                try statement.bind(index: 14, double: draft.confirmedAt.timeIntervalSince1970)
-                try statement.bind(index: 15, text: compatibility.rawValue)
-                try statement.step()
                 try touchProfile(profileID: profileID)
                 try bumpRevision()
             }
@@ -403,7 +354,153 @@ public actor SpeakerProfileStore: SpeakerLibrary {
         return try loadRevision()
     }
 
+    /// Saves a portable copy of all profiles, including name-only profiles.
+    public func exportProfiles(to url: URL) throws {
+        let archive = try database.transaction {
+            let addresses = try emailAddressesByProfile()
+            return SpeakerProfileArchive(profiles: try profiles().map {
+                .init(profile: $0, emailAddresses: addresses[$0.id, default: []])
+            })
+        }
+        let data = try jsonEncoder.encode(archive)
+        guard data.count <= SpeakerProfileArchive.maximumFileSize else {
+            throw SpeakerProfileArchiveError.fileTooLarge
+        }
+        try data.write(to: url, options: .atomic)
+    }
+
+    /// Restores missing profiles by UUID in a single transaction. Local edits win
+    /// on reimport, and names and email addresses are never used as identity keys.
+    public func importProfiles(from url: URL) throws -> SpeakerProfileImportResult {
+        guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+            throw SpeakerProfileArchiveError.invalidFile
+        }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let limit = SpeakerProfileArchive.maximumFileSize
+        let data = try file.read(upToCount: limit + 1) ?? Data()
+        guard data.count <= limit else { throw SpeakerProfileArchiveError.fileTooLarge }
+        let archive = try SpeakerProfileArchive.decode(data)
+
+        return try database.transaction {
+            var profileIDs: Set<UUID> = []
+            var signatureIDs: Set<UUID> = []
+            var imported = 0
+            let now = Date()
+            let localModel = try loadCurrentEmbeddingModel() ?? SpeakerPinnedEmbeddingFormat.model
+            for profile in archive.profiles {
+                guard profileIDs.insert(profile.profileID).inserted else {
+                    throw SpeakerProfileArchiveError.duplicateIdentifier
+                }
+                let name = try Self.normalizedDisplayName(profile.displayName)
+                let addresses = try profile.emailAddresses.map(Self.validatedEmailAddress)
+                let keys = addresses.map(Self.emailAddressKey)
+                guard !name.utf8.contains(0), profile.createdAt.timeIntervalSince1970.isFinite,
+                      profile.updatedAt.timeIntervalSince1970.isFinite, Set(keys).count == addresses.count
+                else { throw SpeakerProfileArchiveError.invalidProfile }
+                for signature in profile.signatures {
+                    guard signatureIDs.insert(signature.signatureID).inserted else {
+                        throw SpeakerProfileArchiveError.duplicateIdentifier
+                    }
+                    try signature.validate()
+                }
+
+                guard try self.profile(id: profile.profileID) == nil else { continue }
+                try insertProfile(
+                    id: profile.profileID, name: name, automaticMatchingEnabled: profile.automaticMatchingEnabled,
+                    createdAt: profile.createdAt, updatedAt: profile.updatedAt
+                )
+                for (index, address) in addresses.enumerated() {
+                    let addedAt = now.addingTimeInterval(Double(index - addresses.count) / 1_000_000)
+                    try insertEmailAddress(
+                        profileID: profile.profileID, address: address, key: keys[index], createdAt: addedAt
+                    )
+                }
+                for signature in profile.signatures {
+                    try insertSignature(
+                        profileID: profile.profileID, draft: signature.draft, copiedClipPath: nil,
+                        compatibility: signature.embeddingModel == localModel ? .compatible : .needsReenrollment
+                    )
+                }
+                imported += 1
+            }
+            if imported > 0 { try bumpRevision() }
+            return SpeakerProfileImportResult(importedCount: imported, skippedCount: archive.profiles.count - imported)
+        }
+    }
+
     // MARK: - Private
+
+    private func insertProfile(
+        id: UUID, name: String, automaticMatchingEnabled: Bool, createdAt: Date, updatedAt: Date
+    ) throws {
+        let statement = try database.prepare(
+            """
+            INSERT INTO profiles (
+                profile_id, display_name, automatic_matching_enabled, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?);
+            """
+        )
+        try statement.bind(index: 1, text: id.uuidString)
+        try statement.bind(index: 2, text: name)
+        try statement.bind(index: 3, bool: automaticMatchingEnabled)
+        try statement.bind(index: 4, double: createdAt.timeIntervalSince1970)
+        try statement.bind(index: 5, double: updatedAt.timeIntervalSince1970)
+        try statement.step()
+    }
+
+    private func insertEmailAddress(profileID: UUID, address: String, key: String, createdAt: Date) throws {
+        let statement = try database.prepare(
+            """
+            INSERT INTO profile_emails (profile_id, address_key, address, created_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT (profile_id, address_key) DO NOTHING RETURNING 1;
+            """
+        )
+        try statement.bind(index: 1, text: profileID.uuidString)
+        try statement.bind(index: 2, text: key)
+        try statement.bind(index: 3, text: address)
+        try statement.bind(index: 4, double: createdAt.timeIntervalSince1970)
+        guard try statement.step() else { throw SpeakerProfileEmailError.duplicateAddress }
+        try statement.step()
+    }
+
+    private func insertSignature(
+        profileID: UUID, draft: SpeakerSignatureDraft, copiedClipPath: String?,
+        compatibility: SpeakerSignatureCompatibility
+    ) throws {
+        let qualityJSON = try encodeJSON(draft.qualityIndicators)
+        let rangesJSON = try encodeJSON(draft.selectedTimeRanges)
+        let vector = Self.encodeVector(draft.embeddingVector)
+        let statement = try database.prepare(
+            """
+            INSERT INTO signatures (
+                signature_id, profile_id, embedding_vector,
+                embedding_model_id, embedding_model_revision,
+                preprocessing_version, normalization_version, transform_version,
+                usable_speech_duration, quality_indicators,
+                enrollment_source_id, selected_time_ranges,
+                retained_clip_path, confirmed_at, compatibility
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """
+        )
+        try statement.bind(index: 1, text: draft.signatureID.uuidString)
+        try statement.bind(index: 2, text: profileID.uuidString)
+        try statement.bind(index: 3, data: vector)
+        try statement.bind(index: 4, text: draft.embeddingModel.modelID)
+        try statement.bind(index: 5, text: draft.embeddingModel.revision)
+        try statement.bind(index: 6, text: draft.preprocessingVersion)
+        try statement.bind(index: 7, text: draft.normalizationVersion)
+        try statement.bind(index: 8, text: draft.transformVersion)
+        try statement.bind(index: 9, double: draft.usableSpeechDuration)
+        try statement.bind(index: 10, text: qualityJSON)
+        try statement.bind(index: 11, text: draft.enrollmentSourceID)
+        try statement.bind(index: 12, text: rangesJSON)
+        try statement.bind(index: 13, optionalText: copiedClipPath)
+        try statement.bind(index: 14, double: draft.confirmedAt.timeIntervalSince1970)
+        try statement.bind(index: 15, text: compatibility.rawValue)
+        try statement.step()
+    }
 
     private func requireEmailProfile(_ profileID: UUID) throws {
         let statement = try database.prepare("SELECT 1 FROM profiles WHERE profile_id = ?;")

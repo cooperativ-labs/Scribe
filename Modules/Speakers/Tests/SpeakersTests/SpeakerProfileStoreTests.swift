@@ -335,3 +335,89 @@ func invalidEmailAddressDoesNotChangeStoredAliases(address: String) async throws
     try await store.deleteProfile(profileID: second.id)
     #expect(try await reopened.owner() == nil)
 }
+
+@Test
+func speakerArchiveRestoresProfilesAndSkipsExistingIdentities() async throws {
+    let workspace = try Workspace("archive")
+    let source = try SpeakerProfileStore(directoryURL: workspace.url.appendingPathComponent("source"))
+    let destination = try SpeakerProfileStore(directoryURL: workspace.url.appendingPathComponent("destination"))
+    let clip = workspace.url.appendingPathComponent("private-clip.wav")
+    try Data("retained audio".utf8).write(to: clip)
+    let original = try await source.createProfile(SpeakerProfileDraft(displayName: "Jordan"))
+    let nameOnly = try await source.createProfile(
+        SpeakerProfileDraft(displayName: "Jordan", automaticMatchingEnabled: false)
+    )
+    try await source.setOwner(profileID: original.id)
+    try await source.addEmailAddress(profileID: original.id, address: "Jordan@work.example")
+    try await source.addEmailAddress(profileID: original.id, address: "jordan@home.example")
+    try await source.addEmailAddress(profileID: nameOnly.id, address: "jordan@work.example")
+    let enrolled = try await source.addSignature(
+        profileID: original.id, draft: signatureDraft(model: SpeakerPinnedEmbeddingFormat.model, clipURL: clip)
+    )
+    try await source.setCurrentEmbeddingModel(wespeakerV2)
+
+    let file = workspace.url.appendingPathComponent("profiles.json")
+    try await source.exportProfiles(to: file)
+    let json = try String(contentsOf: file, encoding: .utf8)
+    #expect(!json.contains("retainedClip"))
+    #expect(!json.contains("private-clip"))
+    #expect(!json.contains("compatibility"))
+    #expect(try await destination.importProfiles(from: file) == .init(importedCount: 2, skippedCount: 0))
+
+    let restored = try #require(await destination.profile(id: original.id))
+    let signature = try #require(restored.signatures.first)
+    let originalSignature = try #require(enrolled.signatures.first)
+    #expect(restored.personRef == original.personRef)
+    #expect(restored.createdAt == original.createdAt)
+    #expect(restored.isMatchingEligible)
+    #expect(signature.id == originalSignature.id)
+    #expect(signature.embeddingVector == originalSignature.embeddingVector)
+    #expect(signature.embeddingModel == SpeakerPinnedEmbeddingFormat.model)
+    #expect(signature.selectedTimeRanges == originalSignature.selectedTimeRanges)
+    #expect(signature.retainedClipURL == nil)
+    #expect(try await destination.profile(id: nameOnly.id) == nameOnly)
+    #expect(try await destination.owner() == nil)
+    #expect(try await destination.emailAddresses(profileID: original.id) == ["Jordan@work.example", "jordan@home.example"])
+    #expect(try await destination.profileIDs(forAddressKeys: ["jordan@work.example"]) == [
+        "jordan@work.example": [original.id, nameOnly.id]
+    ])
+
+    try await destination.renameProfile(profileID: original.id, displayName: "Jordan locally edited")
+    let beforeRetry = try await destination.snapshot()
+    #expect(try await destination.importProfiles(from: file) == .init(importedCount: 0, skippedCount: 2))
+    #expect(try await destination.snapshot() == beforeRetry)
+
+    let newerModelLibrary = try SpeakerProfileStore(directoryURL: workspace.url.appendingPathComponent("newer"))
+    try await newerModelLibrary.setCurrentEmbeddingModel(wespeakerV2)
+    _ = try await newerModelLibrary.importProfiles(from: file)
+    #expect(try await newerModelLibrary.profile(id: original.id)?.signatures.first?.compatibility == .needsReenrollment)
+}
+
+@Test
+func speakerArchiveRejectsUnsupportedVersionAndRollsBackConflicts() async throws {
+    let workspace = try Workspace("archive-rollback")
+    let source = try SpeakerProfileStore(directoryURL: workspace.url.appendingPathComponent("source"))
+    let destination = try SpeakerProfileStore(directoryURL: workspace.url.appendingPathComponent("destination"))
+    let first = try await source.createProfile(SpeakerProfileDraft(displayName: "First"))
+    try await source.addEmailAddress(profileID: first.id, address: "first@example.org")
+    let second = try await source.createProfile(SpeakerProfileDraft(displayName: "Second"))
+    let local = try await destination.createProfile(SpeakerProfileDraft(displayName: "Local"))
+    let signature = signatureDraft()
+    try await source.addSignature(profileID: second.id, draft: signature)
+    try await destination.addSignature(profileID: local.id, draft: signature)
+    let before = try await destination.snapshot()
+
+    let file = workspace.url.appendingPathComponent("profiles.json")
+    try await source.exportProfiles(to: file)
+    await #expect(throws: SpeakerProfileStoreError.self) {
+        try await destination.importProfiles(from: file)
+    }
+    #expect(try await destination.snapshot() == before)
+    #expect(try await destination.emailAddressesByProfile().isEmpty)
+
+    try Data(#"{"format":"com.scribe.speaker-profiles","version":2}"#.utf8).write(to: file)
+    await #expect(throws: SpeakerProfileArchiveError.self) {
+        try await destination.importProfiles(from: file)
+    }
+    #expect(try await destination.snapshot() == before)
+}

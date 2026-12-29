@@ -14,7 +14,7 @@
 | 6 | Invitees are read after capture starts, for the event already chosen for the title. The read never sits on the start or stop path. |
 | 7 | The worker applies the maximum only when an unconstrained pass finds more voices than it allows. |
 | 8 | **Retranscribe** keeps a count that came from the recording or a rerun. Today it always uses the current setting. |
-| 9 | Email addresses stay inside the speaker library. No type that reaches Transcription, the worker or an export can hold one. |
+| 9 | Email addresses stay inside the speaker library and dedicated speaker profile archives. Keep them out of Transcription, the worker and transcript exports. |
 
 Decisions 4 and 5 narrow the proposal's rule that the maximum starts at the number of people invited. Both fall back to Automatic where a wrong ceiling would merge real voices.
 
@@ -253,7 +253,7 @@ A combined recording drops the source because the first meeting's maximum does n
 
 | Data | May exist in | Must never reach |
 | --- | --- | --- |
-| Profile email addresses | Speaker library database, Speakers window | Drafts, requests, `job.json`, worker, transcripts, exports, agent handoff, MCP, logs |
+| Profile email addresses | Speaker library database, Speakers window, user-exported speaker profile archive | Drafts, requests, `job.json`, worker, transcripts, transcript exports, agent handoff, MCP, logs |
 | Invitee names, addresses, event ID | Memory, during one lookup | Disk of any kind, logs |
 | Matched profile IDs | Draft, request, `job.json` | Worker payload, exports as a participant list |
 | Maximum | Draft, request, worker, transcript processing options | No restriction |
