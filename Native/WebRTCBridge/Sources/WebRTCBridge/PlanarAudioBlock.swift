@@ -56,14 +56,6 @@ public struct PlanarAudioBlock: Equatable, Sendable {
         }
     }
 
-    /// Replace one channel's samples.
-    public mutating func setChannel(_ channel: Int, to values: [Float]) {
-        precondition(channel >= 0 && channel < channelCount, "channel out of range")
-        precondition(values.count == frameCount, "wrong frame count for this block")
-        let start = channel * frameCount
-        samples.replaceSubrange(start ..< start + frameCount, with: values)
-    }
-
     /// Every channel as a separate array. Allocates; for tests and diagnostics.
     public var channels: [[Float]] {
         (0 ..< channelCount).map { Array(self[channel: $0]) }

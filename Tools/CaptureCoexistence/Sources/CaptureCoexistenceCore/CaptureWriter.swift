@@ -35,8 +35,6 @@ public final class CaptureWriter: @unchecked Sendable {
         /// Gaps by elapsed minute. A single burst and a progressive decline are
         /// different diagnoses, and two half-totals cannot tell them apart.
         public var gapsByMinute: [Int: Int] = [:]
-
-        public var isClean: Bool { gaps == 0 && writeFailures.isEmpty }
     }
 
     /// The layouts measured in docs/feasibility/capture-timing.md: 960 frames of
