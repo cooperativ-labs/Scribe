@@ -271,17 +271,8 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
         // Intervals are clamped into the source duration and dropped when empty:
         // a diarizer boundary a few milliseconds past the decoded end must not
         // fail an otherwise complete transcript.
-        let turns = diarization.intervals.compactMap { interval -> DiarizedSpeakerTurn? in
-            let start = max(0, milliseconds(interval.startSeconds))
-            let end = min(sourceDurationMs, milliseconds(interval.endSeconds))
-            guard start < end else { return nil }
-            return DiarizedSpeakerTurn(
-                speakerID: interval.speakerID,
-                startMs: start,
-                endMs: end,
-                qualityScore: Double(interval.qualityScore)
-            )
-        }
+        let acousticIntervals = diarization.acousticIntervals(sourceDurationMs: sourceDurationMs)
+        let turns = acousticIntervals.map(\.diarizedTurn)
 
         var warnings = reconciled.warnings
         if diarization.clusteringDiagnostics?.separationAppearsCollapsed == true {
@@ -310,7 +301,6 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
         } else {
             build = try turnBuilder.build(words: words, diarizedTurns: turns)
         }
-        let acousticIntervals = diarization.acousticIntervals(sourceDurationMs: sourceDurationMs)
         let energyURL = job.runDirectoryURL.appendingPathComponent(TranscriptRunArtifact.sourceEnergy)
         let energy = job.request.microphoneSpeakerPrior == true
             ? (try? JSONDecoder().decode(SourceEnergyTimeline.self, from: Data(contentsOf: energyURL))) : nil

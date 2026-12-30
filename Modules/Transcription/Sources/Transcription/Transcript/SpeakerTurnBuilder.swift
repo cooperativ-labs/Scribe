@@ -233,7 +233,7 @@ public struct SpeakerTurnBuilder: Sendable {
     private func overlaps(for word: NormalizedWord, using turns: [DiarizedSpeakerTurn]) -> [String: Int] {
         var overlapBySpeaker: [String: Int] = [:]
         for turn in turns {
-            let overlap = max(0, min(word.endMs, turn.endMs) - max(word.startMs, turn.startMs))
+            let overlap = Self.overlapMs(startA: word.startMs, endA: word.endMs, startB: turn.startMs, endB: turn.endMs)
             guard overlap > 0 else { continue }
             // The attribution timeline is exclusive, so its disjoint slices can be summed safely.
             overlapBySpeaker[turn.speakerID, default: 0] += overlap
@@ -301,7 +301,7 @@ public struct SpeakerTurnBuilder: Sendable {
         )
     }
 
-    private static func overlapMs(startA: Int, endA: Int, startB: Int, endB: Int) -> Int {
+    static func overlapMs(startA: Int, endA: Int, startB: Int, endB: Int) -> Int {
         max(0, min(endA, endB) - max(startA, startB))
     }
 

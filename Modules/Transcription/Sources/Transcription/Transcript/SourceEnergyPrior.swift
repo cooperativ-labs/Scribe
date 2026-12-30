@@ -80,6 +80,8 @@ public struct SourceEnergyPrior: Sendable {
                                  unresolvedSpeakerEvidence: segment.unresolvedSpeakerEvidence)
     }
 
+    /// Maps diarizer IDs the way `SpeakerTurnBuilder` numbers them: first
+    /// appearance on the diarizer timeline.
     static func canonicalIntervals(_ intervals: [AcousticSpeakerInterval]) -> [AcousticSpeakerInterval] {
         var ids: [String: String] = [:]
         for (_, interval) in intervals.enumerated().sorted(by: {
