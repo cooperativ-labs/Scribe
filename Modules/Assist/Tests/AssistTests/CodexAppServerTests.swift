@@ -71,11 +71,16 @@ final class CodexAppServerTests: XCTestCase {
         let fixture = try StubAppServer()
         defer { fixture.remove() }
         let server = CodexAppServer(executableURL: fixture.url)
-        do {
-            _ = try await server.respond(model: "gpt-6-sol", instructions: "Answer", input: "reject_turn")
-            XCTFail("A rejected turn must fail")
-        } catch CodexAppServerError.failed(let detail) {
-            XCTAssertEqual(detail, "Turn refused")
+        for (input, expected) in [
+            ("reject_turn", "Turn refused"),
+            ("reject_silently", "The App Server rejected a request."),
+        ] {
+            do {
+                _ = try await server.respond(model: "gpt-6-sol", instructions: "Answer", input: input)
+                XCTFail("A rejected turn must fail")
+            } catch CodexAppServerError.failed(let detail) {
+                XCTAssertEqual(detail, expected)
+            }
         }
     }
 
@@ -134,6 +139,7 @@ private struct StubAppServer {
             *'"method":"turn/start"'*)
               case "$line" in
                 *reject_turn*) echo '{"id":4,"error":{"message":"Turn refused"}}'; continue ;;
+                *reject_silently*) echo '{"id":4,"error":{}}'; continue ;;
               esac
               echo '{"id":4,"result":{"turn":{"id":"turn-test","status":"inProgress"}}}'
               case "$line" in

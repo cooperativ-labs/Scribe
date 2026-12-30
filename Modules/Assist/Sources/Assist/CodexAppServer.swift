@@ -64,9 +64,7 @@ public struct CodexAppServer: Sendable {
     public func account() async throws -> CodexAccount? {
         try await operate { process in
             try await process.initialize()
-            try process.send(id: 2, method: "account/read", params: ["refreshToken": false])
-            let response = try await process.response(id: 2)
-            return Self.account(from: response["result"] as? [String: Any])
+            return try await process.readAccount(id: 2)
         }
     }
 
@@ -91,9 +89,7 @@ public struct CodexAppServer: Sendable {
                 guard params["success"] as? Bool == true else {
                     throw CodexAppServerError.failed(params["error"] as? String ?? "Sign-in was not completed.")
                 }
-                try process.send(id: 3, method: "account/read", params: ["refreshToken": false])
-                let accountResponse = try await process.response(id: 3)
-                guard let account = Self.account(from: accountResponse["result"] as? [String: Any]) else {
+                guard let account = try await process.readAccount(id: 3) else {
                     throw CodexAppServerError.notSignedIn
                 }
                 return account
@@ -126,7 +122,7 @@ public struct CodexAppServer: Sendable {
     public func respond(model: String, instructions: String, input: String, requestInput: CodexInputHandler? = nil) async throws -> AssistResponse {
         try await operate { process in
             try await process.initialize()
-            guard try await Self.accountOn(process) != nil else { throw CodexAppServerError.notSignedIn }
+            guard try await process.readAccount(id: 2) != nil else { throw CodexAppServerError.notSignedIn }
             try process.send(id: 3, method: "thread/start", params: [
                 "model": model,
                 "cwd": FileManager.default.temporaryDirectory.path,
@@ -149,7 +145,7 @@ public struct CodexAppServer: Sendable {
             var latestText: String?
             while let message = try await process.next() {
                 if message["id"] as? Int == 4 {
-                    try Self.checkResponse(message)
+                    try process.checkResponse(message)
                     turnID = ((message["result"] as? [String: Any])?["turn"] as? [String: Any])?["id"] as? String
                     continue
                 }
@@ -196,22 +192,6 @@ public struct CodexAppServer: Sendable {
                 }
             }
             throw CodexAppServerError.failed("The agent connection closed before an answer arrived.")
-        }
-    }
-
-    private static func accountOn(_ process: CodexAppServerProcess) async throws -> CodexAccount? {
-        try process.send(id: 2, method: "account/read", params: ["refreshToken": false])
-        return account(from: try await process.response(id: 2)["result"] as? [String: Any])
-    }
-
-    private static func account(from result: [String: Any]?) -> CodexAccount? {
-        guard let value = result?["account"] as? [String: Any], value["type"] as? String == "chatgpt" else { return nil }
-        return CodexAccount(email: value["email"] as? String, planType: value["planType"] as? String)
-    }
-
-    private static func checkResponse(_ message: [String: Any]) throws {
-        if let error = message["error"] as? [String: Any] {
-            throw CodexAppServerError.failed(error["message"] as? String ?? "The agent rejected a request.")
         }
     }
 
@@ -324,12 +304,25 @@ private final class CodexAppServerProcess: @unchecked Sendable {
     func response(id: Int) async throws -> [String: Any] {
         while let message = try await next() {
             guard message["id"] as? Int == id else { continue }
-            if let error = message["error"] as? [String: Any] {
-                throw CodexAppServerError.failed(error["message"] as? String ?? "The App Server rejected a request.")
-            }
+            try checkResponse(message)
             return message
         }
         throw CodexAppServerError.failed("The App Server connection closed.")
+    }
+
+    func checkResponse(_ message: [String: Any]) throws {
+        if let error = message["error"] as? [String: Any] {
+            throw CodexAppServerError.failed(error["message"] as? String ?? "The App Server rejected a request.")
+        }
+    }
+
+    /// The ChatGPT account Codex is signed in to, nil when there is none. `id`
+    /// is the request's own, unused so far on this connection.
+    func readAccount(id: Int) async throws -> CodexAccount? {
+        try send(id: id, method: "account/read", params: ["refreshToken": false])
+        let result = try await response(id: id)["result"] as? [String: Any]
+        guard let value = result?["account"] as? [String: Any], value["type"] as? String == "chatgpt" else { return nil }
+        return CodexAccount(email: value["email"] as? String, planType: value["planType"] as? String)
     }
 
     func next() async throws -> [String: Any]? {
