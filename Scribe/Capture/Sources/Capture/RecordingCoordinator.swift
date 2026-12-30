@@ -105,13 +105,11 @@ public struct FinalRecordingReadyEvent: Sendable, Equatable {
     public let sessionID: UUID
     public let sessionDirectory: URL
     public let processingJob: ProcessingJobDescriptor
-    public let deferral: ProcessingJobDeferral?
 
-    public init(sessionID: UUID, sessionDirectory: URL, processingJob: ProcessingJobDescriptor, deferral: ProcessingJobDeferral?) {
+    public init(sessionID: UUID, sessionDirectory: URL, processingJob: ProcessingJobDescriptor) {
         self.sessionID = sessionID
         self.sessionDirectory = sessionDirectory
         self.processingJob = processingJob
-        self.deferral = deferral
     }
 }
 
@@ -320,8 +318,8 @@ public actor RecordingCoordinator {
             _ = try store.commitCapture(state: captureState, completionStatus: completion, endedAt: now(), interruptionReason: reason.isInterruption ? reason.journalReason : nil)
             emit(.recordingStopped(RecordingStoppedEvent(sessionID: activity.sessionID, sessionDirectory: store.sessionDirectory, reason: reason, statistics: statistics)))
             let job = ProcessingJobDescriptor(id: activity.sessionID, kind: "recording-post-process")
-            let deferral = await scheduler?.requestDeferral(for: job)
-            emit(.finalRecordingReady(FinalRecordingReadyEvent(sessionID: activity.sessionID, sessionDirectory: store.sessionDirectory, processingJob: job, deferral: deferral)))
+            _ = await scheduler?.requestDeferral(for: job)
+            emit(.finalRecordingReady(FinalRecordingReadyEvent(sessionID: activity.sessionID, sessionDirectory: store.sessionDirectory, processingJob: job)))
             activeStore = nil
             transition(to: .idle)
         } catch {

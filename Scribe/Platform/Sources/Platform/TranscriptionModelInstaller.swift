@@ -197,7 +197,6 @@ public final class TranscriptionModelInstaller: ObservableObject {
     }
     @Published public private(set) var completedBytes: Int64 = 0
     @Published public private(set) var totalBytes: Int64 = 0
-    @Published public private(set) var currentFile = ""
     public var isBusy: Bool { state == .checking || state == .installing }
     private let group: TranscriptionModelManifest.Group
     private let manifestURL: URL?
@@ -235,8 +234,8 @@ public final class TranscriptionModelInstaller: ObservableObject {
                 let manifest = try TranscriptionModelManifest.load(from: manifestURL).selecting(group)
                 self?.totalBytes = manifest.totalBytes
                 if install {
-                    try await downloader.install(manifest: manifest, directory: directory) { [weak self] completed, total, file in
-                        await self?.updateProgress(generation: generation, completed: completed, total: total, file: file)
+                    try await downloader.install(manifest: manifest, directory: directory) { [weak self] completed, total, _ in
+                        await self?.updateProgress(generation: generation, completed: completed, total: total)
                     }
                 }
                 let installed = try await downloader.isInstalled(manifest: manifest, directory: directory)
@@ -249,11 +248,10 @@ public final class TranscriptionModelInstaller: ObservableObject {
         }
     }
 
-    private func updateProgress(generation: UUID, completed: Int64, total: Int64, file: String) {
+    private func updateProgress(generation: UUID, completed: Int64, total: Int64) {
         guard self.generation == generation else { return }
         completedBytes = max(completedBytes, completed)
         totalBytes = total
-        currentFile = file
     }
 }
 

@@ -207,7 +207,6 @@ public protocol HotKeyRegistering: AnyObject {
 /// Repeated hardware events for the same action are suppressed for a short window.
 @MainActor
 public final class HotkeyService {
-    public private(set) var lastRegistrationReport = HotkeyRegistrationReport(activeActions: [], failures: [:])
     /// What the Meeting Notes shortcut does. Set by the app, which owns the
     /// notes panel.
     public var openMeetingNotes: (@MainActor () -> Void)?
@@ -267,14 +266,11 @@ public final class HotkeyService {
                 failures: &failures
             )
         }
-        let report = HotkeyRegistrationReport(activeActions: active, failures: failures)
-        lastRegistrationReport = report
-        return report
+        return HotkeyRegistrationReport(activeActions: active, failures: failures)
     }
 
     public func unregisterAll() {
         registrar.unregisterAll()
-        lastRegistrationReport = HotkeyRegistrationReport(activeActions: [], failures: [:])
     }
 
     /// Allows deterministic tests to exercise the same debounced dispatch path
