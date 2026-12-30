@@ -14,7 +14,6 @@ extension DictationState {
         case .error(let message): (message, .error)
         case .secureInputBlocked: (DictationState.secureInputMessage, .warning)
         case .thinking(let assistant, let model): ("Asking \(assistant)…" + (model.map { " (\($0))" } ?? ""), .status)
-        case .nothingToWorkWith(let application): (application.map { "Nothing to work with in \($0)" } ?? "Nothing to work with", .warning)
         case .signInRequired(let message): (message, .warning)
         }
     }

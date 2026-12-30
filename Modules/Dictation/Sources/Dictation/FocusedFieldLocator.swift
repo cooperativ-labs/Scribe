@@ -6,8 +6,6 @@ import Foundation
 public struct FocusedFieldSnapshot: @unchecked Sendable {
     public let pid: pid_t
     public let element: AXUIElement
-    public let role: String?
-    public let subrole: String?
     public let isSecure: Bool
     public let isTextRole: Bool
     public let selectedTextSettable: Bool
@@ -311,7 +309,7 @@ public actor FocusedFieldLocator {
         let caret = range.flatMap { converted(client.caretFrame(of: element, range: $0)) }
         let elementFrame = converted(client.frame(of: element))
         let windowFrame = client.window(of: element).flatMap { converted(client.frame(of: $0)) }
-        return FocusedFieldSnapshot(pid: frontmostPID, element: element, role: role, subrole: subrole,
+        return FocusedFieldSnapshot(pid: frontmostPID, element: element,
                                     isSecure: secure, isTextRole: textRole,
                                     selectedTextSettable: client.isSettable(kAXSelectedTextAttribute as String, on: element),
                                     selectedRange: range, caretRect: caret,

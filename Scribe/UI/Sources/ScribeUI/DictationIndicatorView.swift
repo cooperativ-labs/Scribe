@@ -157,10 +157,6 @@ public struct DictationIndicatorView: View {
                     }
                 }
                 cancelMark
-            case .nothingToWorkWith(let application):
-                Image(systemName: "text.badge.xmark").foregroundStyle(.secondary)
-                Text(application.map { "Nothing to work with in \($0)" } ?? "Nothing to work with")
-                    .lineLimit(1).frame(maxWidth: 280)
             case .signInRequired(let message):
                 Image(systemName: "person.crop.circle.badge.exclamationmark").foregroundStyle(.orange)
                 Text(message).lineLimit(1).frame(maxWidth: 280)
