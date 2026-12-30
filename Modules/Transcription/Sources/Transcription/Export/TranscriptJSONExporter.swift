@@ -62,7 +62,7 @@ public enum TranscriptJSONExporter {
         if let mappings = transcript.subtitleCueMappings {
             members.append(.init("subtitle_cue_mappings", .array(mappings.map(cueMapping))))
         }
-        members.append(.init("processing_options", .sortedObject(transcript.processingOptions.mapValues(value))))
+        members.append(.init("processing_options", .sortedObject(transcript.processingOptions.mapValues { ExportJSON($0) })))
         members.append(.init("engine_revisions", .sortedObject(transcript.engineRevisions.mapValues(ExportJSON.string))))
         members.append(.init("warnings", .array(transcript.warnings.map(warning))))
         return .object(members)
@@ -129,23 +129,5 @@ public enum TranscriptJSONExporter {
             members.append(.init("segment_id", .string(segmentID)))
         }
         return .object(members)
-    }
-
-    /// JSON draws no line between integers and floats, so a whole-numbered option is written
-    /// without a fractional part to keep an exported document shaped like the one it came from.
-    private static func number(from raw: Double) -> ExportJSON {
-        guard raw.isFinite, raw == raw.rounded(), abs(raw) <= 9_007_199_254_740_992 else { return .double(raw) }
-        return .integer(Int(raw))
-    }
-
-    private static func value(_ value: JSONValue) -> ExportJSON {
-        switch value {
-        case .string(let text): return .string(text)
-        case .number(let raw): return number(from: raw)
-        case .boolean(let flag): return .boolean(flag)
-        case .array(let elements): return .array(elements.map(self.value))
-        case .object(let object): return .sortedObject(object.mapValues(self.value))
-        case .null: return .null
-        }
     }
 }

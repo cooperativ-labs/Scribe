@@ -81,7 +81,7 @@ public enum KnowledgebaseTranscriptExporter {
             .init("timestamp_unit", .string(transcript.timestampUnit.rawValue)),
             .init("timestamp_origin", .string(transcript.timestampOrigin.rawValue)),
             .init("engine_revisions", .sortedObject(transcript.engineRevisions.mapValues(ExportJSON.string))),
-            .init("processing_options", .sortedObject(transcript.processingOptions.mapValues(value))),
+            .init("processing_options", .sortedObject(transcript.processingOptions.mapValues { ExportJSON($0) })),
         ]
         if !notes.isEmpty {
             scribe.append(.init("notes", .array(notes.map { note in
@@ -100,19 +100,5 @@ public enum KnowledgebaseTranscriptExporter {
                 .init("ai.scribe", .object(scribe)),
             ])),
         ])
-    }
-
-    private static func value(_ value: JSONValue) -> ExportJSON {
-        switch value {
-        case .string(let text): .string(text)
-        case .number(let number):
-            number.isFinite && number == number.rounded() && abs(number) <= 9_007_199_254_740_992
-                ? .integer(Int(number))
-                : .double(number)
-        case .boolean(let flag): .boolean(flag)
-        case .array(let elements): .array(elements.map(self.value))
-        case .object(let object): .sortedObject(object.mapValues(self.value))
-        case .null: .null
-        }
     }
 }
