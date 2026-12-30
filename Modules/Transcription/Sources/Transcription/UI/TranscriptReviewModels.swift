@@ -669,11 +669,5 @@ public struct TranscriptReprocessSession: Identifiable, Equatable, Sendable {
         self.queuedRunID = queuedRunID
     }
 
-    public var speakerCountDescription: String {
-        switch speakerCount {
-        case .automatic: "automatic speaker count"
-        case .known(let count): "exactly \(count) speaker\(count == 1 ? "" : "s")"
-        case .upTo(let count): "up to \(count) speaker\(count == 1 ? "" : "s")"
-        }
-    }
+    public var speakerCountDescription: String { speakerCount.phrase }
 }

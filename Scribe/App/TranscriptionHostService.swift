@@ -537,11 +537,48 @@ final class TranscriptionHostService {
 
     // MARK: - Folder import
 
-    /// Runs the shipping folder importer over a chosen folder and queues the
+    /// What importing one folder did: the scan, how many of its files were
+    /// queued, and the files the queue refused.
+    private struct FolderImport {
+        let scan: FolderImportResult
+        var queuedCount = 0
+        var refusals: [TranscriptImportOutcome.Refusal] = []
+    }
+
+    /// Queues one imported file with the settings every import shares. Returns
+    /// why it could not be queued, or nil once it is.
+    private func enqueueImport(
+        of sourceURL: URL,
+        named name: String,
+        recorderSessionDirectory: URL? = nil,
+        provenance: TranscriptionProvenance? = nil
+    ) async -> String? {
+        do {
+            _ = try await coordinator.enqueue(TranscriptionRequest(
+                sourceURL: sourceURL,
+                speakerCount: speakerCount,
+                microphoneSpeakerPrior: settings.microphoneSpeakerPrior,
+                recorderSessionDirectory: recorderSessionDirectory,
+                modelProfileID: modelProfileID,
+                provenance: provenance
+            ))
+            return nil
+        } catch {
+            return "\(name) could not be queued: \(error.localizedDescription)"
+        }
+    }
+
+    /// Runs the shipping folder importer over a dropped folder and queues the
     /// files it preselected. Files it refused keep their per-file reason and are
     /// reported without stopping the rest of the folder.
-    @discardableResult
-    func importFolder(at rootURL: URL, includeSubfolders: Bool = false) async -> FolderImportResult? {
+    ///
+    /// Nil when the folder could not be read, with the reason in
+    /// `status.failure`. The caller has already refused anything inside the
+    /// transcript store, and the importer skips the store when it is nested in
+    /// `rootURL`, so a session imported here is always a copy to snapshot:
+    /// naming the recorder as its producer never lets the coordinator or the
+    /// store adopt, or clean up, the person's own folder.
+    private func importFolder(at rootURL: URL, includeSubfolders: Bool = false) async -> FolderImport? {
         guard let importer else {
             report(failure: "The bundled media prober is unavailable, so folders cannot be imported.")
             return nil
@@ -570,34 +607,31 @@ final class TranscriptionHostService {
             uniquingKeysWith: { first, _ in first }
         )
 
-        var queued = 0
+        var folder = FolderImport(scan: result)
         for file in result.preselectedFiles where file.isImportable {
             let sessionID = file.recorderSessionDirectoryURL
                 .flatMap { sessionIDsByDirectory[$0.standardizedFileURL] }
-            do {
-                _ = try await coordinator.enqueue(TranscriptionRequest(
-                    sourceURL: file.url,
-                    speakerCount: speakerCount,
-                    microphoneSpeakerPrior: settings.microphoneSpeakerPrior,
-                    recorderSessionDirectory: file.recorderSessionDirectoryURL,
-                    modelProfileID: modelProfileID,
-                    provenance: sessionID.map { TranscriptionProvenance(producerID: "scribe.recorder", sessionID: $0) }
-                ))
-                queued += 1
-            } catch {
-                report(failure: "\(file.relativePath) could not be queued: \(error.localizedDescription)")
+            if let message = await enqueueImport(
+                of: file.url,
+                named: file.relativePath,
+                recorderSessionDirectory: file.recorderSessionDirectoryURL,
+                provenance: sessionID.map {
+                    TranscriptionProvenance(producerID: TranscriptionProvenance.recorderProducerID, sessionID: $0)
+                }
+            ) {
+                report(failure: message)
+                folder.refusals.append(.init(url: file.url, message: message))
+            } else {
+                folder.queuedCount += 1
             }
         }
 
-        let refused = result.failedFiles.count
-        status.lastImportSummary = "Queued \(queued) file\(queued == 1 ? "" : "s") from \(rootURL.lastPathComponent)"
-            + (refused == 0 ? "" : "; \(refused) could not be read")
         publishStatus()
         await refreshReview()
         // The import is finished once the files are queued; running them is the
         // coordinator's business and the scheduler's to time.
         Task { [weak self] in await self?.runPending() }
-        return result
+        return folder
     }
 
     // MARK: - Dropped files
@@ -630,12 +664,13 @@ final class TranscriptionHostService {
                 continue
             }
             if isDirectory.boolValue {
-                guard let result = await importFolder(at: resolved) else {
+                guard let folder = await importFolder(at: resolved) else {
                     refusals.append(.init(url: url, message: status.failure ?? "\(url.lastPathComponent) could not be read."))
                     continue
                 }
-                queued += result.preselectedFiles.filter(\.isImportable).count
-                for file in result.failedFiles {
+                queued += folder.queuedCount
+                refusals += folder.refusals
+                for file in folder.scan.failedFiles {
                     refusals.append(.init(url: file.url, message: "\(file.relativePath): \(file.failure?.message ?? "could not be read")"))
                 }
                 continue
@@ -654,15 +689,10 @@ final class TranscriptionHostService {
                 refusals.append(.init(url: url, message: "\(url.lastPathComponent) could not be inspected: \(error.localizedDescription)"))
                 continue
             }
-            do {
-                _ = try await coordinator.enqueue(TranscriptionRequest(
-                    sourceURL: resolved,
-                    speakerCount: speakerCount,
-                    modelProfileID: modelProfileID
-                ))
+            if let message = await enqueueImport(of: resolved, named: url.lastPathComponent) {
+                refusals.append(.init(url: url, message: message))
+            } else {
                 queued += 1
-            } catch {
-                refusals.append(.init(url: url, message: "\(url.lastPathComponent) could not be queued: \(error.localizedDescription)"))
             }
         }
 
@@ -729,10 +759,7 @@ final class TranscriptionHostService {
     }
 
     private var speakerCount: TranscriptionSpeakerCount {
-        switch settings.transcriptionSpeakerCount {
-        case .automatic: .automatic
-        case .known(let count): .known(count)
-        }
+        settings.transcriptionSpeakerCount.transcriptionSpeakerCount
     }
 
     private func refreshReview() async {
@@ -751,13 +778,8 @@ final class TranscriptionHostService {
                 title: effectiveTitle(for: previous)
             )
             await refreshAndRunPending()
-            let description = switch speakerCount {
-            case .automatic: "automatic speaker count"
-            case .known(let count): "exactly \(count) speaker\(count == 1 ? "" : "s")"
-            case .upTo(let count): "up to \(count) speaker\(count == 1 ? "" : "s")"
-            }
             return TranscriptReprocessingOutcome(
-                message: "Queued a new run with \(description). This transcript and its edits were kept.",
+                message: "Queued a new run with \(speakerCount.phrase). This transcript and its edits were kept.",
                 isFailure: false,
                 queuedRunID: job.runID.uuidString
             )
@@ -1036,14 +1058,21 @@ extension TranscriptionHostService: MeetingSendControlling {
     }
 }
 
+/// A weak reference to a main-actor object, held by a `Sendable` value that
+/// must not keep it alive. `value` is only ever read on the main actor.
+final class WeakMainActorReference<Value: AnyObject>: @unchecked Sendable {
+    weak var value: Value?
+    init(_ value: Value) { self.value = value }
+}
+
 /// The window's side of dropping files: a thin hop onto the main actor, where
 /// the host service lives. Held weakly so the view model never keeps the host
 /// alive on its own.
 private struct DroppedFileImporter: TranscriptFileImporting {
-    private let host: WeakHost
+    private let host: WeakMainActorReference<TranscriptionHostService>
 
     init(host: TranscriptionHostService) {
-        self.host = WeakHost(host)
+        self.host = WeakMainActorReference(host)
     }
 
     func importFiles(at urls: [URL]) async -> TranscriptImportOutcome {
@@ -1054,19 +1083,13 @@ private struct DroppedFileImporter: TranscriptFileImporting {
         }
         return await host.importDroppedFiles(at: urls)
     }
-
-    /// The host is main-actor bound; the reference is only ever read there.
-    private final class WeakHost: @unchecked Sendable {
-        weak var value: TranscriptionHostService?
-        init(_ value: TranscriptionHostService) { self.value = value }
-    }
 }
 
 private struct TranscriptReprocessor: TranscriptReprocessing {
-    private let host: WeakHost
+    private let host: WeakMainActorReference<TranscriptionHostService>
 
     init(host: TranscriptionHostService) {
-        self.host = WeakHost(host)
+        self.host = WeakMainActorReference(host)
     }
 
     func reprocess(fileID: TranscriptReviewFile.ID, speakerCount: TranscriptionSpeakerCount) async -> TranscriptReprocessingOutcome {
@@ -1075,18 +1098,13 @@ private struct TranscriptReprocessor: TranscriptReprocessing {
         }
         return await host.reprocessTranscript(fileID: fileID, speakerCount: speakerCount)
     }
-
-    private final class WeakHost: @unchecked Sendable {
-        weak var value: TranscriptionHostService?
-        init(_ value: TranscriptionHostService) { self.value = value }
-    }
 }
 
 private struct TranscriptRetranscriber: TranscriptRetranscribing {
-    private let host: WeakHost
+    private let host: WeakMainActorReference<TranscriptionHostService>
 
     init(host: TranscriptionHostService) {
-        self.host = WeakHost(host)
+        self.host = WeakMainActorReference(host)
     }
 
     func retranscribe(fileID: TranscriptReviewFile.ID) async -> TranscriptReprocessingOutcome {
@@ -1094,11 +1112,6 @@ private struct TranscriptRetranscriber: TranscriptRetranscribing {
             return TranscriptReprocessingOutcome(message: "Transcription is not available right now.", isFailure: true)
         }
         return await host.retranscribeTranscript(fileID: fileID)
-    }
-
-    private final class WeakHost: @unchecked Sendable {
-        weak var value: TranscriptionHostService?
-        init(_ value: TranscriptionHostService) { self.value = value }
     }
 }
 
@@ -1144,11 +1157,11 @@ private struct WorkerSpeakerEmbeddingExtractor: SpeakerEmbeddingExtracting {
             await client.shutdown()
             return [ExtractedSpeakerEmbedding(
                 vector: result.vector,
-                format: SpeakerEmbeddingFormat(
-                    model: SpeakerEmbeddingModelIdentity(modelID: result.modelID, revision: result.modelRevision),
+                format: SpeakerPinnedEmbeddingFormat.workerFormat(
+                    modelID: result.modelID,
+                    modelRevision: result.modelRevision,
                     preprocessingVersion: result.preprocessingVersion,
-                    normalizationVersion: result.normalizationVersion,
-                    transformVersion: SpeakerPinnedEmbeddingFormat.transformVersion
+                    normalizationVersion: result.normalizationVersion
                 ),
                 usableSpeechDuration: result.usableSpeechDuration,
                 clipURL: request.clipOutputURL

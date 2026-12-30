@@ -594,7 +594,7 @@ final class ScribeAppEnvironment: ObservableObject {
             // Frozen in the draft when the recording ended. Settings supplies
             // the count only for sessions without a recorded choice.
             let draft = draftID.flatMap { transcription?.drafts?.drafts[$0] }
-            let setting = Self.transcriptionSpeakerCount(settings.transcriptionSpeakerCount)
+            let setting = settings.transcriptionSpeakerCount.transcriptionSpeakerCount
             let resolved = draft?.resolvedSpeakerCount(currentSetting: setting) ?? (count: setting, source: nil)
             let request = try handoff.request(
                 forSessionAt: sessionDirectory,
@@ -662,13 +662,6 @@ final class ScribeAppEnvironment: ObservableObject {
             return
         }
         transcription.flushDraftsForTermination(then: completion)
-    }
-
-    private static func transcriptionSpeakerCount(_ preference: RecorderSpeakerCountPreference) -> TranscriptionSpeakerCount {
-        switch preference {
-        case .automatic: .automatic
-        case .known(let count): .known(count)
-        }
     }
 
     // MARK: - Launch recovery

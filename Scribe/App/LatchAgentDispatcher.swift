@@ -129,9 +129,9 @@ final class AgentHandoffService {
                 requestID: supportsRequestID ? request.operationID : nil
             )
         } catch let error as LatchCommandError {
-            return failure("Latch could not start \(request.agent.displayName): \(Self.describe(error))", definite: error.startedNothing)
+            return failure("Latch could not start \(request.agent.displayName): \(error.localizedDescription)", definite: error.startedNothing)
         } catch {
-            return failure("Latch could not start \(request.agent.displayName): \(Self.describe(error))")
+            return failure("Latch could not start \(request.agent.displayName): \(error.localizedDescription)")
         }
 
         // A send nobody is watching never takes the screen; its notification
@@ -189,11 +189,6 @@ final class AgentHandoffService {
             return
         }
         try? await LatchCommand.openViewer(sessionID: sessionID, latchURL: latchURL)
-    }
-
-    private static func describe(_ error: Error) -> String {
-        if let error = error as? LocalizedError, let description = error.errorDescription { return description }
-        return error.localizedDescription
     }
 }
 
@@ -416,10 +411,10 @@ struct AgentToolLocator: Sendable {
 /// the handoff service lives. Held weakly so the view model never keeps the
 /// host alive on its own, the way dropped-file importing already does.
 struct LatchTranscriptAgentDispatcher: TranscriptAgentDispatching {
-    private let service: WeakService
+    private let service: WeakMainActorReference<AgentHandoffService>
 
     init(service: AgentHandoffService) {
-        self.service = WeakService(service)
+        self.service = WeakMainActorReference(service)
     }
 
     func environment() async -> TranscriptAgentEnvironment {
@@ -460,10 +455,4 @@ struct LatchTranscriptAgentDispatcher: TranscriptAgentDispatching {
 
     private static let goneReason = "Sending to an agent is not available right now."
     private static let gone = TranscriptAgentEnvironment(unavailableReason: goneReason)
-
-    /// The service is main-actor bound; the reference is only ever read there.
-    private final class WeakService: @unchecked Sendable {
-        weak var value: AgentHandoffService?
-        init(_ value: AgentHandoffService) { self.value = value }
-    }
 }
