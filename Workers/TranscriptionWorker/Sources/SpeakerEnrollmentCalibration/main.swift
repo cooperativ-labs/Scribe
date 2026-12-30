@@ -401,11 +401,11 @@ private struct WorkerBackedSpeakerExtractor: SpeakerEmbeddingExtracting {
         return [
             ExtractedSpeakerEmbedding(
                 vector: embedding.vector,
-                format: SpeakerEmbeddingFormat(
-                    model: SpeakerEmbeddingModelIdentity(modelID: embedding.modelID, revision: embedding.modelRevision),
+                format: SpeakerPinnedEmbeddingFormat.workerFormat(
+                    modelID: embedding.modelID,
+                    modelRevision: embedding.modelRevision,
                     preprocessingVersion: embedding.preprocessingVersion,
-                    normalizationVersion: embedding.normalizationVersion,
-                    transformVersion: SpeakerPinnedEmbeddingFormat.transformVersion
+                    normalizationVersion: embedding.normalizationVersion
                 ),
                 usableSpeechDuration: ranges.reduce(0) { $0 + $1.duration }
             )

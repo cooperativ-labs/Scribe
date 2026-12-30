@@ -31,11 +31,6 @@ public struct SpeakerExcerptSelector: Sendable {
                total + excerpt.duration > configuration.targetMaximumUsableSpeech {
                 break
             }
-            if total + excerpt.duration > configuration.targetMaximumUsableSpeech,
-               total >= configuration.targetMinimumUsableSpeech,
-               selected.count >= configuration.minimumExcerptCount {
-                break
-            }
             selected.append(excerpt)
             total += excerpt.duration
             if total >= configuration.targetMaximumUsableSpeech,

@@ -51,7 +51,6 @@ public struct SpeakerLibraryRow: Identifiable, Equatable, Sendable {
 public final class SpeakerLibraryViewModel {
     public private(set) var ownerProfileID: UUID?
     public private(set) var rows: [SpeakerLibraryRow] = []
-    public private(set) var revision: SpeakerLibraryRevision?
     public private(set) var errorMessage: String? {
         didSet {
             if let errorMessage, errorMessage != oldValue {
@@ -76,7 +75,6 @@ public final class SpeakerLibraryViewModel {
     public func load() async {
         await perform(clearingError: false) {
             let snapshot = try await self.store.snapshot()
-            self.revision = snapshot.revision
             self.ownerProfileID = try await self.store.owner()?.profileID
             self.emailAddresses = try await self.store.emailAddressesByProfile()
             self.rows = snapshot.profiles
@@ -155,10 +153,10 @@ public final class SpeakerLibraryViewModel {
 
     /// Says who else has this address. Sharing is allowed, so this is not an error.
     public func sharedEmailNote(for address: String, profileID: UUID) -> String? {
-        let key = SpeakerProfileStore.emailAddressKey(address)
+        let key = EmailAddress.key(address)
         let others = rows.filter { row in
             row.id != profileID
-                && emailAddresses[row.id, default: []].contains { SpeakerProfileStore.emailAddressKey($0) == key }
+                && emailAddresses[row.id, default: []].contains { EmailAddress.key($0) == key }
         }
         guard let first = others.first else { return nil }
         let owners = others.count == 1 ? "\(first.displayName)'s profile" : "\(others.count) other profiles"
@@ -171,7 +169,7 @@ public final class SpeakerLibraryViewModel {
         do {
             try await work()
         } catch {
-            failure = Self.describe(error)
+            failure = error.localizedDescription
         }
         await load()
         return failure
@@ -190,25 +188,8 @@ public final class SpeakerLibraryViewModel {
             if clearingError { errorMessage = nil }
             return true
         } catch {
-            errorMessage = Self.describe(error)
+            errorMessage = error.localizedDescription
             return false
         }
-    }
-
-    private static func describe(_ error: Error) -> String {
-        if let error = error as? LocalizedError, let description = error.errorDescription { return description }
-        if let error = error as? SpeakerProfileStoreError {
-            return switch error {
-            case .invalidDisplayName: "Enter a name for this person."
-            case .profileNotFound: "That person is no longer in the library."
-            case .signatureNotFound: "That enrollment sample is no longer stored."
-            case .profileAlreadyExists: "A person with that identifier already exists."
-            case .emptyEmbeddingVector: "The enrollment sample had no usable voice data."
-            case .applicationSupportUnavailable: "The speaker library location is unavailable."
-            case let .sqlite(message): "The speaker library could not be updated: \(message)"
-            case let .io(message): "The speaker library could not be written: \(message)"
-            }
-        }
-        return error.localizedDescription
     }
 }

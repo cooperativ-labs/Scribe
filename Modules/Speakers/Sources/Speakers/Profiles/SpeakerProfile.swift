@@ -184,7 +184,7 @@ public struct SpeakerSignatureDraft: Sendable, Equatable {
     }
 }
 
-public enum SpeakerProfileStoreError: Error, Sendable, Equatable {
+public enum SpeakerProfileStoreError: LocalizedError, Sendable, Equatable {
     case applicationSupportUnavailable
     case profileNotFound(UUID)
     case profileAlreadyExists(UUID)
@@ -193,4 +193,17 @@ public enum SpeakerProfileStoreError: Error, Sendable, Equatable {
     case emptyEmbeddingVector
     case sqlite(String)
     case io(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .invalidDisplayName: "Enter a name for this person."
+        case .profileNotFound: "That person is no longer in the library."
+        case .signatureNotFound: "That enrollment sample is no longer stored."
+        case .profileAlreadyExists: "A person with that identifier already exists."
+        case .emptyEmbeddingVector: "The enrollment sample had no usable voice data."
+        case .applicationSupportUnavailable: "The speaker library location is unavailable."
+        case let .sqlite(message): "The speaker library could not be updated: \(message)"
+        case let .io(message): "The speaker library could not be written: \(message)"
+        }
+    }
 }

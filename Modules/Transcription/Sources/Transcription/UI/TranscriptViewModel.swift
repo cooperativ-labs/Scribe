@@ -1599,10 +1599,7 @@ public final class TranscriptViewModel {
         exportMessage = nil
     }
 
-    private static func describe(_ error: Error) -> String {
-        if let error = error as? LocalizedError, let description = error.errorDescription { return description }
-        return error.localizedDescription
-    }
+    private static func describe(_ error: Error) -> String { error.localizedDescription }
 }
 
 /// One version of a transcript's turns, in time order, with its reading

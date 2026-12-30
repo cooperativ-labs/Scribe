@@ -116,11 +116,11 @@ struct WorkerSpeakerEmbeddingRecord: Codable, Sendable {
         SpeakerEmbeddingExcerpt(
             excerptID: id,
             vector: vector,
-            format: SpeakerEmbeddingFormat(
-                model: SpeakerEmbeddingModelIdentity(modelID: modelID, revision: modelRevision),
+            format: SpeakerPinnedEmbeddingFormat.workerFormat(
+                modelID: modelID,
+                modelRevision: modelRevision,
                 preprocessingVersion: preprocessingVersion,
-                normalizationVersion: normalizationVersion,
-                transformVersion: SpeakerPinnedEmbeddingFormat.transformVersion
+                normalizationVersion: normalizationVersion
             )
         )
     }
