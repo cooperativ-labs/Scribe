@@ -30,29 +30,10 @@ public struct RelayCredentialsStore: Sendable {
     }
 
     public func write(_ value: Credentials) throws {
-        let directory = file.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-                                                attributes: [.posixPermissions: 0o700])
-        let temporary = directory.appending(path: ".relay-\(UUID().uuidString).tmp")
-        let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
-        guard descriptor >= 0 else { throw RelayFailure("Could not save the relay link.") }
-        defer { close(descriptor) }
-        do {
-            var data = try JSONEncoder().encode(value)
-            data.append(0x0A)
-            try data.withUnsafeBytes { bytes in
-                var offset = 0
-                while offset < bytes.count {
-                    let count = Darwin.write(descriptor, bytes.baseAddress!.advanced(by: offset), bytes.count - offset)
-                    guard count > 0 else { throw RelayFailure("Could not save the relay link.") }
-                    offset += count
-                }
-            }
-            guard rename(temporary.path, file.path) == 0 else { throw RelayFailure("Could not save the relay link.") }
-        } catch {
-            try? FileManager.default.removeItem(at: temporary)
-            throw error
-        }
+        var data = try JSONEncoder().encode(value)
+        data.append(0x0A)
+        do { try MeetingDraftStore.writePrivateFile(data, file) }
+        catch { throw RelayFailure("Could not save the relay link.") }
     }
 
     public func remove() throws {
