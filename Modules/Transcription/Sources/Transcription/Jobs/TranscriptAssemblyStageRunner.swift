@@ -323,13 +323,6 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
         ).map { sourcePrior?.confidenceAdjusted($0) ?? $0 }
         reconciledSegments = try ShortTurnVoiceGate.apply(record: diarization, sourceDurationMs: sourceDurationMs,
             words: words, builder: turnBuilder, build: build, rows: reconciledSegments, energy: energy).segments
-        for diagnostic in build.diagnostics {
-            guard case let .untranscribedSpeech(startMs, endMs) = diagnostic else { continue }
-            warnings.append(TranscriptWarning(
-                code: "transcription.turns.untranscribedSpeech",
-                message: "Speech between \(TranscriptTimecode.string(fromMilliseconds: startMs)) and \(TranscriptTimecode.string(fromMilliseconds: endMs)) produced no recognized words."
-            ))
-        }
 
         let requestedSpeakerCount: JSONValue = switch job.request.speakerCount {
         case .automatic: .string("automatic")

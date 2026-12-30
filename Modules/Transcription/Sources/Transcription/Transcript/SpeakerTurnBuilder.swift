@@ -61,8 +61,7 @@ public struct SpeakerTurnBuilder: Sendable {
 
     public func build(
         words: [RecognizedWord],
-        diarizedTurns: [DiarizedSpeakerTurn],
-        untranscribedSpeech: [UntranscribedSpeechInterval] = []
+        diarizedTurns: [DiarizedSpeakerTurn]
     ) throws -> SpeakerTurnBuildResult {
         try validateConfiguration()
         let normalizedTurns = try diarizedTurns.map { turn in
@@ -90,9 +89,6 @@ public struct SpeakerTurnBuilder: Sendable {
         }
         guard Set(normalizedWords.map(\.word.id)).count == normalizedWords.count else {
             throw Error.duplicateWordID
-        }
-        try untranscribedSpeech.forEach {
-            guard $0.startMs >= 0, $0.startMs < $0.endMs else { throw Error.invalidUntranscribedSpeechInterval }
         }
 
         let chronologicalWords = normalizedWords.sorted { lhs, rhs in
@@ -170,10 +166,7 @@ public struct SpeakerTurnBuilder: Sendable {
             })
             return draft.makeSegment(id: segmentID)
         }
-        let diagnostics = untranscribedSpeech.map {
-            SpeakerTurnDiagnostic.untranscribedSpeech(startMs: $0.startMs, endMs: $0.endMs)
-        }
-        return SpeakerTurnBuildResult(speakers: speakers, segments: segments, diagnostics: diagnostics, wordAssignments: assignments,
+        return SpeakerTurnBuildResult(speakers: speakers, segments: segments, wordAssignments: assignments,
                                       diarizerIDs: Dictionary(uniqueKeysWithValues: canonicalSpeakerIDs.map { ($0.value, $0.key) }))
     }
 
@@ -425,7 +418,6 @@ public struct SpeakerTurnBuilder: Sendable {
         case invalidDiarizedTurn(String)
         case invalidRecognizedWord(String)
         case duplicateWordID
-        case invalidUntranscribedSpeechInterval
     }
 }
 
@@ -463,20 +455,9 @@ public struct DiarizedSpeakerTurn: Sendable, Equatable {
     }
 }
 
-public struct UntranscribedSpeechInterval: Sendable, Equatable {
-    public let startMs: Int
-    public let endMs: Int
-
-    public init(startMs: Int, endMs: Int) {
-        self.startMs = startMs
-        self.endMs = endMs
-    }
-}
-
 public struct SpeakerTurnBuildResult: Sendable, Equatable {
     public let speakers: [TranscriptSpeaker]
     public let segments: [TranscriptSegment]
-    public let diagnostics: [SpeakerTurnDiagnostic]
     /// Traceability for the construction stage; every recognized input word is represented once.
     public let wordAssignments: [SpeakerTurnWordAssignment]
     var diarizerIDs: [String: String] = [:]
@@ -486,8 +467,4 @@ public struct SpeakerTurnWordAssignment: Sendable, Equatable {
     public let wordID: String
     public let segmentID: String
     public let speakerID: String?
-}
-
-public enum SpeakerTurnDiagnostic: Sendable, Equatable {
-    case untranscribedSpeech(startMs: Int, endMs: Int)
 }
