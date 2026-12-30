@@ -260,15 +260,7 @@ public struct SessionProcessor: Sendable {
             mixGains: current.processing.mixGains,
             errors: errors
         )
-        let updated = RecorderSessionManifest(
-            schemaVersion: current.schemaVersion, sessionID: current.sessionID,
-            appBuild: current.appBuild, macOSVersion: current.macOSVersion,
-            startedAt: current.startedAt, endedAt: current.endedAt,
-            durationSeconds: current.durationSeconds, completionStatus: current.completionStatus,
-            capture: current.capture, tracks: current.tracks, gaps: current.gaps,
-            interruptions: current.interruptions, processing: processing,
-            title: current.title
-        )
+        let updated = current.replacing(processing: processing)
         try AtomicReplaceFileWriter().write(updated, to: manifestURL)
     }
 }

@@ -53,6 +53,64 @@ final class ScribeAppCoreContractTests: XCTestCase {
         XCTAssertEqual(decoded.tracks.finalTrack?.checksum, "final-sha256")
     }
 
+    func testReplacingNothingKeepsEveryManifestByte() throws {
+        for name in ["completed-metadata", "interrupted-metadata"] {
+            let manifest = try fixture(named: name)
+            let titled = RecorderSessionManifest(
+                schemaVersion: 7, sessionID: manifest.sessionID, appBuild: manifest.appBuild,
+                macOSVersion: manifest.macOSVersion, startedAt: manifest.startedAt, endedAt: manifest.endedAt,
+                durationSeconds: manifest.durationSeconds, completionStatus: manifest.completionStatus,
+                capture: manifest.capture, tracks: manifest.tracks,
+                gaps: [CaptureGap(track: .system, startedAtSeconds: 1, durationSeconds: 2, reason: "test")],
+                interruptions: manifest.interruptions, processing: manifest.processing, title: "Weekly sync"
+            )
+            for original in [manifest, titled] {
+                let copy = original.replacing(capture: original.capture.replacing())
+                XCTAssertEqual(copy, original)
+                XCTAssertEqual(try RecorderSessionManifestCodec.encode(copy), try RecorderSessionManifestCodec.encode(original))
+            }
+        }
+    }
+
+    func testReplacingChangesOnlyTheNamedManifestFields() throws {
+        let manifest = try fixture(named: "completed-metadata")
+        let endedAt = manifest.startedAt.addingTimeInterval(90)
+        let interruption = CaptureInterruption(occurredAt: endedAt, reason: "sleep")
+        let change = OutputDeviceChange(
+            occurredAt: endedAt, previousDevice: nil, currentDevice: AudioDeviceIdentity(uniqueID: "out", name: "Speakers")
+        )
+        let processing = ProcessingMetadata(
+            state: .failed,
+            dependencyVersions: manifest.processing.dependencyVersions,
+            configuration: manifest.processing.configuration,
+            resamplingCorrections: manifest.processing.resamplingCorrections,
+            delayCorrections: manifest.processing.delayCorrections,
+            mixGains: manifest.processing.mixGains,
+            errors: manifest.processing.errors
+        )
+        let copy = manifest.replacing(
+            endedAt: endedAt,
+            durationSeconds: 90,
+            completionStatus: .interrupted,
+            capture: manifest.capture.replacing(state: .interrupted, outputDeviceChanges: [change]),
+            tracks: RecorderTrackCollection(),
+            interruptions: [interruption],
+            processing: processing
+        )
+
+        XCTAssertEqual(copy, RecorderSessionManifest(
+            schemaVersion: manifest.schemaVersion, sessionID: manifest.sessionID, appBuild: manifest.appBuild,
+            macOSVersion: manifest.macOSVersion, startedAt: manifest.startedAt, endedAt: endedAt,
+            durationSeconds: 90, completionStatus: .interrupted,
+            capture: CaptureMetadata(
+                state: .interrupted, scope: manifest.capture.scope,
+                microphone: manifest.capture.microphone, outputDeviceChanges: [change]
+            ),
+            tracks: RecorderTrackCollection(), gaps: manifest.gaps, interruptions: [interruption],
+            processing: processing, title: manifest.title
+        ))
+    }
+
     func testManifestDecoderToleratesUnknownFields() throws {
         let fixtureData = try fixtureData(named: "completed-metadata")
         var object = try XCTUnwrap(try JSONSerialization.jsonObject(with: fixtureData) as? [String: Any])
