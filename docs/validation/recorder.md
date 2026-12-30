@@ -5,6 +5,11 @@ Objective: `coo:913.jp33`
 Source revision: `3ea4e82` plus the working-tree route-monitor fix described below  
 Overall result: **FAIL — not release ready**
 
+> Retirement note: the FLAC encoder and its tests, cited below as evidence, were
+> removed in coo:1590. Recordings are published as AAC (`final.m4a`), which
+> `AACM4AEncoder` in the `FLACBridge` package verifies. The results below are a
+> record of the revision named above.
+
 The deterministic recorder, timeline, AEC, file-publication, and recovery suites pass. The required live release run could not start because Screen & System Audio Recording is not granted and microphone access is denied for the available integration executables. Consequently the two-hour/resource gate and the required application, hardware, and physical-interruption matrix remain release blockers. A failed row below means that the release requirement is not yet demonstrated; it does not necessarily mean a product assertion failed.
 
 ## Test environment

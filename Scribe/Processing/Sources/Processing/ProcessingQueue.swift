@@ -219,8 +219,7 @@ public struct SessionProcessor: Sendable {
             // The CAF capture is already the recoverable source archive. Normal
             // processing publishes only the transcription-ready final stream;
             // producing two additional source FLACs costs time and disk without
-            // improving recognition. The standalone exporter remains available
-            // for explicit diagnostics and recovery work.
+            // improving recognition.
             return try MixdownService(voiceActivityModelURL: voiceActivityModelURL).run(sessionDirectory: sessionDirectory)
         } catch {
             try? markFailed(sessionDirectory: sessionDirectory, error: error)

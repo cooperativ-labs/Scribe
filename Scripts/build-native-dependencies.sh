@@ -3,7 +3,7 @@
 # Build the pinned WebRTC and FFmpeg components Scribe bundles.
 #
 # Each component has its own build script that pins its upstream revision and
-# checksums. The system AudioToolbox FLAC encoder needs no separate build.
+# checksums.
 #
 # Usage:
 #   Scripts/build-native-dependencies.sh                 # build both components
