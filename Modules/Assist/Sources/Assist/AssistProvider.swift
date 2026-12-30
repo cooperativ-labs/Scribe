@@ -245,6 +245,20 @@ extension APIKeyAssistant {
             throw APIKeyErrors.map(error, provider: provider, model: model)
         }
     }
+
+    /// The `data` entries of a model list, or none when the answer has no such
+    /// list. Failures are in the terms Settings shows, so this also checks a key.
+    func listedEntries(at url: URL, headers: [String: String], transport: HTTPTransport) async throws -> [[String: Any]] {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        do {
+            let object = try await transport.json(request) as? [String: Any]
+            return object?["data"] as? [[String: Any]] ?? []
+        } catch let error as ResponsesError {
+            throw APIKeyErrors.map(error, provider: provider, model: model)
+        }
+    }
 }
 
 /// One entry in the Model picker.

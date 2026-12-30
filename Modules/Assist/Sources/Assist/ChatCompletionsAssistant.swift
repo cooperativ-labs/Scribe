@@ -51,20 +51,12 @@ public struct ChatCompletionsAssistant: APIKeyAssistant {
 
     public func availableModels() async throws -> [AssistModel] {
         try validateCustomBaseURL()
-        do {
-            // OpenRouter lists its models without a key, so the key is checked on its own first.
-            if provider == .openRouter {
-                var check = authorized(baseURL.appending(path: "key"))
-                check.timeoutInterval = 20
-                _ = try await transport.json(check)
-            }
-            var request = authorized(baseURL.appending(path: "models"))
-            request.timeoutInterval = 20
-            let object = try await transport.json(request) as? [String: Any]
-            return Self.textModels(object?["data"] as? [[String: Any]] ?? [], provider: provider)
-        } catch let error as ResponsesError {
-            throw APIKeyErrors.map(error, provider: provider, model: model)
+        // OpenRouter lists its models without a key, so the key is checked on its own first.
+        if provider == .openRouter {
+            _ = try await listedEntries(at: baseURL.appending(path: "key"), headers: authorizationHeaders, transport: transport)
         }
+        let entries = try await listedEntries(at: baseURL.appending(path: "models"), headers: authorizationHeaders, transport: transport)
+        return Self.textModels(entries, provider: provider)
     }
 
     /// Also check direct callers, which can bypass Settings and its URL parser.
@@ -95,12 +87,6 @@ public struct ChatCompletionsAssistant: APIKeyAssistant {
         var headers = provider.attributionHeaders
         if !apiKey.isEmpty { headers["Authorization"] = "Bearer \(apiKey)" }
         return headers
-    }
-
-    private func authorized(_ url: URL) -> URLRequest {
-        var request = URLRequest(url: url)
-        for (name, value) in authorizationHeaders { request.setValue(value, forHTTPHeaderField: name) }
-        return request
     }
 
     /// The Vercel AI Gateway types its entries; Mistral's "base" and "fine-tuned" are both chat models.
