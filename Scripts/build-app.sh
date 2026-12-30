@@ -106,7 +106,7 @@ codesign --verify --deep --strict "$app_path"
 cat <<EOF
 
 Built $app_path
-  helper:  $(basename "$worker_path")  <- $worker_path
+  helper:  Contents/Library/Helpers/TranscriptionWorker
   mcp:     Contents/Helpers/scribe-mcp, scribe-mcp-launcher
   ffmpeg:  $ffmpeg_path
   ffprobe: $ffprobe_path
