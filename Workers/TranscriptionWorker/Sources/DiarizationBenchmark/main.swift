@@ -1,4 +1,5 @@
 import Foundation
+import ToolArguments
 import TranscriptionWorkerSupport
 
 /// Repeatable whole-file offline diarization probe. Run this under
@@ -26,7 +27,7 @@ struct DiarizationBenchmark {
             )
             let startedAt = ContinuousClock.now
             let result = try await adapter.diarize(fileURL: options.audioURL)
-            let elapsed = seconds(startedAt.duration(to: .now))
+            let elapsed = startedAt.duration(to: .now).seconds
             let output = Output(
                 audioPath: options.audioURL.path,
                 knownSpeakerCount: options.knownSpeakerCount,
@@ -49,11 +50,6 @@ struct DiarizationBenchmark {
             exit(1)
         }
     }
-}
-
-private func seconds(_ duration: Duration) -> Double {
-    let components = duration.components
-    return Double(components.seconds) + Double(components.attoseconds) / 1_000_000_000_000_000_000
 }
 
 private struct Output: Codable {
@@ -84,14 +80,7 @@ private struct Options {
     let segmentationStepRatio: Double
 
     init(arguments: [String]) throws {
-        var values: [String: String] = [:]
-        var index = 0
-        while index < arguments.count {
-            let flag = arguments[index]
-            guard flag.hasPrefix("--"), index + 1 < arguments.count else { throw OptionsError.usage }
-            values[flag] = arguments[index + 1]
-            index += 2
-        }
+        guard let values = flagValues(arguments) else { throw OptionsError.usage }
         guard let audio = values["--audio"], let manifest = values["--manifest"], let models = values["--models"] else {
             throw OptionsError.usage
         }

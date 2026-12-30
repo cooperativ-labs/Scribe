@@ -43,13 +43,17 @@ let package = Package(
             resources: [.copy("Resources/silero-vad-unified-256ms-v6.2.1.mlmodelc")]
         ),
         .executableTarget(name: "TranscriptionWorker", dependencies: ["TranscriptionWorkerSupport"]),
-        .executableTarget(name: "ASRBenchmark", dependencies: ["TranscriptionWorkerSupport"]),
-        .executableTarget(name: "DiarizationBenchmark", dependencies: ["TranscriptionWorkerSupport"]),
+        // Command-line parsing for the developer programs only; the shipped
+        // worker does not link it.
+        .target(name: "ToolArguments"),
+        .executableTarget(name: "ASRBenchmark", dependencies: ["TranscriptionWorkerSupport", "ToolArguments"]),
+        .executableTarget(name: "DiarizationBenchmark", dependencies: ["TranscriptionWorkerSupport", "ToolArguments"]),
         .executableTarget(name: "ShortTurnBenchmark", dependencies: ["TranscriptionWorkerSupport"]),
         .executableTarget(
             name: "SpeakerEnrollmentCalibration",
             dependencies: [
                 "TranscriptionWorkerSupport",
+                "ToolArguments",
                 .product(name: "Speakers", package: "Speakers"),
             ]
         ),

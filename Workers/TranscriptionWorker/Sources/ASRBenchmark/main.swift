@@ -1,4 +1,5 @@
 import Foundation
+import ToolArguments
 import TranscriptionWorkerSupport
 
 /// Minimal offline harness. Invoke it under `/usr/bin/time -l` when recording
@@ -24,9 +25,7 @@ struct ASRBenchmark {
                 tokenEncoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
                 try tokenEncoder.encode(transcript).write(to: tokensURL, options: .atomic)
             }
-            let elapsedComponents = startedAt.duration(to: .now).components
-            let elapsed = Double(elapsedComponents.seconds)
-                + Double(elapsedComponents.attoseconds) / 1_000_000_000_000_000_000
+            let elapsed = startedAt.duration(to: .now).seconds
             let output = BenchmarkOutput(
                 audioPath: options.audioURL.path,
                 computeUnits: options.computeUnits.rawValue,
@@ -115,16 +114,7 @@ private struct Options {
     let tokensURL: URL?
 
     init(arguments: [String]) throws {
-        var values: [String: String] = [:]
-        var index = 0
-        while index < arguments.count {
-            let flag = arguments[index]
-            guard flag.hasPrefix("--"), index + 1 < arguments.count else {
-                throw OptionsError.usage
-            }
-            values[flag] = arguments[index + 1]
-            index += 2
-        }
+        guard let values = flagValues(arguments) else { throw OptionsError.usage }
         guard let audio = values["--audio"], let manifest = values["--manifest"], let models = values["--models"],
               let rawComputeUnits = values["--compute-units"], let computeUnits = ASRComputeUnits(rawValue: rawComputeUnits) else {
             throw OptionsError.usage
