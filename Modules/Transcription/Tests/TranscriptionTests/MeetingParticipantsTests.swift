@@ -102,17 +102,20 @@ final class MeetingParticipantsTests: XCTestCase {
         await viewModel.loadParticipantCandidates()
         XCTAssertEqual(viewModel.participantCandidates?.map(\.person), [ana, ben, cleo, dev], "every saved profile, by name")
         XCTAssertEqual(viewModel.participantCandidates?.map(\.voice), [.usable, .usable, .usable, .noSavedVoice])
-        XCTAssertEqual(MeetingParticipantPicker.summary(of: viewModel.participants(draftID: draft.id)), "Participants")
+        XCTAssertEqual(MeetingParticipantPicker.names(of: viewModel.participants(draftID: draft.id)), "Participants")
+        XCTAssertNil(MeetingParticipantPicker.overflow(of: viewModel.participants(draftID: draft.id)))
 
         viewModel.setParticipant(ana, isSelected: true, draftID: draft.id)
         viewModel.setParticipant(cleo, isSelected: true, draftID: draft.id)
         viewModel.setParticipant(ben, isSelected: true, draftID: draft.id)
         viewModel.setParticipant(ben, isSelected: true, draftID: draft.id)
         XCTAssertEqual(viewModel.participants(draftID: draft.id), [ana, cleo, ben])
-        XCTAssertEqual(MeetingParticipantPicker.summary(of: viewModel.participants(draftID: draft.id)), "Ana, Cleo +1")
+        XCTAssertEqual(MeetingParticipantPicker.names(of: viewModel.participants(draftID: draft.id)), "Ana, Cleo")
+        XCTAssertEqual(MeetingParticipantPicker.overflow(of: viewModel.participants(draftID: draft.id)), "+1")
         viewModel.setParticipant(ana, isSelected: false, draftID: draft.id)
         XCTAssertEqual(viewModel.participants(draftID: draft.id), [cleo, ben])
-        XCTAssertEqual(MeetingParticipantPicker.summary(of: viewModel.participants(draftID: draft.id)), "Cleo, Ben")
+        XCTAssertEqual(MeetingParticipantPicker.names(of: viewModel.participants(draftID: draft.id)), "Cleo, Ben")
+        XCTAssertNil(MeetingParticipantPicker.overflow(of: viewModel.participants(draftID: draft.id)))
 
         // Stop, then the host's handoff: participants read from the draft.
         await lifecycle.captureStopped(sessionID: session, reason: .user)

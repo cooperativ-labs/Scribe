@@ -439,7 +439,7 @@ final class ModuleIntegrationTests: XCTestCase {
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: run.job.sourceSnapshotURL.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: prepared.path))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: run.canonicalTranscriptURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: run.runDirectoryURL.appending(path: TranscriptRunArtifact.canonicalTranscript).path))
         let reloaded = try XCTUnwrap(store.latestRunPerSource().first)
         XCTAssertEqual(reloaded.transcript, run.transcript)
         XCTAssertFalse(TranscriptReviewFile(reloaded).hasAudio)

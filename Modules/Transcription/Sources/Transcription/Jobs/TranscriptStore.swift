@@ -10,9 +10,6 @@ public struct StoredTranscriptRun: Sendable, Equatable, Identifiable {
 
     public var id: UUID { job.runID }
     public var runDirectoryURL: URL { job.runDirectoryURL }
-    public var canonicalTranscriptURL: URL {
-        job.runDirectoryURL.appending(path: TranscriptRunArtifact.canonicalTranscript)
-    }
 
     public init(job: TranscriptionJob, transcript: CanonicalTranscript?) {
         self.job = job

@@ -204,13 +204,13 @@ final class FolderImportServiceTests: XCTestCase {
         XCTAssertNotEqual(fingerprints[0].sourceID, fingerprints[1].sourceID)
     }
 
-    func testMultitrackContainerIsFlaggedForExplicitStreamSelection() throws {
+    func testMultitrackContainerKeepsEveryStreamItWasProbedWith() throws {
         try write("interview.m4a", in: root)
         let prober = StubProber(outcomes: ["interview.m4a": .success(.stubMultitrack)])
 
         let file = try XCTUnwrap(try FolderImportService(prober: prober).scan(root, options: options()).files.first)
 
-        XCTAssertTrue(file.requiresStreamSelection)
+        XCTAssertEqual(file.probe?.audioStreamCount, 2)
         XCTAssertEqual(file.probe?.audioStreams.map(\.index), [0, 1])
     }
 

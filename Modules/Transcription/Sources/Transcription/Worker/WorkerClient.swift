@@ -34,8 +34,6 @@ public struct WorkerFailure: Error, Sendable, Equatable {
         self.details = details
     }
 
-    public var isCancellation: Bool { code == WorkerFailure.cancelledCode }
-
     public static let cancelledCode = "cancelled"
     public static let crashedCode = "worker_crashed"
     public static let timedOutCode = "worker_timed_out"

@@ -98,9 +98,6 @@ public struct TranscriptReviewFile: Identifiable, Equatable, Sendable {
         self.suggestions = suggestions
     }
 
-    /// The stable key the sidebar selects by. Same as `id`.
-    public var rowKey: String { id }
-
     /// True while there is no run behind the row: a recording in progress,
     /// one waiting for transcription, or notes whose recording is gone.
     public var isPlaceholder: Bool { runID == nil }

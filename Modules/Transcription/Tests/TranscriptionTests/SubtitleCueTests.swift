@@ -298,7 +298,7 @@ final class SubtitleCueTests: XCTestCase {
 
     func testASplitTurnMapsEveryCueBackToTheOneSegmentItCameFrom() throws {
         let source = try transcript(named: "split-long-turn")
-        let mappings = try TranscriptExporter.subtitleCueMappings(source)
+        let mappings = SubtitleCueBuilder.mappings(for: try SubtitleCueBuilder.cues(for: source))
 
         XCTAssertEqual(mappings.filter { $0.parentSegmentID == "segment_001" }.count, 3)
         XCTAssertEqual(mappings.map(\.cueID), ["cue_001", "cue_002", "cue_003", "cue_004"])

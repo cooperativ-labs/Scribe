@@ -64,12 +64,8 @@ struct MeetingParticipantPicker: View {
         }
     }
 
-    /// "Participants" for nobody; one or two names; else the first two and
-    /// how many more.
-    static func summary(of chosen: [SpeakerPersonRef]) -> String {
-        [names(of: chosen), overflow(of: chosen)].compactMap { $0 }.joined(separator: " ")
-    }
-
+    /// "Participants" for nobody; otherwise the first two names, with
+    /// `overflow(of:)` saying how many more there are.
     static func names(of chosen: [SpeakerPersonRef]) -> String {
         chosen.isEmpty ? "Participants" : chosen.prefix(2).map(\.displayName).joined(separator: ", ")
     }

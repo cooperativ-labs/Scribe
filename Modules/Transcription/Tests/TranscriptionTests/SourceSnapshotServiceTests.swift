@@ -162,24 +162,25 @@ final class SourceSnapshotServiceTests: XCTestCase {
     func testRepeatImportDetectionDistinguishesContentAndConfiguration() throws {
         let original = try write("interview.flac", contents: "meeting audio")
         let fingerprint = try ImportFingerprint(fileAt: original, configuration: configuration)
-        XCTAssertEqual(service.repeatStatus(for: fingerprint), .new)
+        let meeting = service.meetingDirectoryURL(forSourceID: fingerprint.sourceID)
+        XCTAssertNil(service.readRecord(in: meeting))
 
         let snapshot = try service.createSnapshot(of: original, fingerprint: fingerprint)
-        XCTAssertEqual(service.repeatStatus(for: fingerprint), .alreadyImported(meetingDirectoryURL: snapshot.meetingDirectoryURL))
+        XCTAssertEqual(snapshot.meetingDirectoryURL, meeting)
+        let imported = try XCTUnwrap(service.readRecord(in: meeting))
+        XCTAssertEqual(imported.contentHash, fingerprint.contentHash)
+        XCTAssertEqual(imported.configurationHashes, [fingerprint.configurationHash])
 
         var rerun = configuration
         rerun.speakerCount = .known(4)
         let rerunFingerprint = try ImportFingerprint(fileAt: original, configuration: rerun)
-        XCTAssertEqual(
-            service.repeatStatus(for: rerunFingerprint),
-            .sameContentNewConfiguration(meetingDirectoryURL: snapshot.meetingDirectoryURL)
-        )
+        XCTAssertEqual(rerunFingerprint.sourceID, fingerprint.sourceID)
+        XCTAssertNotEqual(rerunFingerprint.configurationHash, fingerprint.configurationHash)
 
         // Recording the rerun adds a configuration without creating a second meeting.
         _ = try service.createSnapshot(of: original, fingerprint: rerunFingerprint)
-        XCTAssertEqual(service.repeatStatus(for: rerunFingerprint), .alreadyImported(meetingDirectoryURL: snapshot.meetingDirectoryURL))
-        let record = try XCTUnwrap(service.readRecord(in: snapshot.meetingDirectoryURL))
-        XCTAssertEqual(record.configurationHashes.count, 2)
+        let record = try XCTUnwrap(service.readRecord(in: meeting))
+        XCTAssertEqual(record.configurationHashes, [fingerprint.configurationHash, rerunFingerprint.configurationHash])
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.path).count, 1)
     }
 
@@ -223,7 +224,7 @@ final class SourceSnapshotServiceTests: XCTestCase {
         }
         let meeting = service.meetingDirectoryURL(forSourceID: staleFingerprint.sourceID)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: meeting.path), [], "No partial snapshot may survive")
-        XCTAssertEqual(service.repeatStatus(for: staleFingerprint), .new)
+        XCTAssertNil(service.readRecord(in: meeting))
     }
 
     func testAFileStillBeingWrittenIsRefusedRatherThanSnapshottedShort() throws {
@@ -288,7 +289,7 @@ final class SourceSnapshotServiceTests: XCTestCase {
 
         XCTAssertEqual(scan.preselectedFiles.count, 2, "Without a manifest these are ordinary files")
         XCTAssertEqual(try String(contentsOf: snapshot.snapshotURL, encoding: .utf8), "the final mix")
-        XCTAssertEqual(service.repeatStatus(for: try XCTUnwrap(selected.fingerprint)).meetingDirectoryURL, snapshot.meetingDirectoryURL)
+        XCTAssertEqual(service.readRecord(in: snapshot.meetingDirectoryURL)?.contentHash, selected.fingerprint?.contentHash)
     }
 
     @discardableResult

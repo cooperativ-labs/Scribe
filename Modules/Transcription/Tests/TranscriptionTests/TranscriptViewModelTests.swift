@@ -66,7 +66,8 @@ final class TranscriptViewModelTests: XCTestCase {
         )
         let viewModel = TranscriptViewModel(files: [file], playback: playback)
 
-        XCTAssertEqual(viewModel.languageDescription, "Language: en (unknown)")
+        XCTAssertEqual(viewModel.selectedTranscript?.language, "en")
+        XCTAssertEqual(viewModel.selectedTranscript?.languageSource, .unknown)
         XCTAssertEqual(viewModel.timingLimitation, "Some timestamps are segment-level estimates rather than word-aligned timings.")
         XCTAssertTrue(viewModel.processingMessages.contains("The original source was partially unreadable."))
         XCTAssertEqual(viewModel.chronologicalSegments.first?.speakerID, nil)
@@ -282,7 +283,8 @@ final class TranscriptViewModelTests: XCTestCase {
         XCTAssertEqual(playback.soughtMilliseconds, [500])
         XCTAssertEqual(playback.transport, [.play])
         XCTAssertEqual(viewModel.playbackStatus?.speakerLabel, "Alex")
-        XCTAssertEqual(viewModel.playbackStatus?.timestamp, "00:00:00.500 – 00:00:03.100")
+        XCTAssertEqual(viewModel.playbackStatus?.segment.startMs, 500)
+        XCTAssertEqual(viewModel.playbackStatus?.segment.endMs, 3_100)
         XCTAssertEqual(viewModel.playbackStatus?.isPlaying, true)
 
         // Between turns the readout keeps the speaker who just finished.

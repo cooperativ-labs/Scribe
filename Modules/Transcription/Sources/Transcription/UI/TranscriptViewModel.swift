@@ -379,11 +379,6 @@ public final class TranscriptViewModel {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    public var languageDescription: String? {
-        guard let transcript = selectedTranscript else { return nil }
-        return "Language: \(transcript.language) (\(Self.provenance(of: transcript.languageSource)))"
-    }
-
     /// The language by name ("English"), falling back to the stored code when
     /// the system has no name for it.
     public var languageName: String? {
@@ -402,14 +397,6 @@ public final class TranscriptViewModel {
         case .unknown: "Source unknown"
         }
         return "\(origin) (\(transcript.language))"
-    }
-
-    private static func provenance(of source: TranscriptLanguageSource) -> String {
-        switch source {
-        case .detected: "detected"
-        case .userProvided: "user-provided"
-        case .unknown: "unknown"
-        }
     }
 
     public var timingLimitation: String? {
@@ -1349,9 +1336,6 @@ public final class TranscriptViewModel {
             )
         }
     }
-
-    /// Suggestions awaiting confirmation on the selected file.
-    public var pendingSuggestions: [TranscriptSpeakerSuggestion] { selectedFile?.suggestions ?? [] }
 
     public func loadPeople() async {
         guard let directory else { return }

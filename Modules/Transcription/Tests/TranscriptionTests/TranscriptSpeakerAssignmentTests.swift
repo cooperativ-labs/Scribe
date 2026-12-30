@@ -142,7 +142,7 @@ final class TranscriptSpeakerAssignmentTests: XCTestCase {
         let revised = try XCTUnwrap(viewModel.selectedTranscript)
         XCTAssertEqual(revised.speakers.first { $0.id == "speaker_2" }?.labelSnapshot, "Sarah")
         XCTAssertEqual(revised.speakers.first { $0.id == "speaker_2" }?.identityAssignment, .manual)
-        XCTAssertTrue(viewModel.pendingSuggestions.isEmpty)
+        XCTAssertEqual(viewModel.selectedFile?.suggestions, [])
     }
 
     func testDismissingASuggestionKeepsTheGenericLabelAndTheSavedRevision() throws {
@@ -152,7 +152,7 @@ final class TranscriptSpeakerAssignmentTests: XCTestCase {
 
         viewModel.dismiss(suggestion)
 
-        XCTAssertTrue(viewModel.pendingSuggestions.isEmpty)
+        XCTAssertEqual(viewModel.selectedFile?.suggestions, [])
         XCTAssertEqual(viewModel.selectedTranscript?.revision, original.revision)
         XCTAssertEqual(viewModel.selectedTranscript?.speakers.first { $0.id == "speaker_2" }?.labelSnapshot, "Speaker 2")
     }
