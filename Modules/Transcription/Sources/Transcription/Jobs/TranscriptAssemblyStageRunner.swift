@@ -584,20 +584,7 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
             return TranscriptSpeaker(id: id, profileID: owner?.profileID.uuidString,
                                      identityAssignment: .automatic, labelSnapshot: owner?.displayName ?? "Me")
         }
-        let labels = Dictionary(speakers.map { ($0.id, $0.labelSnapshot) }, uniquingKeysWith: { first, _ in first })
-        let segments = transcript.segments.map { segment in
-            let inference = segment.speakerInference.map {
-                TranscriptSpeakerInference(speakerID: $0.speakerID, speakerLabel: labels[$0.speakerID] ?? $0.speakerLabel,
-                                           evidence: $0.evidence, provenance: $0.provenance,
-                                           diarizationHoleMs: $0.diarizationHoleMs, overlapMs: $0.overlapMs)
-            }
-            return TranscriptSegment(id: segment.id, speakerID: segment.speakerID,
-                                     speakerLabel: segment.speakerID.flatMap { labels[$0] } ?? segment.speakerLabel,
-                                     startMs: segment.startMs, endMs: segment.endMs, text: segment.text, overlap: segment.overlap,
-                                     timingQuality: segment.timingQuality, speakerConfidence: segment.speakerConfidence, words: segment.words,
-                                     attributionSource: segment.attributionSource, speakerInference: inference,
-                                     unresolvedSpeakerEvidence: segment.unresolvedSpeakerEvidence)
-        }
+        let segments = TranscriptSpeakerLabelEditor.relabeledSegments(transcript.segments, from: speakers)
         let updated = transcript.replacing(speakers: speakers, segments: segments)
         _ = try write(updated, named: TranscriptRunArtifact.canonicalTranscript, in: job)
     }

@@ -36,6 +36,44 @@ final class TranscriptSpeakerAssignmentTests: XCTestCase {
         XCTAssertFalse(text.contains("Speaker 2:"), text)
     }
 
+    func testNamingASpeakerUpdatesItsInferredTurnsButNotTheirExport() throws {
+        let base = try fixture(named: "two-speakers")
+        let first = try XCTUnwrap(base.segments.first)
+        let inferred = TranscriptSegment(
+            id: first.id, speakerID: nil, speakerLabel: "Unknown speaker",
+            startMs: first.startMs, endMs: first.endMs, text: first.text, overlap: first.overlap,
+            timingQuality: first.timingQuality, words: first.words, attributionSource: .inferred,
+            speakerInference: TranscriptSpeakerInference(
+                speakerID: "speaker_2", speakerLabel: "Speaker 2", evidence: .diarizationCoverage,
+                provenance: UnknownFragmentReconciler.provenance, diarizationHoleMs: 7, overlapMs: 120
+            )
+        )
+        let original = base.replacing(segments: [inferred] + base.segments.dropFirst())
+        XCTAssertEqual(inferred.effectiveSpeakerLabel, "Speaker 2")
+
+        let named = try TranscriptSpeakerLabelEditor.assigning(person: sarah, scope: .cluster(speakerID: "speaker_2"), in: original)
+
+        let turn = try XCTUnwrap(named.segments.first)
+        XCTAssertNil(turn.speakerID, "naming a speaker does not confirm an inferred turn")
+        XCTAssertEqual(turn.speakerLabel, "Unknown speaker")
+        XCTAssertEqual(turn.effectiveSpeakerLabel, "Sarah")
+        XCTAssertEqual(turn.speakerInference, TranscriptSpeakerInference(
+            speakerID: "speaker_2", speakerLabel: "Sarah", evidence: .diarizationCoverage,
+            provenance: UnknownFragmentReconciler.provenance, diarizationHoleMs: 7, overlapMs: 120
+        ))
+        XCTAssertEqual(turn.words, first.words)
+        XCTAssertEqual(TranscriptParagraphGrouper().paragraphs(from: named.segments).first?.speakerLabel, "Sarah")
+
+        // A later rename in the library reaches the inferred turn as well.
+        let renamed = try XCTUnwrap(TranscriptSpeakerLabelEditor.refreshingLabels(
+            using: [SpeakerPersonRef(profileID: sarah.profileID, displayName: "Sarah Chen")], in: named
+        ))
+        XCTAssertEqual(renamed.segments.first?.effectiveSpeakerLabel, "Sarah Chen")
+
+        let text = String(decoding: try TranscriptExporter.export(renamed, as: .plainText), as: UTF8.self)
+        XCTAssertTrue(text.contains("Unknown speaker: \(first.text)"), text)
+    }
+
     func testAssigningASingleTurnMovesOnlyThatSegment() throws {
         let original = try fixture(named: "two-speakers")
         let viewModel = try makeViewModel(transcript: original)

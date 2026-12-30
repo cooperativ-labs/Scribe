@@ -1498,7 +1498,7 @@ private struct TranscriptSegmentRow: View {
                     TranscriptSpeakerMenu(viewModel: viewModel, scope: .turn(segmentID: segment.id), onNewPerson: onNewPerson) {
                         HStack(spacing: 6) {
                             TranscriptSpeakerDot(viewModel.speakerSwatch(forSpeakerID: segment.effectiveSpeakerID))
-                            Text(displayedSpeakerName)
+                            Text(segment.effectiveSpeakerLabel)
                                 .font(TranscriptDesign.TypeRole.speakerName)
                                 .foregroundStyle(viewModel.color(forSpeakerID: segment.effectiveSpeakerID) ?? .secondary)
                         }
@@ -1571,15 +1571,11 @@ private struct TranscriptSegmentRow: View {
         .onHover { isHovering = $0 }
         .animation(.easeInOut(duration: 0.12), value: isHovering)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(displayedSpeakerName), \(segment.text)\(reviewDescription.isEmpty ? "" : ", \(reviewDescription)")")
+        .accessibilityLabel("\(segment.effectiveSpeakerLabel), \(segment.text)\(reviewDescription.isEmpty ? "" : ", \(reviewDescription)")")
         .accessibilityHint("Double-click to play from \(TranscriptTimecode.string(fromMilliseconds: segment.startMs)) through the turns that follow")
     }
 
     private var reviewDescription: String { TranscriptRowReview.description(for: segment) }
-
-    private var displayedSpeakerName: String {
-        segment.hasInferredSpeaker ? (segment.speakerInference?.speakerLabel ?? segment.speakerLabel) : segment.speakerLabel
-    }
 
     private var reviewFlag: TranscriptDesign.ReviewFlag? { TranscriptRowReview.flag(for: segment) }
 
