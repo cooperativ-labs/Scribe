@@ -43,6 +43,14 @@ public struct TranscriptAgentPreferences: @unchecked Sendable {
         defaults.string(forKey: Key.effort + agentID).flatMap(TranscriptAgentEffort.init(rawValue:))
     }
 
+    /// Remembers everything a successful sending chose: agent, model, effort,
+    /// MCP URL, and the instruction in its folder's history.
+    public func record(_ request: TranscriptAgentRequest) {
+        recordSend(agentID: request.agent.id, model: request.model, effort: request.effort)
+        mcpURL = request.mcpURL ?? ""
+        recordInstruction(request.instruction, folderID: request.folder?.id)
+    }
+
     /// Records one sending. An empty model is remembered as the last choice but
     /// never enters the history, which lists names worth picking again.
     public func recordSend(agentID: TranscriptAgent.ID, model: String?, effort: TranscriptAgentEffort?) {

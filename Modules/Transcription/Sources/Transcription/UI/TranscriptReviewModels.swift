@@ -41,6 +41,14 @@ public enum TranscriptJobState: Equatable, Sendable {
         if case .failed = self { return true }
         return false
     }
+
+    /// The run ended, well or badly: nothing is still using its files.
+    public var isFinished: Bool {
+        switch self {
+        case .recording, .ready, .queued, .processing: false
+        case .complete, .completeWithWarnings, .noSpeech, .failed: true
+        }
+    }
 }
 
 /// A transcript together with the immutable source copy used to validate it during review.

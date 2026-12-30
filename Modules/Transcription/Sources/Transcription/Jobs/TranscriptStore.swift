@@ -86,9 +86,7 @@ public struct TranscriptStore: Sendable {
     }
 
     public func recognition(forRunAt runDirectoryURL: URL) -> SpeakerRecognitionRecord? {
-        let url = runDirectoryURL.appending(path: TranscriptRunArtifact.speakerRecognition)
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(SpeakerRecognitionRecord.self, from: data)
+        SpeakerRecognitionRecord.read(inRunAt: runDirectoryURL)
     }
 
     /// Commits a new revision produced by review — a relabelling, never a
@@ -107,14 +105,7 @@ public struct TranscriptStore: Sendable {
     /// only resurface the one before it. A person deleting a transcript means
     /// the recording is done with, and that is the meeting directory.
     public func deleteMeeting(containingRunID runID: UUID) throws {
-        guard let run = run(withRunID: runID) else {
-            throw TranscriptAssemblyError.missingArtifact("the run directory for \(runID.uuidString)")
-        }
-        // <store>/meeting--<source>/runs/<runID> → the meeting directory is two levels up.
-        let meeting = run.runDirectoryURL.deletingLastPathComponent().deletingLastPathComponent()
-        guard meeting.lastPathComponent.hasPrefix(SourceSnapshotService.meetingDirectoryPrefix) else {
-            throw TranscriptAssemblyError.missingArtifact("the meeting directory for \(runID.uuidString)")
-        }
+        let (_, meeting) = try storedRun(runID)
         try fileManager.removeItem(at: meeting)
     }
 
@@ -124,13 +115,7 @@ public struct TranscriptStore: Sendable {
     /// Every run of the meeting shares the one snapshot, so a run still in
     /// flight would lose its input mid-stage; that is refused rather than raced.
     public func deleteAudio(containingRunID runID: UUID) throws {
-        guard let run = run(withRunID: runID) else {
-            throw TranscriptAssemblyError.missingArtifact("the run directory for \(runID.uuidString)")
-        }
-        let meeting = run.runDirectoryURL.deletingLastPathComponent().deletingLastPathComponent()
-        guard meeting.lastPathComponent.hasPrefix(SourceSnapshotService.meetingDirectoryPrefix) else {
-            throw TranscriptAssemblyError.missingArtifact("the meeting directory for \(runID.uuidString)")
-        }
+        let (run, meeting) = try storedRun(runID)
         let meetingRuns = runs(inMeetingAt: meeting)
         guard meetingRuns.allSatisfy(\.job.state.isTerminal) else { throw TranscriptStoreError.meetingInUse }
         if let provenance = run.job.request.provenance,
@@ -211,12 +196,14 @@ public struct TranscriptStore: Sendable {
         // the per-recording diarization they come from is not carried over.
         let firstTranscript = UnknownFragmentReconciler.applied(to: first.transcript, in: first.run.runDirectoryURL) ?? first.transcript
         let secondTranscript = UnknownFragmentReconciler.applied(to: second.transcript, in: second.run.runDirectoryURL) ?? second.transcript
+        // Where the second recording starts: its turns and its notes move by this.
+        let secondOffsetMs = joined.offsetsMs.count > 1 ? joined.offsetsMs[1] : firstTranscript.source.durationMs
         let combined = TranscriptRecordingCombiner.combine(
             first: firstTranscript,
             firstSuggestions: recognition(forRunAt: first.run.runDirectoryURL)?.suggestions ?? [],
             second: secondTranscript,
             secondSuggestions: recognition(forRunAt: second.run.runDirectoryURL)?.suggestions ?? [],
-            offsetMs: joined.offsetsMs.count > 1 ? joined.offsetsMs[1] : firstTranscript.source.durationMs,
+            offsetMs: secondOffsetMs,
             source: TranscriptSource(filename: firstTranscript.source.filename, durationMs: joined.durationMs, checksum: hashed.digest)
         )
         try CanonicalTranscriptValidator.validate(combined.transcript)
@@ -283,7 +270,6 @@ public struct TranscriptStore: Sendable {
         )
         try writer.write(try encoder.encode(record), to: staging.appending(path: SourceSnapshotRecord.fileName))
 
-        let secondOffsetMs = joined.offsetsMs.count > 1 ? joined.offsetsMs[1] : firstTranscript.source.durationMs
         var notes = MeetingNotesSidecar(
             entries: firstNotes.entries + secondNotes.shifted(byMilliseconds: secondOffsetMs).entries
         )
@@ -307,13 +293,7 @@ public struct TranscriptStore: Sendable {
 
     /// The run, its meeting, and its saved transcript, when it can be combined.
     private func combinable(runID: UUID) throws -> (run: StoredTranscriptRun, meeting: URL, transcript: CanonicalTranscript) {
-        guard let run = run(withRunID: runID) else {
-            throw TranscriptAssemblyError.missingArtifact("the run directory for \(runID.uuidString)")
-        }
-        let meeting = run.runDirectoryURL.deletingLastPathComponent().deletingLastPathComponent()
-        guard meeting.lastPathComponent.hasPrefix(SourceSnapshotService.meetingDirectoryPrefix) else {
-            throw TranscriptAssemblyError.missingArtifact("the meeting directory for \(runID.uuidString)")
-        }
+        let (run, meeting) = try storedRun(runID)
         guard runs(inMeetingAt: meeting).allSatisfy(\.job.state.isTerminal) else { throw TranscriptStoreError.meetingInUse }
         guard let transcript = run.transcript else { throw TranscriptStoreError.noTranscript }
         guard fileManager.fileExists(atPath: run.job.sourceSnapshotURL.path) else { throw TranscriptStoreError.audioDeleted }
@@ -321,6 +301,18 @@ public struct TranscriptStore: Sendable {
     }
 
     // MARK: - Private
+
+    /// A run and the meeting directory it belongs to.
+    private func storedRun(_ runID: UUID) throws -> (run: StoredTranscriptRun, meeting: URL) {
+        guard let run = run(withRunID: runID) else {
+            throw TranscriptAssemblyError.missingArtifact("the run directory for \(runID.uuidString)")
+        }
+        let meeting = run.job.meetingDirectoryURL
+        guard meeting.lastPathComponent.hasPrefix(SourceSnapshotService.meetingDirectoryPrefix) else {
+            throw TranscriptAssemblyError.missingArtifact("the meeting directory for \(runID.uuidString)")
+        }
+        return (run, meeting)
+    }
 
     private func meetingDirectories() -> [URL] {
         let contents = (try? fileManager.contentsOfDirectory(
@@ -500,6 +492,15 @@ public extension TranscriptStore {
     }
 }
 
+private extension SpeakerRecognitionRecord {
+    /// The run's recognition record; nil when it is missing or unreadable.
+    static func read(inRunAt runDirectoryURL: URL) -> SpeakerRecognitionRecord? {
+        let url = runDirectoryURL.appending(path: TranscriptRunArtifact.speakerRecognition)
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(SpeakerRecognitionRecord.self, from: data)
+    }
+}
+
 public extension TranscriptReviewFile {
     /// Presents a stored run in the review window.
     ///
@@ -507,10 +508,6 @@ public extension TranscriptReviewFile {
     /// committed transcript from an earlier revision still shows its transcript,
     /// with the failure reported above it.
     init(_ run: StoredTranscriptRun) {
-        let recognitionURL = run.runDirectoryURL.appending(path: TranscriptRunArtifact.speakerRecognition)
-        let suggestions = (try? Data(contentsOf: recognitionURL))
-            .flatMap { try? JSONDecoder().decode(SpeakerRecognitionRecord.self, from: $0) }?
-            .suggestions ?? []
         self.init(
             id: run.job.runID.uuidString,
             sourceSnapshotURL: run.job.sourceSnapshotURL,
@@ -518,7 +515,7 @@ public extension TranscriptReviewFile {
             jobState: TranscriptJobState(run.job.state, transcript: run.transcript),
             processingError: run.job.failure?.message,
             hasAudio: FileManager.default.fileExists(atPath: run.job.sourceSnapshotURL.path),
-            suggestions: suggestions
+            suggestions: SpeakerRecognitionRecord.read(inRunAt: run.runDirectoryURL)?.suggestions ?? []
         )
     }
 }

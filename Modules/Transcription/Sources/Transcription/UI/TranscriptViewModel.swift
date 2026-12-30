@@ -655,11 +655,7 @@ public final class TranscriptViewModel {
     /// left to the coordinator: pulling its directory out from under it is
     /// worse than waiting for it to finish or fail.
     public func canDelete(_ file: TranscriptReviewFile) -> Bool {
-        guard !file.isPlaceholder else { return false }
-        switch file.jobState {
-        case .recording, .ready, .queued, .processing: return false
-        case .complete, .completeWithWarnings, .noSpeech, .failed: return true
-        }
+        !file.isPlaceholder && file.jobState.isFinished
     }
 
     /// Removes the file from the host store and the list. When it was the one
@@ -812,10 +808,7 @@ public final class TranscriptViewModel {
     /// and a file whose recording was deleted has no audio to diarize.
     public var canReprocess: Bool {
         guard reprocessor != nil, let file = selectedFile, !file.isPlaceholder, file.hasAudio, reprocessSession == nil else { return false }
-        switch file.jobState {
-        case .recording, .ready, .queued, .processing: return false
-        case .complete, .completeWithWarnings, .noSpeech, .failed: return true
-        }
+        return file.jobState.isFinished
     }
 
     /// Whether the sidebar offers to retranscribe this file. A job still in
@@ -823,11 +816,7 @@ public final class TranscriptViewModel {
     /// its first pass is writing checkpoints is more confusing than useful.
     /// Without its recording there is nothing to run again.
     public func canRetranscribe(_ file: TranscriptReviewFile) -> Bool {
-        guard retranscriber != nil, !file.isPlaceholder, file.hasAudio else { return false }
-        switch file.jobState {
-        case .recording, .ready, .queued, .processing: return false
-        case .complete, .completeWithWarnings, .noSpeech, .failed: return true
-        }
+        retranscriber != nil && !file.isPlaceholder && file.hasAudio && file.jobState.isFinished
     }
 
     /// Opens the confirmation sheet for a chosen speaker count. The run is not
