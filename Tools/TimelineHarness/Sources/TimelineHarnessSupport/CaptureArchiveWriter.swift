@@ -1,3 +1,4 @@
+import AudioMetricsCore
 import Foundation
 import Processing
 
@@ -102,6 +103,37 @@ public final class CaptureArchiveWriter {
         segment.frameCount += Int64(buffer.frameCount)
         segments[track] = segment
         lastEnd[track] = buffer.timestampSeconds + Double(buffer.frameCount) / Double(buffer.format.sampleRate)
+    }
+
+    /// Writes one track as a sequence of fixed-size buffers, skipping the frames that
+    /// fall inside a declared gap and letting the timestamp jump across it — which is
+    /// what makes the gap journaled rather than silently concatenated.
+    func writeTrack(
+        _ track: String,
+        channels: [[Float]],
+        sampleRate: Int,
+        bufferFrames: Int,
+        startSeconds: Double,
+        driftRatio: Double,
+        gaps: [FixtureSidecar.Interval]
+    ) throws {
+        let format = ArchiveFormat(sampleRate: sampleRate, channelCount: channels.count)
+        let total = channels.first?.count ?? 0
+        var frame = 0
+        while frame < total {
+            let count = min(bufferFrames, total - frame)
+            let contentSeconds = Double(frame) / Double(sampleRate)
+            // A gap removes the samples from the archive entirely; the journal records
+            // the interval, and the builder is what puts the silence back.
+            if let gap = gaps.first(where: { $0.contains(contentSeconds) }) {
+                frame = min(total, Int((gap.endSeconds * Double(sampleRate)).rounded()))
+                continue
+            }
+            let timestamp = startSeconds + contentSeconds * driftRatio
+            let slice = channels.map { Array($0[frame..<(frame + count)]) }
+            try write(BufferSpec(track: track, timestampSeconds: timestamp, channels: slice, format: format))
+            frame += count
+        }
     }
 
     public func journal(_ object: [String: Any]) { append(object) }

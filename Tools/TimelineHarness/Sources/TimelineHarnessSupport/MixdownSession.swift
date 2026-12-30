@@ -1,3 +1,4 @@
+import AudioMetricsCore
 import AVFAudio
 import Foundation
 import Processing
@@ -76,7 +77,7 @@ public enum MixdownSession {
         workingDirectory: URL,
         options: MixdownService.Options = MixdownService.Options()
     ) throws -> Result {
-        let truth = try FixtureSession.readGroundTruth(fixtureDirectory: fixtureDirectory)
+        let truth = try FixtureSidecar.read(contentsOf: fixtureDirectory.appendingPathComponent("ground-truth.json"))
         let microphone = try WAVAudio.read(contentsOf: fixtureDirectory.appendingPathComponent("microphone.wav"))
         let playback = try WAVAudio.read(contentsOf: fixtureDirectory.appendingPathComponent("playback.wav"))
         return try run(
@@ -137,7 +138,7 @@ public enum MixdownSession {
         caseID: String,
         system: WAVAudio,
         microphone: WAVAudio,
-        gapIntervals: [(start: Double, end: Double)],
+        gapIntervals: [FixtureSidecar.Interval],
         driftRatio: Double,
         microphoneLeadSeconds: Double = 0,
         workingDirectory: URL,
@@ -148,7 +149,7 @@ public enum MixdownSession {
         let writer = try CaptureArchiveWriter(sessionDirectory: sessionDirectory)
 
         let systemChannels = system.channelCount >= 2 ? system.channels : [system.channels[0], system.channels[0]]
-        try writeTrack(writer, track: "system", channels: systemChannels, sampleRate: system.sampleRate, bufferFrames: 960, startSeconds: FixtureSession.sessionOriginSeconds, driftRatio: 1, gaps: [])
+        try writer.writeTrack("system", channels: systemChannels, sampleRate: system.sampleRate, bufferFrames: 960, startSeconds: FixtureSession.sessionOriginSeconds, driftRatio: 1, gaps: [])
         // The generator already builds a drifting fixture's echo as though the
         // capture clock ran fast — `echo[n] = playback[(n - delay) / ratio]` — so
         // the microphone samples on disk are what a mismatched device produced.
@@ -157,7 +158,7 @@ public enum MixdownSession {
         // Reconstruction then compresses the track back onto true time and the
         // echo lands at a constant delay, which is the whole point of correcting
         // drift before AEC rather than asking AEC3 to track a moving path.
-        try writeTrack(writer, track: "microphone", channels: microphone.channels, sampleRate: microphone.sampleRate, bufferFrames: 512, startSeconds: FixtureSession.sessionOriginSeconds + microphoneLeadSeconds, driftRatio: 1 / driftRatio, gaps: gapIntervals)
+        try writer.writeTrack("microphone", channels: microphone.channels, sampleRate: microphone.sampleRate, bufferFrames: 512, startSeconds: FixtureSession.sessionOriginSeconds + microphoneLeadSeconds, driftRatio: 1 / driftRatio, gaps: gapIntervals)
         try writer.finish()
         try writeManifest(at: sessionDirectory)
 
@@ -240,33 +241,6 @@ public enum MixdownSession {
             Array(UnsafeBufferPointer(start: buffer.floatChannelData![channel], count: Int(buffer.frameLength)))
         }
         try WAVAudio(sampleRate: Int(file.fileFormat.sampleRate), channels: channels).write(to: destination)
-    }
-
-    private static func writeTrack(
-        _ writer: CaptureArchiveWriter,
-        track: String,
-        channels: [[Float]],
-        sampleRate: Int,
-        bufferFrames: Int,
-        startSeconds: Double,
-        driftRatio: Double,
-        gaps: [(start: Double, end: Double)]
-    ) throws {
-        let format = CaptureArchiveWriter.ArchiveFormat(sampleRate: sampleRate, channelCount: channels.count)
-        let total = channels.first?.count ?? 0
-        var frame = 0
-        while frame < total {
-            let count = min(bufferFrames, total - frame)
-            let contentSeconds = Double(frame) / Double(sampleRate)
-            if let gap = gaps.first(where: { $0.start <= contentSeconds && contentSeconds < $0.end }) {
-                frame = min(total, Int((gap.end * Double(sampleRate)).rounded()))
-                continue
-            }
-            let timestamp = startSeconds + contentSeconds * driftRatio
-            let slice = channels.map { Array($0[frame..<(frame + count)]) }
-            try writer.write(CaptureArchiveWriter.BufferSpec(track: track, timestampSeconds: timestamp, channels: slice, format: format))
-            frame += count
-        }
     }
 
     /// The minimal manifest a session needs before processing can record into it.

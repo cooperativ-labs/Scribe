@@ -64,6 +64,15 @@ enum Harness {
         return values
     }
 
+    /// The `--case` selection, or else every directory under `root` holding `marker`.
+    func caseNames(in root: URL, marker: String) throws -> [String] {
+        let selected = options("--case")
+        if !selected.isEmpty { return selected }
+        return try FileManager.default.contentsOfDirectory(atPath: root.path)
+            .filter { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).appendingPathComponent(marker).path) }
+            .sorted()
+    }
+
     func emit(_ object: Any, to path: String?) throws {
         let data = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         if let path { try data.write(to: URL(fileURLWithPath: path)) } else { FileHandle.standardOutput.write(data + Data("\n".utf8)) }
@@ -87,12 +96,7 @@ enum Harness {
             let workDirectory = URL(fileURLWithPath: work, isDirectory: true)
             try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
 
-            var cases = options("--case")
-            if cases.isEmpty {
-                cases = try FileManager.default.contentsOfDirectory(atPath: root.path)
-                    .filter { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).appendingPathComponent("ground-truth.json").path) }
-                    .sorted()
-            }
+            let cases = try caseNames(in: root, marker: "ground-truth.json")
             guard !cases.isEmpty else { fail("no fixture cases under \(root.path)") }
 
             var reports: [[String: Any]] = []
@@ -129,28 +133,16 @@ enum Harness {
             let workDirectory = URL(fileURLWithPath: work, isDirectory: true)
             try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
 
-            var selected = options("--case")
             var jobs: [(directory: URL, real: Bool)] = []
             if FileManager.default.fileExists(atPath: root.path) {
-                var cases = selected
-                if cases.isEmpty {
-                    cases = try FileManager.default.contentsOfDirectory(atPath: root.path)
-                        .filter { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).appendingPathComponent("ground-truth.json").path) }
-                        .sorted()
-                }
-                jobs += cases.map { (root.appendingPathComponent($0, isDirectory: true), false) }
+                jobs += try caseNames(in: root, marker: "ground-truth.json")
+                    .map { (root.appendingPathComponent($0, isDirectory: true), false) }
             }
             for realRoot in options("--real") {
                 let directory = URL(fileURLWithPath: realRoot, isDirectory: true)
-                var cases = selected
-                if cases.isEmpty {
-                    cases = try FileManager.default.contentsOfDirectory(atPath: directory.path)
-                        .filter { FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).appendingPathComponent("system.wav").path) }
-                        .sorted()
-                }
-                jobs += cases.map { (directory.appendingPathComponent($0, isDirectory: true), true) }
+                jobs += try caseNames(in: directory, marker: "system.wav")
+                    .map { (directory.appendingPathComponent($0, isDirectory: true), true) }
             }
-            selected = []
             guard !jobs.isEmpty else { fail("no fixture cases to run") }
 
             var mixdownReports: [[String: Any]] = []
