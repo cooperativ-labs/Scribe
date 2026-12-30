@@ -15,6 +15,7 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { escape } from './consent.js';
 
 export const DEFAULT_RELEASE_REPO = 'cooperativ-labs/Scribe';
 const MAC_DISK_IMAGE = /-macos\.dmg$/i;
@@ -107,7 +108,6 @@ export function createSiteRouter(options = {}) {
   return router;
 }
 
-const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const megabytes = bytes => `${(bytes / 1_000_000).toFixed(bytes >= 100_000_000 ? 0 : 1)} MB`;
 const shortDate = iso => { const date = new Date(iso); return Number.isNaN(date.valueOf()) ? null : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
 
