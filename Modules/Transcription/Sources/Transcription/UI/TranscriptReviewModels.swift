@@ -155,6 +155,27 @@ public struct TranscriptReviewFile: Identifiable, Equatable, Sendable {
         return parts.isEmpty ? jobState.displayName : parts.joined(separator: " · ")
     }
 
+    /// The meeting's state in one line, for the notes panel and the pane shown
+    /// before there is a transcript.
+    func statusHeadline(now: Date) -> String {
+        if case .notSaved = draft?.saveState { return "Not saved" }
+        if isRecording { return sidebarDetail(now: now) }
+        if transcript != nil {
+            return ["Transcript ready", draft?.noteCountText].compactMap { $0 }.joined(separator: " \u{00B7} ")
+        }
+        if isInProgress { return jobState.displayName }
+        return draft?.status ?? jobState.displayName
+    }
+
+    /// The SF Symbol beside `statusHeadline(now:)`.
+    var statusSymbol: String {
+        if case .notSaved = draft?.saveState { return "exclamationmark.triangle" }
+        if isRecording { return "record.circle" }
+        if transcript != nil { return "checkmark.circle" }
+        if draft?.isOrphaned == true { return "note.text" }
+        return "waveform"
+    }
+
     /// When the transcript was made, the date the sidebar shows.
     public var createdDate: Date? {
         transcript.flatMap { TranscriptDate.parse($0.createdAt) }

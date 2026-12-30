@@ -365,7 +365,7 @@ public struct TranscriptWindow: View {
                 titleHeader(file: file, showsChips: false)
                 HStack(alignment: .center, spacing: 8) {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Label(placeholderHeadline(file: file, now: context.date), systemImage: placeholderSymbol(file: file))
+                        Label(file.statusHeadline(now: context.date), systemImage: file.statusSymbol)
                             .monospacedDigit()
                     }
                     .font(.callout)
@@ -480,19 +480,6 @@ public struct TranscriptWindow: View {
             }
             Divider()
         }
-    }
-
-    private func placeholderHeadline(file: TranscriptReviewFile, now: Date) -> String {
-        if file.isRecording { return file.sidebarDetail(now: now) }
-        if file.isInProgress { return file.jobState.displayName }
-        return file.draft?.status ?? file.jobState.displayName
-    }
-
-    private func placeholderSymbol(file: TranscriptReviewFile) -> String {
-        if case .notSaved = file.draft?.saveState { return "exclamationmark.triangle" }
-        if file.isRecording { return "record.circle" }
-        if file.draft?.isOrphaned == true { return "note.text" }
-        return "waveform"
     }
 
     private func placeholderDescription(file: TranscriptReviewFile) -> String {

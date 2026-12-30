@@ -141,6 +141,14 @@ public enum MeetingDraftReconciler {
         }
     }
 
+    /// Whether a handoff request waiting in the outbox is this draft's: it
+    /// carries the draft's ID, or the session's deterministic request ID when
+    /// it was published without one.
+    static func hasPendingRequest(for draft: MeetingDraft, in requests: [TranscriptionRequest]) -> Bool {
+        let requestID = TranscriptionRequest.recorderRequestID(forSession: draft.recorderSessionID)
+        return requests.contains { $0.draftID == draft.id || $0.requestID == requestID }
+    }
+
     /// The run a draft's lifecycle follows: the one its handoff created.
     /// Reruns carry the draft ID too, but they never re-open the lifecycle.
     public static func handoffRun(for draft: MeetingDraft, in runs: [StoredTranscriptRun]) -> StoredTranscriptRun? {
@@ -226,8 +234,7 @@ public enum MeetingDraftReconciler {
             return actions
         }
 
-        let requestID = TranscriptionRequest.recorderRequestID(forSession: draft.recorderSessionID)
-        let hasRequest = input.pendingRequests.contains { $0.draftID == draft.id || $0.requestID == requestID }
+        let hasRequest = hasPendingRequest(for: draft, in: input.pendingRequests)
         let session = input.sessions[draft.recorderSessionID]
 
         if hasRequest || session != nil {

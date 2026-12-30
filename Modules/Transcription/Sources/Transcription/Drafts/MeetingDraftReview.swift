@@ -179,7 +179,7 @@ public enum MeetingDraftReviewMerger {
         let jobState: TranscriptJobState
         if case .recording = draft.phase, let live = environment.live, live.sessionID == draft.recorderSessionID {
             jobState = .recording(startedAt: live.startedAt, isPaused: live.isPaused)
-        } else if environment.pendingRequests.contains(where: { $0.draftID == draft.id }) {
+        } else if MeetingDraftReconciler.hasPendingRequest(for: draft, in: environment.pendingRequests) {
             jobState = .queued
         } else {
             jobState = .ready
@@ -218,9 +218,7 @@ public enum MeetingDraftReviewMerger {
             if let failure = draft.captureFailure {
                 status = "Recording could not be finished"
                 explanation = failure
-            } else if environment.pendingRequests.contains(where: {
-                $0.draftID == draft.id || $0.requestID == TranscriptionRequest.recorderRequestID(forSession: draft.recorderSessionID)
-            }) {
+            } else if MeetingDraftReconciler.hasPendingRequest(for: draft, in: environment.pendingRequests) {
                 status = environment.transcriptionBlockedReason ?? "Waiting to transcribe"
             } else if let session {
                 switch session.processingState {

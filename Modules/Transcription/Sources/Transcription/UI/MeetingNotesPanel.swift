@@ -230,7 +230,7 @@ struct MeetingNotesPanelView: View {
             // beside the status.
             BesideOrBelow {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Label(Self.statusText(for: file, now: context.date), systemImage: Self.statusSymbol(for: file))
+                    Label(file.statusHeadline(now: context.date), systemImage: file.statusSymbol)
                         .monospacedDigit()
                         .lineLimit(1)
                 }
@@ -245,24 +245,6 @@ struct MeetingNotesPanelView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    static func statusText(for file: TranscriptReviewFile, now: Date) -> String {
-        if case .notSaved = file.draft?.saveState { return "Not saved" }
-        if file.isRecording { return file.sidebarDetail(now: now) }
-        if file.transcript != nil {
-            return ["Transcript ready", file.draft?.noteCountText].compactMap { $0 }.joined(separator: " \u{00B7} ")
-        }
-        if file.isInProgress { return file.jobState.displayName }
-        return file.draft?.status ?? file.jobState.displayName
-    }
-
-    static func statusSymbol(for file: TranscriptReviewFile) -> String {
-        if case .notSaved = file.draft?.saveState { return "exclamationmark.triangle" }
-        if file.isRecording { return "record.circle" }
-        if file.transcript != nil { return "checkmark.circle" }
-        if file.draft?.isOrphaned == true { return "note.text" }
-        return "waveform"
     }
 }
 
