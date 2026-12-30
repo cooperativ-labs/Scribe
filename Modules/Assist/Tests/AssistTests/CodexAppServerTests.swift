@@ -66,6 +66,35 @@ final class CodexAppServerTests: XCTestCase {
         )
         XCTAssertEqual(answer.text, "The latest note is Project Atlas.")
     }
+
+    func testARejectedTurnStopsWithTheServersMessage() async throws {
+        let fixture = try StubAppServer()
+        defer { fixture.remove() }
+        let server = CodexAppServer(executableURL: fixture.url)
+        do {
+            _ = try await server.respond(model: "gpt-6-sol", instructions: "Answer", input: "reject_turn")
+            XCTFail("A rejected turn must fail")
+        } catch CodexAppServerError.failed(let detail) {
+            XCTAssertEqual(detail, "Turn refused")
+        }
+    }
+
+    func testWithoutAChatGPTAccountNoThreadIsStarted() async throws {
+        let fixture = try StubAppServer(accountType: "apiKey")
+        defer { fixture.remove() }
+        let server = CodexAppServer(executableURL: fixture.url)
+
+        let account = try await server.account()
+        XCTAssertNil(account)
+        do {
+            _ = try await server.signIn { _ in }
+            XCTFail("Sign-in needs a ChatGPT account")
+        } catch CodexAppServerError.notSignedIn {}
+        do {
+            _ = try await server.respond(model: "gpt-6-sol", instructions: "Answer", input: "hello")
+            XCTFail("A turn needs a ChatGPT account")
+        } catch CodexAppServerError.notSignedIn {}
+    }
 }
 
 private actor CodeCollector {
@@ -79,7 +108,7 @@ private actor CodeCollector {
 private struct StubAppServer {
     let url: URL
 
-    init() throws {
+    init(accountType: String = "chatgpt") throws {
         url = FileManager.default.temporaryDirectory.appendingPathComponent("scribe-codex-stub-\(UUID().uuidString)")
         let script = #"""
         #!/bin/sh
@@ -91,9 +120,9 @@ private struct StubAppServer {
               echo '{"id":2,"result":{"type":"chatgptDeviceCode","loginId":"login-1","verificationUrl":"https://auth.openai.com/codex/device","userCode":"ABCD-1234"}}'
               echo '{"method":"account/login/completed","params":{"loginId":"login-1","success":true,"error":null}}' ;;
             *'"method":"account/read"'*'"id":3'*|*'"id":3'*'"method":"account/read"'*)
-              echo '{"id":3,"result":{"account":{"type":"chatgpt","email":"jake@example.com","planType":"plus"},"requiresOpenaiAuth":true}}' ;;
+              echo '{"id":3,"result":{"account":{"type":"\#(accountType)","email":"jake@example.com","planType":"plus"},"requiresOpenaiAuth":true}}' ;;
             *'"method":"account/read"'*)
-              echo '{"id":2,"result":{"account":{"type":"chatgpt","email":"jake@example.com","planType":"plus"},"requiresOpenaiAuth":true}}' ;;
+              echo '{"id":2,"result":{"account":{"type":"\#(accountType)","email":"jake@example.com","planType":"plus"},"requiresOpenaiAuth":true}}' ;;
             *'"method":"model/list"'*)
               echo '{"id":2,"result":{"data":[{"id":"gpt-6-sol","model":"gpt-6-sol","displayName":"GPT-6 Sol"}],"nextCursor":null}}' ;;
             *'"method":"thread/start"'*)
@@ -103,6 +132,9 @@ private struct StubAppServer {
                 *) echo '{"id":3,"error":{"message":"Thread was not ephemeral and read-only"}}' ;;
               esac ;;
             *'"method":"turn/start"'*)
+              case "$line" in
+                *reject_turn*) echo '{"id":4,"error":{"message":"Turn refused"}}'; continue ;;
+              esac
               echo '{"id":4,"result":{"turn":{"id":"turn-test","status":"inProgress"}}}'
               case "$line" in
                 *needs_approval*)
