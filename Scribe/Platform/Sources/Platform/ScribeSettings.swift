@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import ScribeAppCore
 
 /// The persistent preferences used by the menu-bar workflow.
 @MainActor
@@ -467,11 +468,7 @@ public final class ScribeSettings: ObservableObject {
 
         let standardizedURL = url.standardizedFileURL
         do {
-            let bookmark = try standardizedURL.bookmarkData(
-                options: [.withSecurityScope],
-                includingResourceValuesForKeys: nil,
-                relativeTo: nil
-            )
+            let bookmark = try FolderBookmarks.securityScoped.create(standardizedURL)
             defaults.set(bookmark, forKey: Key.autoTranscribeFolderBookmark)
             autoTranscribeFolderURL = standardizedURL
             autoTranscribeFolderError = nil
@@ -489,7 +486,7 @@ public final class ScribeSettings: ObservableObject {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
-        let bookmark = try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
+        let bookmark = try FolderBookmarks.securityScoped.create(url)
         defaults.set(bookmark, forKey: Key.modelsFolderBookmark)
         modelsFolderURL = url
         modelsFolderError = nil
@@ -539,11 +536,7 @@ public final class ScribeSettings: ObservableObject {
     public func connectAgentFolder(_ url: URL) -> URL? {
         let standardizedURL = url.standardizedFileURL
         do {
-            let bookmark = try standardizedURL.bookmarkData(
-                options: [.withSecurityScope],
-                includingResourceValuesForKeys: nil,
-                relativeTo: nil
-            )
+            let bookmark = try FolderBookmarks.securityScoped.create(standardizedURL)
             var bookmarks = defaults.array(forKey: Key.agentFolderBookmarks) as? [Data] ?? []
             var urls = agentFolderURLs
             if let existing = urls.firstIndex(of: standardizedURL) {
@@ -652,50 +645,40 @@ public final class ScribeSettings: ObservableObject {
     }
 
     /// Resolves a stored list of folder bookmarks, keeping order and dropping
-    /// the ones that no longer resolve. Refreshed bookmarks are written back so
-    /// a folder that merely moved keeps working.
+    /// the ones that no longer resolve. The list is written back whenever a
+    /// bookmark was renewed or dropped, so a folder that merely moved keeps
+    /// working.
     private static func resolveBookmarks(from defaults: UserDefaults, key: String) -> [URL] {
-        guard let bookmarks = defaults.array(forKey: key) as? [Data] else { return [] }
-        var resolved: [URL] = []
-        var kept: [Data] = []
-        for bookmark in bookmarks {
+        guard let stored = defaults.array(forKey: key) as? [Data] else { return [] }
+        let (urls, bookmarks) = FolderBookmarks.securityScoped.current(stored)
+        if bookmarks != stored { defaults.set(bookmarks, forKey: key) }
+        return urls
+    }
+
+    private static func resolveBookmark(from defaults: UserDefaults, key: String) throws -> URL? {
+        guard let stored = defaults.data(forKey: key) else { return nil }
+        let (url, bookmark) = try FolderBookmarks.securityScoped.current(stored)
+        if bookmark != stored { defaults.set(bookmark, forKey: key) }
+        return url
+    }
+}
+
+private extension FolderBookmarks {
+    static let securityScoped = FolderBookmarks(
+        create: { url in
+            try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
+        },
+        resolve: { bookmark in
             var isStale = false
-            guard let url = try? URL(
+            let url = try URL(
                 resolvingBookmarkData: bookmark,
                 options: [.withSecurityScope, .withoutUI],
                 relativeTo: nil,
                 bookmarkDataIsStale: &isStale
-            ).standardizedFileURL, !resolved.contains(url) else { continue }
-            resolved.append(url)
-            if isStale, let refreshed = try? url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil) {
-                kept.append(refreshed)
-            } else {
-                kept.append(bookmark)
-            }
+            ).standardizedFileURL
+            return (url, isStale)
         }
-        if kept.count != bookmarks.count { defaults.set(kept, forKey: key) }
-        return resolved
-    }
-
-    private static func resolveBookmark(from defaults: UserDefaults, key: String) throws -> URL? {
-        guard let bookmark = defaults.data(forKey: key) else { return nil }
-        var isStale = false
-        let url = try URL(
-            resolvingBookmarkData: bookmark,
-            options: [.withSecurityScope, .withoutUI],
-            relativeTo: nil,
-            bookmarkDataIsStale: &isStale
-        ).standardizedFileURL
-        if isStale {
-            let refreshedBookmark = try url.bookmarkData(
-                options: [.withSecurityScope],
-                includingResourceValuesForKeys: nil,
-                relativeTo: nil
-            )
-            defaults.set(refreshedBookmark, forKey: key)
-        }
-        return url
-    }
+    )
 }
 
 /// The two halves of the Assistants tab: the voice assistant, which sends the
@@ -746,6 +729,16 @@ public enum RecorderSpeakerCountPreference: Hashable, Sendable {
         switch self {
         case .automatic: "automatic"
         case .known(let count): count
+        }
+    }
+}
+
+public extension RecorderSpeakerCountPreference {
+    /// The preference as a transcription request states it.
+    var transcriptionSpeakerCount: TranscriptionSpeakerCount {
+        switch self {
+        case .automatic: .automatic
+        case .known(let count): .known(count)
         }
     }
 }
