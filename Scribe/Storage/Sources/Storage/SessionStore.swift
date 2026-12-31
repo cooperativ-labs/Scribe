@@ -52,10 +52,6 @@ public struct PCMFormat: Codable, Sendable, Equatable {
         sampleRate > 0 && channelCount > 0 && bitsPerChannel > 0 && bitsPerChannel.isMultiple(of: 8)
     }
 
-    fileprivate var manifestFormat: AudioSourceFormat {
-        AudioSourceFormat(sampleRate: sampleRate, channelCount: channelCount, formatDescription: description)
-    }
-
     fileprivate var journalObject: [String: Any] {
         ["sampleRate": sampleRate, "channelCount": channelCount, "bitsPerChannel": bitsPerChannel, "isFloat": isFloat, "interleaved": true, "description": description]
     }
@@ -226,21 +222,8 @@ public final class SessionStore: @unchecked Sendable {
     /// started with the process and microphone that were actually bound.
     public func updateCaptureSources(_ sources: CaptureSourceUpdate) throws {
         let current = try currentManifest()
-        let updated = RecorderSessionManifest(
-            schemaVersion: current.schemaVersion,
-            sessionID: current.sessionID,
-            appBuild: current.appBuild,
-            macOSVersion: current.macOSVersion,
-            startedAt: current.startedAt,
-            endedAt: current.endedAt,
-            durationSeconds: current.durationSeconds,
-            completionStatus: current.completionStatus,
-            capture: CaptureMetadata(state: current.capture.state, scope: sources.scope, microphone: sources.microphone, outputDeviceChanges: current.capture.outputDeviceChanges),
-            tracks: current.tracks,
-            gaps: current.gaps,
-            interruptions: current.interruptions,
-            processing: current.processing,
-            title: current.title
+        let updated = current.replacing(
+            capture: current.capture.replacing(scope: sources.scope, microphone: sources.microphone)
         )
         try AtomicReplaceFileWriter().write(updated, to: manifestURL)
         manifest = updated
@@ -257,14 +240,8 @@ public final class SessionStore: @unchecked Sendable {
             "currentDeviceName": change.currentDevice.name,
         ], forceCheckpoint: true)
         let current = try currentManifest()
-        let updated = RecorderSessionManifest(
-            schemaVersion: current.schemaVersion, sessionID: current.sessionID,
-            appBuild: current.appBuild, macOSVersion: current.macOSVersion,
-            startedAt: current.startedAt, endedAt: current.endedAt,
-            durationSeconds: current.durationSeconds, completionStatus: current.completionStatus,
-            capture: CaptureMetadata(state: current.capture.state, scope: current.capture.scope, microphone: current.capture.microphone, outputDeviceChanges: current.capture.outputDeviceChanges + [change]),
-            tracks: current.tracks, gaps: current.gaps, interruptions: current.interruptions,
-            processing: current.processing, title: current.title
+        let updated = current.replacing(
+            capture: current.capture.replacing(outputDeviceChanges: current.capture.outputDeviceChanges + [change])
         )
         try AtomicReplaceFileWriter().write(updated, to: manifestURL)
         manifest = updated
@@ -311,21 +288,12 @@ public final class SessionStore: @unchecked Sendable {
         try journal.append(["event": "recovered-active-segments", "files": recovered.sorted()], forceCheckpoint: true)
         try journal.close()
         let recoveredAt = Date()
-        let recoveredManifest = RecorderSessionManifest(
-            schemaVersion: manifest.schemaVersion,
-            sessionID: manifest.sessionID,
-            appBuild: manifest.appBuild,
-            macOSVersion: manifest.macOSVersion,
-            startedAt: manifest.startedAt,
+        let recoveredManifest = manifest.replacing(
             endedAt: recoveredAt,
             durationSeconds: max(0, recoveredAt.timeIntervalSince(manifest.startedAt)),
             completionStatus: .interrupted,
-            capture: CaptureMetadata(state: .interrupted, scope: manifest.capture.scope, microphone: manifest.capture.microphone, outputDeviceChanges: manifest.capture.outputDeviceChanges),
-            tracks: manifest.tracks,
-            gaps: manifest.gaps,
-            interruptions: manifest.interruptions + [CaptureInterruption(occurredAt: recoveredAt, reason: "recovered after unclean shutdown")],
-            processing: manifest.processing,
-            title: manifest.title
+            capture: manifest.capture.replacing(state: .interrupted),
+            interruptions: manifest.interruptions + [CaptureInterruption(occurredAt: recoveredAt, reason: "recovered after unclean shutdown")]
         )
         try AtomicReplaceFileWriter().write(recoveredManifest, to: metadata)
         return RecoveredSession(sessionDirectory: sessionDirectory, sessionID: manifest.sessionID, recoveredActiveSegments: recovered.sorted())
@@ -369,15 +337,12 @@ public final class SessionStore: @unchecked Sendable {
         let interruptions = interruptionReason.map {
             current.interruptions + [CaptureInterruption(occurredAt: endedAt, reason: $0)]
         } ?? current.interruptions
-        let updated = RecorderSessionManifest(
-            schemaVersion: current.schemaVersion, sessionID: current.sessionID,
-            appBuild: current.appBuild, macOSVersion: current.macOSVersion,
-            startedAt: current.startedAt, endedAt: endedAt,
+        let updated = current.replacing(
+            endedAt: endedAt,
             durationSeconds: max(0, endedAt.timeIntervalSince(current.startedAt)),
             completionStatus: completionStatus,
-            capture: CaptureMetadata(state: state, scope: current.capture.scope, microphone: current.capture.microphone, outputDeviceChanges: current.capture.outputDeviceChanges),
-            tracks: current.tracks, gaps: current.gaps, interruptions: interruptions,
-            processing: current.processing, title: current.title
+            capture: current.capture.replacing(state: state),
+            interruptions: interruptions
         )
         try AtomicReplaceFileWriter().write(updated, to: manifestURL)
         manifest = updated

@@ -1,4 +1,5 @@
 import Foundation
+import ScribeAppCore
 
 /// A JSON tree with author-controlled key order, serialized by a writer that never reorders or
 /// omits what the exporter asked for.
@@ -23,6 +24,22 @@ enum ExportJSON: Equatable, Sendable {
         init(_ key: String, _ value: ExportJSON) {
             self.key = key
             self.value = value
+        }
+    }
+
+    /// JSON draws no line between integers and floats, so a whole number is written without a
+    /// fractional part to keep an exported document shaped like the one it came from.
+    init(_ value: JSONValue) {
+        switch value {
+        case .string(let text): self = .string(text)
+        case .number(let number):
+            self = number.isFinite && number == number.rounded() && abs(number) <= 9_007_199_254_740_992
+                ? .integer(Int(number))
+                : .double(number)
+        case .boolean(let flag): self = .boolean(flag)
+        case .array(let elements): self = .array(elements.map { ExportJSON($0) })
+        case .object(let object): self = .sortedObject(object.mapValues { ExportJSON($0) })
+        case .null: self = .null
         }
     }
 

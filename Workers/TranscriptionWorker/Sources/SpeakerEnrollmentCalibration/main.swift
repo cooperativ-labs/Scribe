@@ -1,6 +1,7 @@
 @preconcurrency import AVFoundation
 import Foundation
 import Speakers
+import ToolArguments
 import TranscriptionWorkerSupport
 
 /// Generates disjoint local-voice sessions, extracts pinned WeSpeaker embeddings
@@ -401,11 +402,11 @@ private struct WorkerBackedSpeakerExtractor: SpeakerEmbeddingExtracting {
         return [
             ExtractedSpeakerEmbedding(
                 vector: embedding.vector,
-                format: SpeakerEmbeddingFormat(
-                    model: SpeakerEmbeddingModelIdentity(modelID: embedding.modelID, revision: embedding.modelRevision),
+                format: SpeakerPinnedEmbeddingFormat.workerFormat(
+                    modelID: embedding.modelID,
+                    modelRevision: embedding.modelRevision,
                     preprocessingVersion: embedding.preprocessingVersion,
-                    normalizationVersion: embedding.normalizationVersion,
-                    transformVersion: SpeakerPinnedEmbeddingFormat.transformVersion
+                    normalizationVersion: embedding.normalizationVersion
                 ),
                 usableSpeechDuration: ranges.reduce(0) { $0 + $1.duration }
             )
@@ -455,14 +456,7 @@ private struct Options {
     let markdownURL: URL?
 
     init(arguments: [String]) throws {
-        var values: [String: String] = [:]
-        var index = 0
-        while index < arguments.count {
-            let flag = arguments[index]
-            guard flag.hasPrefix("--"), index + 1 < arguments.count else { throw OptionsError.usage }
-            values[flag] = arguments[index + 1]
-            index += 2
-        }
+        guard let values = flagValues(arguments) else { throw OptionsError.usage }
         guard let manifest = values["--manifest"], let models = values["--models"] else { throw OptionsError.usage }
         manifestURL = URL(fileURLWithPath: manifest)
         modelsURL = URL(fileURLWithPath: models, isDirectory: true)

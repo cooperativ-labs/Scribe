@@ -6,7 +6,6 @@ import Vocabulary
 import Transcription
 
 public struct DictationTranscript: Sendable, Equatable {
-    public var rawText: String?
     public var vocabularyWarning: String?
     public let text: String
     public let hasSpeech: Bool
@@ -266,7 +265,6 @@ public actor DictationEngine {
                 text: response["text"]?.stringValue ?? "",
                 hasSpeech: response["status"]?.stringValue != "no_speech"
             )
-            transcript.rawText = response["rawText"]?.stringValue
             transcript.vocabularyWarning = response["vocabularyWarning"]?.stringValue
             await recordDictation(response, snapshot: snapshot, worker: worker)
             return transcript

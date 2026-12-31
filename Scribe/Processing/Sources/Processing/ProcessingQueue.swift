@@ -219,8 +219,7 @@ public struct SessionProcessor: Sendable {
             // The CAF capture is already the recoverable source archive. Normal
             // processing publishes only the transcription-ready final stream;
             // producing two additional source FLACs costs time and disk without
-            // improving recognition. The standalone exporter remains available
-            // for explicit diagnostics and recovery work.
+            // improving recognition.
             return try MixdownService(voiceActivityModelURL: voiceActivityModelURL).run(sessionDirectory: sessionDirectory)
         } catch {
             try? markFailed(sessionDirectory: sessionDirectory, error: error)
@@ -261,15 +260,7 @@ public struct SessionProcessor: Sendable {
             mixGains: current.processing.mixGains,
             errors: errors
         )
-        let updated = RecorderSessionManifest(
-            schemaVersion: current.schemaVersion, sessionID: current.sessionID,
-            appBuild: current.appBuild, macOSVersion: current.macOSVersion,
-            startedAt: current.startedAt, endedAt: current.endedAt,
-            durationSeconds: current.durationSeconds, completionStatus: current.completionStatus,
-            capture: current.capture, tracks: current.tracks, gaps: current.gaps,
-            interruptions: current.interruptions, processing: processing,
-            title: current.title
-        )
+        let updated = current.replacing(processing: processing)
         try AtomicReplaceFileWriter().write(updated, to: manifestURL)
     }
 }

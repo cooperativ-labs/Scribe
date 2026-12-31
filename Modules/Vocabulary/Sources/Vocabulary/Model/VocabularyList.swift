@@ -43,8 +43,6 @@ public struct VocabularyList: Codable, Equatable, Identifiable, Sendable {
 
     public var boostableTerms: [VocabularyTerm] { terms.filter(\.isBoostable) }
 
-    public func term(id: UUID) -> VocabularyTerm? { terms.first { $0.id == id } }
-
     public func term(matching text: String) -> VocabularyTerm? {
         let key = VocabularyText.matchKey(text)
         return terms.first { $0.key == key }
@@ -96,12 +94,6 @@ public struct VocabularyList: Codable, Equatable, Identifiable, Sendable {
         return terms.remove(at: index)
     }
 
-    @discardableResult
-    public mutating func remove(matching text: String) -> VocabularyTerm? {
-        guard let existing = term(matching: text) else { return nil }
-        return remove(id: existing.id)
-    }
-
     public mutating func replaceAll(with newTerms: [VocabularyTerm]) {
         terms = VocabularyList.deduplicated(newTerms)
     }
@@ -109,12 +101,6 @@ public struct VocabularyList: Codable, Equatable, Identifiable, Sendable {
     public mutating func setEnabled(_ enabled: Bool) {
         guard kind != .personal else { return }
         isEnabled = enabled
-    }
-
-    public mutating func rename(to newName: String) {
-        let sanitized = VocabularyText.sanitize(newName)
-        guard !sanitized.isEmpty else { return }
-        name = sanitized
     }
 
     private mutating func sort() { terms = VocabularyList.sorted(terms) }

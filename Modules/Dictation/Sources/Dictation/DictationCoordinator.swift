@@ -21,8 +21,6 @@ public enum DictationState: Sendable, Equatable {
 
     /// The assistant's request is in flight: the provider ("ChatGPT") and the model.
     case thinking(assistant: String, model: String?)
-    /// No selection, no fresh clipboard and no window text in the named app.
-    case nothingToWorkWith(String?)
     /// The ChatGPT sign-in is missing or expired; the indicator offers Sign in.
     case signInRequired(String)
 

@@ -170,6 +170,15 @@ public enum TranscriptionSpeakerCount: Sendable, Equatable {
     case automatic
     case known(Int)
     case upTo(Int)
+
+    /// The count as it reads inside a sentence, such as "up to 4 speakers".
+    public var phrase: String {
+        switch self {
+        case .automatic: "automatic speaker count"
+        case .known(let count): "exactly \(count) speaker\(count == 1 ? "" : "s")"
+        case .upTo(let count): "up to \(count) speaker\(count == 1 ? "" : "s")"
+        }
+    }
 }
 
 extension TranscriptionSpeakerCount: Codable {
@@ -332,6 +341,36 @@ public struct RecorderSessionManifest: Codable, Sendable, Equatable {
         self.processing = processing
         self.title = title
     }
+
+    /// A copy with the given fields replaced. A field left out keeps its
+    /// current value, so a field added to the manifest is carried by every
+    /// rewrite rather than dropped by the ones that forgot it.
+    public func replacing(
+        endedAt: Date? = nil,
+        durationSeconds: TimeInterval? = nil,
+        completionStatus: RecorderSessionCompletionStatus? = nil,
+        capture: CaptureMetadata? = nil,
+        tracks: RecorderTrackCollection? = nil,
+        interruptions: [CaptureInterruption]? = nil,
+        processing: ProcessingMetadata? = nil
+    ) -> RecorderSessionManifest {
+        RecorderSessionManifest(
+            schemaVersion: schemaVersion,
+            sessionID: sessionID,
+            appBuild: appBuild,
+            macOSVersion: macOSVersion,
+            startedAt: startedAt,
+            endedAt: endedAt ?? self.endedAt,
+            durationSeconds: durationSeconds ?? self.durationSeconds,
+            completionStatus: completionStatus ?? self.completionStatus,
+            capture: capture ?? self.capture,
+            tracks: tracks ?? self.tracks,
+            gaps: gaps,
+            interruptions: interruptions ?? self.interruptions,
+            processing: processing ?? self.processing,
+            title: title
+        )
+    }
 }
 
 public enum RecorderSessionCompletionStatus: String, Codable, Sendable, Equatable {
@@ -366,6 +405,21 @@ public struct CaptureMetadata: Codable, Sendable, Equatable {
         self.scope = scope
         self.microphone = microphone
         self.outputDeviceChanges = outputDeviceChanges
+    }
+
+    /// A copy with the given fields replaced; the rest keep their values.
+    public func replacing(
+        state: CaptureState? = nil,
+        scope: CaptureScope? = nil,
+        microphone: AudioDeviceIdentity? = nil,
+        outputDeviceChanges: [OutputDeviceChange]? = nil
+    ) -> CaptureMetadata {
+        CaptureMetadata(
+            state: state ?? self.state,
+            scope: scope ?? self.scope,
+            microphone: microphone ?? self.microphone,
+            outputDeviceChanges: outputDeviceChanges ?? self.outputDeviceChanges
+        )
     }
 }
 

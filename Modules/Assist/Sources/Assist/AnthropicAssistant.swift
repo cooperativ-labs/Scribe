@@ -42,16 +42,9 @@ public struct AnthropicAssistant: APIKeyAssistant {
     public func availableModels() async throws -> [AssistModel] {
         var components = URLComponents(url: provider.baseURL.appending(path: "models"), resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "limit", value: "1000")]
-        var request = authorized(components.url!)
-        request.timeoutInterval = 20
-        do {
-            let object = try await transport.json(request) as? [String: Any]
-            return (object?["data"] as? [[String: Any]] ?? []).compactMap { entry in
-                guard let id = entry["id"] as? String else { return nil }
-                return AssistModel(slug: id, displayName: entry["display_name"] as? String ?? id, maxOutputTokens: entry["max_tokens"] as? Int)
-            }
-        } catch let error as ResponsesError {
-            throw APIKeyErrors.map(error, provider: provider, model: model)
+        return try await listedEntries(at: components.url!, headers: authorizationHeaders, transport: transport).compactMap { entry in
+            guard let id = entry["id"] as? String else { return nil }
+            return AssistModel(slug: id, displayName: entry["display_name"] as? String ?? id, maxOutputTokens: entry["max_tokens"] as? Int)
         }
     }
 
@@ -67,12 +60,6 @@ public struct AnthropicAssistant: APIKeyAssistant {
 
     private var authorizationHeaders: [String: String] {
         ["x-api-key": apiKey, "anthropic-version": Self.apiVersion]
-    }
-
-    private func authorized(_ url: URL) -> URLRequest {
-        var request = URLRequest(url: url)
-        for (name, value) in authorizationHeaders { request.setValue(value, forHTTPHeaderField: name) }
-        return request
     }
 }
 

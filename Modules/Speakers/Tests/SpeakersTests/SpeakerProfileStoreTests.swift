@@ -48,7 +48,7 @@ func emptyStoreHasZeroRevisionAndNoProfiles() async throws {
     #expect(try await store.revision() == SpeakerLibraryRevision(sequence: 0))
     #expect(try await store.profiles().isEmpty)
     #expect(try await store.people().isEmpty)
-    #expect(try await store.matchingEligibleProfiles().isEmpty)
+    #expect(try await store.snapshot().matchingEligibleProfiles.isEmpty)
     #expect(try await store.currentEmbeddingModel() == nil)
 }
 
@@ -122,13 +122,13 @@ func deletionRemovesProfileSignaturesAndClipsAndPreventsFutureMatching() async t
     #expect(FileManager.default.fileExists(atPath: clipURL.path))
     #expect(clipURL.path.contains("/clips/"))
     #expect(clipURL.path.hasPrefix(workspace.url.path))
-    #expect(try await store.matchingEligibleProfiles().map(\.profileID) == [profile.profileID])
+    #expect(try await store.snapshot().matchingEligibleProfiles.map(\.profileID) == [profile.profileID])
 
     try await store.deleteProfile(profileID: profile.profileID)
 
     #expect(try await store.profile(id: profile.profileID) == nil)
     #expect(try await store.person(id: profile.profileID) == nil)
-    #expect(try await store.matchingEligibleProfiles().isEmpty)
+    #expect(try await store.snapshot().matchingEligibleProfiles.isEmpty)
     #expect(!FileManager.default.fileExists(atPath: clipURL.path))
     #expect(try await store.revision().sequence == 3)
 }
@@ -146,7 +146,7 @@ func disableMatchingLeavesProfileButExcludesItFromAutomaticMatching() async thro
     #expect(!disabled.isMatchingEligible)
     #expect(disabled.signatures.count == 1)
     #expect(try await store.person(id: profile.profileID)?.displayName == "Riley")
-    #expect(try await store.matchingEligibleProfiles().isEmpty)
+    #expect(try await store.snapshot().matchingEligibleProfiles.isEmpty)
 }
 
 @Test
@@ -234,7 +234,7 @@ func emailMigrationPreservesExistingVoiceDataAndOwner() async throws {
     try legacyDatabase.execute("DROP TABLE profile_emails;")
 
     let migrated = try SpeakerProfileStore(directoryURL: workspace.url)
-    #expect(try await migrated.emailAddresses(profileID: profile.id).isEmpty)
+    #expect(try await migrated.emailAddressesByProfile()[profile.id, default: []].isEmpty)
     try await migrated.addEmailAddress(profileID: profile.id, address: "ana@example.com")
     #expect(try await migrated.snapshot() == previousSnapshot)
     #expect(try await migrated.currentEmbeddingModel() == wespeakerV1)
@@ -262,7 +262,7 @@ func emailAddressesPersistAndEditsAndDeletesAreScopedToOneProfile() async throws
     }
 
     let reopened = try SpeakerProfileStore(directoryURL: workspace.url)
-    #expect(try await reopened.emailAddresses(profileID: ana.id) == [workAddress, sharedAddress])
+    #expect(try await reopened.emailAddressesByProfile()[ana.id, default: []] == [workAddress, sharedAddress])
     let matches = try await reopened.profileIDs(
         forAddressKeys: [workAddress, workKey, " SHARED@example.com ", "anaw@example.com"]
     )
@@ -271,9 +271,9 @@ func emailAddressesPersistAndEditsAndDeletesAreScopedToOneProfile() async throws
     await #expect(throws: SpeakerProfileEmailError.duplicateAddress) {
         try await reopened.updateEmailAddress(profileID: ana.id, oldAddress: workAddress, newAddress: sharedAddress)
     }
-    #expect(try await reopened.emailAddresses(profileID: ana.id) == [workAddress, sharedAddress])
+    #expect(try await reopened.emailAddressesByProfile()[ana.id, default: []] == [workAddress, sharedAddress])
     try await reopened.updateEmailAddress(profileID: ana.id, oldAddress: workKey, newAddress: workKey)
-    #expect(try await reopened.emailAddresses(profileID: ana.id) == [workKey, sharedAddress])
+    #expect(try await reopened.emailAddressesByProfile()[ana.id, default: []] == [workKey, sharedAddress])
     let updatedKey = "consulting@example.com"
     try await reopened.updateEmailAddress(profileID: ana.id, oldAddress: workAddress, newAddress: updatedKey)
     #expect(try await store.profileIDs(forAddressKeys: [workKey, updatedKey]) == [updatedKey: [ana.id]])
@@ -285,9 +285,9 @@ func emailAddressesPersistAndEditsAndDeletesAreScopedToOneProfile() async throws
     await #expect(throws: SpeakerProfileEmailError.addressNotFound) {
         try await reopened.updateEmailAddress(profileID: ana.id, oldAddress: updatedKey, newAddress: workKey)
     }
-    #expect(try await store.emailAddresses(profileID: ana.id) == [sharedAddress])
+    #expect(try await store.emailAddressesByProfile()[ana.id, default: []] == [sharedAddress])
     #expect(try await store.revision() == revision)
-    #expect(try await store.matchingEligibleProfiles().isEmpty)
+    #expect(try await store.snapshot().matchingEligibleProfiles.isEmpty)
 
     try await reopened.deleteProfile(profileID: ana.id)
     #expect(try await store.profileIDs(forAddressKeys: [sharedAddress]) == [sharedAddress: [ben.id]])
@@ -295,7 +295,7 @@ func emailAddressesPersistAndEditsAndDeletesAreScopedToOneProfile() async throws
         try await store.addEmailAddress(profileID: ana.id, address: updatedKey)
     }
     _ = try await store.createProfile(.init(displayName: "Ana", profileID: ana.id))
-    #expect(try await store.emailAddresses(profileID: ana.id).isEmpty)
+    #expect(try await store.emailAddressesByProfile()[ana.id, default: []].isEmpty)
 }
 
 @Test(arguments: [
@@ -316,7 +316,7 @@ func invalidEmailAddressDoesNotChangeStoredAliases(address: String) async throws
     await #expect(throws: SpeakerProfileEmailError.invalidAddress) {
         try await store.updateEmailAddress(profileID: profile.id, oldAddress: savedAddress, newAddress: address)
     }
-    #expect(try await store.emailAddresses(profileID: profile.id) == [savedAddress])
+    #expect(try await store.emailAddressesByProfile()[profile.id, default: []] == [savedAddress])
 }
 
 @Test func ownerIsExplicitUniquePersistentAndClearedOnDeletion() async throws {
@@ -377,7 +377,7 @@ func speakerArchiveRestoresProfilesAndSkipsExistingIdentities() async throws {
     #expect(signature.retainedClipURL == nil)
     #expect(try await destination.profile(id: nameOnly.id) == nameOnly)
     #expect(try await destination.owner() == nil)
-    #expect(try await destination.emailAddresses(profileID: original.id) == ["Jordan@work.example", "jordan@home.example"])
+    #expect(try await destination.emailAddressesByProfile()[original.id, default: []] == ["Jordan@work.example", "jordan@home.example"])
     #expect(try await destination.profileIDs(forAddressKeys: ["jordan@work.example"]) == [
         "jordan@work.example": [original.id, nameOnly.id]
     ])
@@ -420,4 +420,23 @@ func speakerArchiveRejectsUnsupportedVersionAndRollsBackConflicts() async throws
         try await destination.importProfiles(from: file)
     }
     #expect(try await destination.snapshot() == before)
+}
+
+@Test func storeErrorsDescribeThemselves() {
+    let error: any Error = SpeakerProfileStoreError.invalidDisplayName
+    #expect(error.localizedDescription == "Enter a name for this person.")
+    #expect((SpeakerProfileStoreError.sqlite("disk full") as any Error).localizedDescription
+        == "The speaker library could not be updated: disk full")
+}
+
+@Test func workerFormatMatchesThePinnedFormatForThePinnedModel() {
+    let format = SpeakerPinnedEmbeddingFormat.workerFormat(
+        modelID: SpeakerPinnedEmbeddingFormat.modelID,
+        modelRevision: "other",
+        preprocessingVersion: SpeakerPinnedEmbeddingFormat.preprocessingVersion,
+        normalizationVersion: SpeakerPinnedEmbeddingFormat.normalizationVersion
+    )
+    #expect(format.model.revision == "other")
+    #expect(format.transformVersion == SpeakerPinnedEmbeddingFormat.transformVersion)
+    #expect(format != SpeakerPinnedEmbeddingFormat.current)
 }

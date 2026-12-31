@@ -1,3 +1,4 @@
+import AudioMetricsCore
 import Foundation
 import Processing
 
@@ -20,14 +21,6 @@ public enum FixtureSession {
         0.331000, 2.593544, 0.146836, 0.122686, 0.136441,
         0.195770, 0.125396, 0.127459, 0.125660, 0.131103,
     ]
-
-    public struct GroundTruth: Sendable {
-        public let caseID: String
-        public let microphoneSampleRate: Int
-        public let driftRatio: Double
-        public let gapIntervals: [(start: Double, end: Double)]
-        public let durationSeconds: Double
-    }
 
     public struct Result: Sendable {
         public let caseID: String
@@ -52,26 +45,6 @@ public enum FixtureSession {
         public let diagnostics: [String]
     }
 
-    public static func readGroundTruth(fixtureDirectory: URL) throws -> GroundTruth {
-        let url = fixtureDirectory.appendingPathComponent("ground-truth.json")
-        guard let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] else {
-            throw HarnessError.message("\(url.path) is not a JSON object")
-        }
-        let microphone = object["microphone"] as? [String: Any] ?? [:]
-        let gaps = (object["gapIntervals"] as? [[String: Any]] ?? []).compactMap { entry -> (Double, Double)? in
-            guard let start = (entry["startSeconds"] as? NSNumber)?.doubleValue,
-                  let end = (entry["endSeconds"] as? NSNumber)?.doubleValue else { return nil }
-            return (start, end)
-        }
-        return GroundTruth(
-            caseID: object["caseID"] as? String ?? fixtureDirectory.lastPathComponent,
-            microphoneSampleRate: Int((microphone["sampleRate"] as? NSNumber)?.doubleValue ?? 48_000),
-            driftRatio: (object["driftRatio"] as? NSNumber)?.doubleValue ?? 1,
-            gapIntervals: gaps,
-            durationSeconds: (object["durationSeconds"] as? NSNumber)?.doubleValue ?? 0
-        )
-    }
-
     /// Synthesizes a session, reconstructs the microphone track, and writes it as
     /// 32-bit float WAV at the processing rate.
     public static func run(
@@ -80,7 +53,7 @@ public enum FixtureSession {
         offsetIndex: Int,
         options: TimelineBuilderOptions = TimelineBuilderOptions()
     ) throws -> Result {
-        let truth = try readGroundTruth(fixtureDirectory: fixtureDirectory)
+        let truth = try FixtureSidecar.read(contentsOf: fixtureDirectory.appendingPathComponent("ground-truth.json"))
         let microphone = try WAVAudio.read(contentsOf: fixtureDirectory.appendingPathComponent("microphone.wav"))
         let playback = try WAVAudio.read(contentsOf: fixtureDirectory.appendingPathComponent("playback.wav"))
         let offset = measuredMicrophoneOffsets[abs(offsetIndex) % measuredMicrophoneOffsets.count]
@@ -91,8 +64,8 @@ public enum FixtureSession {
 
         // System track: 48 kHz stereo float, 960-frame buffers, starting at the origin.
         let systemChannels = playback.channelCount >= 2 ? playback.channels : [playback.channels[0], playback.channels[0]]
-        try writeTrack(
-            writer: writer, track: "system", channels: systemChannels, sampleRate: playback.sampleRate,
+        try writer.writeTrack(
+            "system", channels: systemChannels, sampleRate: playback.sampleRate,
             bufferFrames: 960, startSeconds: sessionOriginSeconds, driftRatio: 1, gaps: []
         )
 
@@ -104,8 +77,8 @@ public enum FixtureSession {
         let microphoneChannels = injectedDrift == 1
             ? microphone.channels
             : compress(microphone.channels, byRatio: injectedDrift, sampleRate: microphone.sampleRate)
-        try writeTrack(
-            writer: writer, track: "microphone", channels: microphoneChannels, sampleRate: microphone.sampleRate,
+        try writer.writeTrack(
+            "microphone", channels: microphoneChannels, sampleRate: microphone.sampleRate,
             bufferFrames: 512, startSeconds: sessionOriginSeconds + offset, driftRatio: injectedDrift,
             gaps: truth.gapIntervals
         )
@@ -145,38 +118,6 @@ public enum FixtureSession {
             journaledGapSeconds: track.gaps.reduce(0) { $0 + $1.duration.seconds },
             diagnostics: (builder.timeline.diagnostics + track.diagnostics).map { "\($0.code): \($0.message)" }
         )
-    }
-
-    /// Writes one track as a sequence of fixed-size buffers, skipping the frames that
-    /// fall inside a declared gap and letting the timestamp jump across it — which is
-    /// what makes the gap journaled rather than silently concatenated.
-    private static func writeTrack(
-        writer: CaptureArchiveWriter,
-        track: String,
-        channels: [[Float]],
-        sampleRate: Int,
-        bufferFrames: Int,
-        startSeconds: Double,
-        driftRatio: Double,
-        gaps: [(start: Double, end: Double)]
-    ) throws {
-        let format = CaptureArchiveWriter.ArchiveFormat(sampleRate: sampleRate, channelCount: channels.count)
-        let total = channels.first?.count ?? 0
-        var frame = 0
-        while frame < total {
-            let count = min(bufferFrames, total - frame)
-            let contentSeconds = Double(frame) / Double(sampleRate)
-            // A gap removes the samples from the archive entirely; the journal records
-            // the interval, and the builder is what puts the silence back.
-            if let gap = gaps.first(where: { $0.start <= contentSeconds && contentSeconds < $0.end }) {
-                frame = min(total, Int((gap.end * Double(sampleRate)).rounded()))
-                continue
-            }
-            let timestamp = startSeconds + contentSeconds * driftRatio
-            let slice = channels.map { Array($0[frame..<(frame + count)]) }
-            try writer.write(CaptureArchiveWriter.BufferSpec(track: track, timestampSeconds: timestamp, channels: slice, format: format))
-            frame += count
-        }
     }
 
     /// Squeezes a signal by `ratio` so that stretching it back by the same ratio — the

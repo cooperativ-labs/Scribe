@@ -86,12 +86,6 @@ public enum TranscriptExporter {
         try TranscriptSRTExporter.export(transcript)
     }
 
-    /// The `subtitle_cue_mappings` rows describing the SRT this revision would export, for a
-    /// caller that wants the JSON document to name the segment behind each cue.
-    public static func subtitleCueMappings(_ transcript: CanonicalTranscript) throws -> [SubtitleCueMapping] {
-        SubtitleCueBuilder.mappings(for: try SubtitleCueBuilder.cues(for: transcript))
-    }
-
     /// Checks every invariant an export relies on before any format writes a byte.
     static func validate(_ transcript: CanonicalTranscript) throws {
         try CanonicalTranscriptValidator.validate(transcript)

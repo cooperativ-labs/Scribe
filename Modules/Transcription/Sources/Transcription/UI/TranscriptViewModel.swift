@@ -379,11 +379,6 @@ public final class TranscriptViewModel {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    public var languageDescription: String? {
-        guard let transcript = selectedTranscript else { return nil }
-        return "Language: \(transcript.language) (\(Self.provenance(of: transcript.languageSource)))"
-    }
-
     /// The language by name ("English"), falling back to the stored code when
     /// the system has no name for it.
     public var languageName: String? {
@@ -402,14 +397,6 @@ public final class TranscriptViewModel {
         case .unknown: "Source unknown"
         }
         return "\(origin) (\(transcript.language))"
-    }
-
-    private static func provenance(of source: TranscriptLanguageSource) -> String {
-        switch source {
-        case .detected: "detected"
-        case .userProvided: "user-provided"
-        case .unknown: "unknown"
-        }
     }
 
     public var timingLimitation: String? {
@@ -655,11 +642,7 @@ public final class TranscriptViewModel {
     /// left to the coordinator: pulling its directory out from under it is
     /// worse than waiting for it to finish or fail.
     public func canDelete(_ file: TranscriptReviewFile) -> Bool {
-        guard !file.isPlaceholder else { return false }
-        switch file.jobState {
-        case .recording, .ready, .queued, .processing: return false
-        case .complete, .completeWithWarnings, .noSpeech, .failed: return true
-        }
+        !file.isPlaceholder && file.jobState.isFinished
     }
 
     /// Removes the file from the host store and the list. When it was the one
@@ -812,10 +795,7 @@ public final class TranscriptViewModel {
     /// and a file whose recording was deleted has no audio to diarize.
     public var canReprocess: Bool {
         guard reprocessor != nil, let file = selectedFile, !file.isPlaceholder, file.hasAudio, reprocessSession == nil else { return false }
-        switch file.jobState {
-        case .recording, .ready, .queued, .processing: return false
-        case .complete, .completeWithWarnings, .noSpeech, .failed: return true
-        }
+        return file.jobState.isFinished
     }
 
     /// Whether the sidebar offers to retranscribe this file. A job still in
@@ -823,11 +803,7 @@ public final class TranscriptViewModel {
     /// its first pass is writing checkpoints is more confusing than useful.
     /// Without its recording there is nothing to run again.
     public func canRetranscribe(_ file: TranscriptReviewFile) -> Bool {
-        guard retranscriber != nil, !file.isPlaceholder, file.hasAudio else { return false }
-        switch file.jobState {
-        case .recording, .ready, .queued, .processing: return false
-        case .complete, .completeWithWarnings, .noSpeech, .failed: return true
-        }
+        retranscriber != nil && !file.isPlaceholder && file.hasAudio && file.jobState.isFinished
     }
 
     /// Opens the confirmation sheet for a chosen speaker count. The run is not
@@ -1361,9 +1337,6 @@ public final class TranscriptViewModel {
         }
     }
 
-    /// Suggestions awaiting confirmation on the selected file.
-    public var pendingSuggestions: [TranscriptSpeakerSuggestion] { selectedFile?.suggestions ?? [] }
-
     public func loadPeople() async {
         guard let directory else { return }
         do {
@@ -1626,10 +1599,7 @@ public final class TranscriptViewModel {
         exportMessage = nil
     }
 
-    private static func describe(_ error: Error) -> String {
-        if let error = error as? LocalizedError, let description = error.errorDescription { return description }
-        return error.localizedDescription
-    }
+    private static func describe(_ error: Error) -> String { error.localizedDescription }
 }
 
 /// One version of a transcript's turns, in time order, with its reading

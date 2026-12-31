@@ -172,7 +172,7 @@ final class WorkerClientTests: XCTestCase {
 
         await client.requestCancellation()
         let failure = await failure(of: { _ = try await client.nextRunEvent() })
-        XCTAssertTrue(failure.isCancellation)
+        XCTAssertEqual(failure.code, WorkerFailure.cancelledCode)
         XCTAssertEqual(failure.stage, "prepare")
         XCTAssertTrue(failure.checkpointsPreserved)
         await client.shutdown()
@@ -196,7 +196,7 @@ final class WorkerClientTests: XCTestCase {
         waiting.cancel()
 
         let failure = await failure(of: { _ = try await waiting.value })
-        XCTAssertTrue(failure.isCancellation)
+        XCTAssertEqual(failure.code, WorkerFailure.cancelledCode)
         XCTAssertTrue(failure.checkpointsPreserved)
         await client.shutdown()
     }

@@ -88,12 +88,6 @@ public final class VocabularyStore: @unchecked Sendable {
         }
     }
 
-    public func save(_ library: VocabularyLibrary) throws {
-        processLock.lock()
-        defer { processLock.unlock() }
-        try write(library)
-    }
-
     /// Runs `body` against the current library and saves the result, holding an
     /// exclusive lock for the whole cycle.
     @discardableResult

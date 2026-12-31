@@ -49,7 +49,6 @@ public struct MenuPresentation: Equatable, Sendable {
     public let isCapturing: Bool
     /// What launch recovery found, if anything.
     public let recoveryNotice: String?
-    public let recordingsFolderName: String
 
     public init(
         snapshot: RecorderSnapshot,
@@ -123,7 +122,6 @@ public struct MenuPresentation: Equatable, Sendable {
         liveSessionID = snapshot.state.isCapturing ? snapshot.state.activity?.sessionID : nil
         isCapturing = snapshot.state.isCapturing
         recoveryNotice = snapshot.recoveryNotice
-        recordingsFolderName = snapshot.recordingsFolderURL.lastPathComponent
     }
 
     // MARK: Source pickers

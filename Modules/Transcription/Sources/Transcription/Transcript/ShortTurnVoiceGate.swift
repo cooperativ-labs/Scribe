@@ -16,9 +16,7 @@ enum ShortTurnVoiceGate {
         var baseline = record
         baseline.intervals = control
         let intervals = baseline.acousticIntervals(sourceDurationMs: sourceDurationMs)
-        let controlBuild = try builder.build(words: words, diarizedTurns: intervals.map {
-            DiarizedSpeakerTurn(speakerID: $0.speakerID, startMs: $0.startMs, endMs: $0.endMs, qualityScore: $0.qualityScore ?? 1)
-        })
+        let controlBuild = try builder.build(words: words, diarizedTurns: intervals.map(\.diarizedTurn))
         let prior = energy.flatMap { SourceEnergyPrior(timeline: $0, intervals: intervals) }
         let controlRows = UnknownFragmentReconciler().reconcile(segments: controlBuild.segments,
             speakers: controlBuild.speakers, intervals: intervals, sourceEnergyPrior: prior)

@@ -65,15 +65,6 @@ public struct MeetingNotesSidecar: Codable, Sendable, Equatable {
             + shown.filter { $0.draftID != draftID }.flatMap(\.notes)
     }
 
-    /// Writes or replaces one draft's entry.
-    public mutating func upsert(_ entry: MeetingNotesEntry) {
-        if let index = entries.firstIndex(where: { $0.draftID == entry.draftID }) {
-            entries[index] = entry
-        } else {
-            entries.append(entry)
-        }
-    }
-
     /// Replaces what a row shows with `notes`, keeping each note in the
     /// entry it came from. A note new to the row joins the entry of the note
     /// before it in the text (else the row's own), so each entry stays one

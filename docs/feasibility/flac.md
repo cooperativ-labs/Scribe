@@ -3,6 +3,11 @@
 > Historical report: `FLACProbe` was retired in coo:1071. Its commands below
 > describe the original run. See [maintained tools and coverage](../../Tools/README.md).
 
+> Retirement note: `FLACEncoder` and its supporting types were removed in
+> coo:1590 because nothing in the product called them. Recordings are published
+> as AAC (`final.m4a`); existing FLAC files are still read and deleted. The
+> rest of this report describes the encoder as it was.
+
 ## Decision
 
 Use the system AudioToolbox FLAC encoder through `AVAudioFile`, with a mandatory

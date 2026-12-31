@@ -266,6 +266,12 @@ public struct TranscriptSegment: Codable, Sendable, Equatable, Identifiable {
         return speakerID ?? speakerInference?.speakerID
     }
 
+    /// The name that goes with `effectiveSpeakerID`, for review. Exports read
+    /// `TranscriptSpeakerLabels` instead: there an inferred turn stays unknown.
+    public var effectiveSpeakerLabel: String {
+        hasInferredSpeaker ? (speakerInference?.speakerLabel ?? speakerLabel) : speakerLabel
+    }
+
     public var hasInferredSpeaker: Bool {
         speakerID == nil && speakerInference != nil && attributionSource != .manual
     }

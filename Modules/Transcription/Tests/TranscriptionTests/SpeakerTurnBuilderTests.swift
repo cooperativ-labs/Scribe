@@ -82,8 +82,7 @@ final class SpeakerTurnBuilderTests: XCTestCase {
     func testAmbiguousOrMissingEvidenceUsesUnknownSpeakerAndFallbackTextUsesSegmentTiming() throws {
         let result = try SpeakerTurnBuilder().build(
             words: [RecognizedWord(id: "fallback", text: "Uncertain", startMs: nil, endMs: nil, enclosingStartMs: 100, enclosingEndMs: 500)],
-            diarizedTurns: [turn("A", 100, 300), turn("B", 300, 500)],
-            untranscribedSpeech: [UntranscribedSpeechInterval(startMs: 800, endMs: 1_200)]
+            diarizedTurns: [turn("A", 100, 300), turn("B", 300, 500)]
         )
 
         XCTAssertEqual(result.segments[0].speakerID, nil)
@@ -91,7 +90,6 @@ final class SpeakerTurnBuilderTests: XCTestCase {
         XCTAssertEqual(result.segments[0].timingQuality, .segmentOnly)
         XCTAssertNil(result.segments[0].words)
         XCTAssertEqual(result.segments[0].startMs, 100)
-        XCTAssertEqual(result.diagnostics, [.untranscribedSpeech(startMs: 800, endMs: 1_200)])
     }
 
     func testSegmentConfidenceIsMinimumWordOverlapMargin() throws {

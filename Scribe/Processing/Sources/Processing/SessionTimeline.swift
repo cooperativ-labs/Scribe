@@ -27,8 +27,6 @@ public struct TimelineRun: Sendable, Equatable {
     public let outputStartFrame: Int64
     /// How many 48 kHz frames it occupies after conversion and drift correction.
     public let outputFrameCount: Int64
-
-    public var nativeFrameCount: Int64 { extents.reduce(0) { $0 + $1.frameCount } }
 }
 
 /// A journaled interval during which a track delivered nothing.

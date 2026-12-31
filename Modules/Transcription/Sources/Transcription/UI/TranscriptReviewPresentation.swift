@@ -78,10 +78,6 @@ public struct TranscriptPlaybackStatus: Equatable, Sendable {
     }
 
     public var speakerLabel: String { segment.speakerLabel }
-
-    public var timestamp: String {
-        "\(TranscriptTimecode.string(fromMilliseconds: segment.startMs)) – \(TranscriptTimecode.string(fromMilliseconds: segment.endMs))"
-    }
 }
 
 /// How the transcript list is laid out. Canonical segments are unchanged.

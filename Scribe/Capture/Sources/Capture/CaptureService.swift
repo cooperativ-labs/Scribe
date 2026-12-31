@@ -168,7 +168,6 @@ public final class CaptureService: NSObject, SCStreamOutput, SCStreamDelegate, @
     private var lastFormats: [RecorderTrackKind: PCMFormat] = [:]
     private var rejectedBuffers = 0
     private var discardedScreenFrames = 0
-    private var resolvedSources: ResolvedCaptureSources?
     private var isPaused = false
 
     /// - Parameters:
@@ -199,8 +198,6 @@ public final class CaptureService: NSObject, SCStreamOutput, SCStreamDelegate, @
             discardedScreenFrames: screenFrames
         )
     }
-
-    public var sources: ResolvedCaptureSources? { lock.withLock { resolvedSources } }
 
     // MARK: - Lifecycle
 
@@ -263,10 +260,7 @@ public final class CaptureService: NSObject, SCStreamOutput, SCStreamDelegate, @
             throw CaptureServiceError.streamStartFailed(error.localizedDescription)
         }
 
-        lock.withLock {
-            self.stream = stream
-            self.resolvedSources = sources
-        }
+        lock.withLock { self.stream = stream }
         emit(.started(sources))
         return sources
     }

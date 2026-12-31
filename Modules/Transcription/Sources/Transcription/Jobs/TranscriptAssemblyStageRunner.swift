@@ -116,11 +116,11 @@ struct WorkerSpeakerEmbeddingRecord: Codable, Sendable {
         SpeakerEmbeddingExcerpt(
             excerptID: id,
             vector: vector,
-            format: SpeakerEmbeddingFormat(
-                model: SpeakerEmbeddingModelIdentity(modelID: modelID, revision: modelRevision),
+            format: SpeakerPinnedEmbeddingFormat.workerFormat(
+                modelID: modelID,
+                modelRevision: modelRevision,
                 preprocessingVersion: preprocessingVersion,
-                normalizationVersion: normalizationVersion,
-                transformVersion: SpeakerPinnedEmbeddingFormat.transformVersion
+                normalizationVersion: normalizationVersion
             )
         )
     }
@@ -271,17 +271,8 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
         // Intervals are clamped into the source duration and dropped when empty:
         // a diarizer boundary a few milliseconds past the decoded end must not
         // fail an otherwise complete transcript.
-        let turns = diarization.intervals.compactMap { interval -> DiarizedSpeakerTurn? in
-            let start = max(0, milliseconds(interval.startSeconds))
-            let end = min(sourceDurationMs, milliseconds(interval.endSeconds))
-            guard start < end else { return nil }
-            return DiarizedSpeakerTurn(
-                speakerID: interval.speakerID,
-                startMs: start,
-                endMs: end,
-                qualityScore: Double(interval.qualityScore)
-            )
-        }
+        let acousticIntervals = diarization.acousticIntervals(sourceDurationMs: sourceDurationMs)
+        let turns = acousticIntervals.map(\.diarizedTurn)
 
         var warnings = reconciled.warnings
         if diarization.clusteringDiagnostics?.separationAppearsCollapsed == true {
@@ -310,7 +301,6 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
         } else {
             build = try turnBuilder.build(words: words, diarizedTurns: turns)
         }
-        let acousticIntervals = diarization.acousticIntervals(sourceDurationMs: sourceDurationMs)
         let energyURL = job.runDirectoryURL.appendingPathComponent(TranscriptRunArtifact.sourceEnergy)
         let energy = job.request.microphoneSpeakerPrior == true
             ? (try? JSONDecoder().decode(SourceEnergyTimeline.self, from: Data(contentsOf: energyURL))) : nil
@@ -323,13 +313,6 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
         ).map { sourcePrior?.confidenceAdjusted($0) ?? $0 }
         reconciledSegments = try ShortTurnVoiceGate.apply(record: diarization, sourceDurationMs: sourceDurationMs,
             words: words, builder: turnBuilder, build: build, rows: reconciledSegments, energy: energy).segments
-        for diagnostic in build.diagnostics {
-            guard case let .untranscribedSpeech(startMs, endMs) = diagnostic else { continue }
-            warnings.append(TranscriptWarning(
-                code: "transcription.turns.untranscribedSpeech",
-                message: "Speech between \(TranscriptTimecode.string(fromMilliseconds: startMs)) and \(TranscriptTimecode.string(fromMilliseconds: endMs)) produced no recognized words."
-            ))
-        }
 
         let requestedSpeakerCount: JSONValue = switch job.request.speakerCount {
         case .automatic: .string("automatic")
@@ -584,20 +567,7 @@ public struct TranscriptAssemblyStageRunner: TranscriptionStageRunning {
             return TranscriptSpeaker(id: id, profileID: owner?.profileID.uuidString,
                                      identityAssignment: .automatic, labelSnapshot: owner?.displayName ?? "Me")
         }
-        let labels = Dictionary(speakers.map { ($0.id, $0.labelSnapshot) }, uniquingKeysWith: { first, _ in first })
-        let segments = transcript.segments.map { segment in
-            let inference = segment.speakerInference.map {
-                TranscriptSpeakerInference(speakerID: $0.speakerID, speakerLabel: labels[$0.speakerID] ?? $0.speakerLabel,
-                                           evidence: $0.evidence, provenance: $0.provenance,
-                                           diarizationHoleMs: $0.diarizationHoleMs, overlapMs: $0.overlapMs)
-            }
-            return TranscriptSegment(id: segment.id, speakerID: segment.speakerID,
-                                     speakerLabel: segment.speakerID.flatMap { labels[$0] } ?? segment.speakerLabel,
-                                     startMs: segment.startMs, endMs: segment.endMs, text: segment.text, overlap: segment.overlap,
-                                     timingQuality: segment.timingQuality, speakerConfidence: segment.speakerConfidence, words: segment.words,
-                                     attributionSource: segment.attributionSource, speakerInference: inference,
-                                     unresolvedSpeakerEvidence: segment.unresolvedSpeakerEvidence)
-        }
+        let segments = TranscriptSpeakerLabelEditor.relabeledSegments(transcript.segments, from: speakers)
         let updated = transcript.replacing(speakers: speakers, segments: segments)
         _ = try write(updated, named: TranscriptRunArtifact.canonicalTranscript, in: job)
     }

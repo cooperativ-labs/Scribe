@@ -56,10 +56,6 @@ public struct SpeakerLibrarySnapshot: Sendable, Equatable {
         self.profiles = profiles
     }
 
-    public var people: [SpeakerPersonRef] {
-        profiles.map(\.personRef)
-    }
-
     public var matchingEligibleProfiles: [SpeakerProfile] {
         profiles.filter(\.isMatchingEligible)
     }

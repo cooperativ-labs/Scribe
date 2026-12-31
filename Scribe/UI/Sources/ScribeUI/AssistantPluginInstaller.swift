@@ -253,7 +253,6 @@ public struct AssistantPluginInstaller: Sendable {
             !FileManager.default.fileExists(atPath: destination.appending(path: $0).path)
         }
         if missing || record.destination != destination.path
-            || Self.isVersion(bundledVersion, newerThan: record.version)
             || (try? bundledFiles()) != record.files {
             return .updateAvailable(installed: record.version)
         }
@@ -371,16 +370,6 @@ public struct AssistantPluginInstaller: Sendable {
 
     static func sha256(of url: URL) throws -> String {
         try FileSHA256.hash(at: url).digest
-    }
-
-    static func isVersion(_ candidate: String, newerThan installed: String) -> Bool {
-        let parts = { (text: String) in text.split(separator: ".").map { Int($0) ?? 0 } }
-        let a = parts(candidate), b = parts(installed)
-        for index in 0..<max(a.count, b.count) {
-            let x = index < a.count ? a[index] : 0, y = index < b.count ? b[index] : 0
-            if x != y { return x > y }
-        }
-        return false
     }
 
     // MARK: - Registration

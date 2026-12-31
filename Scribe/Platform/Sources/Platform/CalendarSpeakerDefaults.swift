@@ -28,16 +28,7 @@ public struct CalendarInvitee: Sendable, Equatable {
     let isCurrentUser: Bool
 
     public init(address: String? = nil, opaqueID: String? = nil, kind: Kind = .unknown, isCurrentUser: Bool = false) {
-        let address = address?.trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-            .precomposedStringWithCanonicalMapping
-        let parts = address?.split(separator: "@", omittingEmptySubsequences: false)
-        if let address, let parts, parts.count == 2, parts.allSatisfy({ !$0.isEmpty }),
-           !address.contains(where: \.isWhitespace), address.count <= 254 {
-            self.address = address
-        } else {
-            self.address = nil
-        }
+        self.address = address.flatMap(EmailAddress.validated).map(EmailAddress.key)
         self.opaqueID = opaqueID
         self.kind = kind
         self.isCurrentUser = isCurrentUser

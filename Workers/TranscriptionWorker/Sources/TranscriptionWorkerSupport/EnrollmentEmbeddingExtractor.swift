@@ -30,10 +30,6 @@ public struct EnrollmentEmbeddingExtractor: Sendable {
         )
     }
 
-    public init(adapter: OfflineDiarizationAdapter) {
-        self.adapter = adapter
-    }
-
     public func extract(
         from fileURL: URL,
         ranges: [AudioTimeRange],

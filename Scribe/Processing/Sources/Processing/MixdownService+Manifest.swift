@@ -39,8 +39,7 @@ extension MixdownService {
             checksum: encoded.sha256,
             journalReference: Self.journalReference
         )
-        return replacing(
-            manifest,
+        return manifest.replacing(
             tracks: RecorderTrackCollection(system: manifest.tracks.system, microphone: manifest.tracks.microphone, finalTrack: finalTrack),
             processing: ProcessingMetadata(
                 state: .complete,
@@ -77,12 +76,10 @@ extension MixdownService {
             "publishedFinalMix": .boolean(false),
             "truePeakCeilingDbTP": .number(options.truePeakCeilingDbTP),
         ])
-        return replacing(
-            manifest,
+        return manifest.replacing(
             // The previously published final track, if there was one, is untouched
             // on disk and stays described here; a failed job never unpublishes a
-            // valid result.
-            tracks: manifest.tracks,
+            // valid result. So `tracks` is not replaced.
             processing: ProcessingMetadata(
                 state: .failed,
                 dependencyVersions: manifest.processing.dependencyVersions.merging(Self.dependencyVersions) { _, new in new },
@@ -178,28 +175,5 @@ extension MixdownService {
                 "basis": .string(segment.basis),
             ])
         }
-    }
-
-    private func replacing(
-        _ manifest: RecorderSessionManifest,
-        tracks: RecorderTrackCollection,
-        processing: ProcessingMetadata
-    ) -> RecorderSessionManifest {
-        RecorderSessionManifest(
-            schemaVersion: manifest.schemaVersion,
-            sessionID: manifest.sessionID,
-            appBuild: manifest.appBuild,
-            macOSVersion: manifest.macOSVersion,
-            startedAt: manifest.startedAt,
-            endedAt: manifest.endedAt,
-            durationSeconds: manifest.durationSeconds,
-            completionStatus: manifest.completionStatus,
-            capture: manifest.capture,
-            tracks: tracks,
-            gaps: manifest.gaps,
-            interruptions: manifest.interruptions,
-            processing: processing,
-            title: manifest.title
-        )
     }
 }

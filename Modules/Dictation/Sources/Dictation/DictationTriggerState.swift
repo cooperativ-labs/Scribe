@@ -23,14 +23,6 @@ public enum DictationTriggerEvent: Sendable, Equatable {
     case listeningEnded(DictationIntent)
     case cancelled(DictationCancellation, DictationIntent)
     case secureInputBlocked(DictationIntent)
-
-    /// The mode the event belongs to, including an observed blocked attempt.
-    public var intent: DictationIntent? {
-        switch self {
-        case .listeningStarted(_, let intent), .listeningEnded(let intent), .cancelled(_, let intent): intent
-        case .secureInputBlocked(let intent): intent
-        }
-    }
 }
 
 /// A second short tap opens toggle mode; a later tap closes it. A hold starts

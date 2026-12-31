@@ -142,7 +142,7 @@ public enum MeetingDraftReviewMerger {
                 environment: environment
             )
             if let displayed {
-                draftRows.append((TranscriptReviewFile(displayed, draft: summary), displayed.job.createdAt))
+                draftRows.append((TranscriptReviewFile(displayed).keyed(byDraft: summary), displayed.job.createdAt))
             } else {
                 draftRows.append((placeholder(for: draft, summary: summary, environment: environment), draft.createdAt))
             }
@@ -179,7 +179,7 @@ public enum MeetingDraftReviewMerger {
         let jobState: TranscriptJobState
         if case .recording = draft.phase, let live = environment.live, live.sessionID == draft.recorderSessionID {
             jobState = .recording(startedAt: live.startedAt, isPaused: live.isPaused)
-        } else if environment.pendingRequests.contains(where: { $0.draftID == draft.id }) {
+        } else if MeetingDraftReconciler.hasPendingRequest(for: draft, in: environment.pendingRequests) {
             jobState = .queued
         } else {
             jobState = .ready
@@ -218,9 +218,7 @@ public enum MeetingDraftReviewMerger {
             if let failure = draft.captureFailure {
                 status = "Recording could not be finished"
                 explanation = failure
-            } else if environment.pendingRequests.contains(where: {
-                $0.draftID == draft.id || $0.requestID == TranscriptionRequest.recorderRequestID(forSession: draft.recorderSessionID)
-            }) {
+            } else if MeetingDraftReconciler.hasPendingRequest(for: draft, in: environment.pendingRequests) {
                 status = environment.transcriptionBlockedReason ?? "Waiting to transcribe"
             } else if let session {
                 switch session.processingState {
@@ -291,25 +289,6 @@ public enum MeetingDraftReviewMerger {
             canTranscribeNow: canTranscribeNow,
             sendBlocksCombine: draft.send.blocksCombine,
             send: draft.send
-        )
-    }
-}
-
-public extension TranscriptReviewFile {
-    /// A stored run shown as a meeting draft's row: keyed by the draft, run
-    /// operations still addressed to the run.
-    init(_ run: StoredTranscriptRun, draft: MeetingDraftSummary) {
-        let plain = TranscriptReviewFile(run)
-        self.init(
-            id: draft.id.uuidString,
-            runID: run.job.runID.uuidString,
-            sourceSnapshotURL: plain.sourceSnapshotURL,
-            transcript: plain.transcript,
-            jobState: plain.jobState,
-            processingError: plain.processingError,
-            hasAudio: plain.hasAudio,
-            suggestions: plain.suggestions,
-            draft: draft
         )
     }
 }

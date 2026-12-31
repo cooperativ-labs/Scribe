@@ -325,13 +325,6 @@ final class AssistantPluginInstallerTests: XCTestCase {
         XCTAssertEqual(cursor.status(), .updateAvailable(installed: "0.1.0"))
     }
 
-    func testVersionComparison() {
-        XCTAssertTrue(AssistantPluginInstaller.isVersion("0.2.0", newerThan: "0.1.9"))
-        XCTAssertTrue(AssistantPluginInstaller.isVersion("0.10.0", newerThan: "0.9"))
-        XCTAssertFalse(AssistantPluginInstaller.isVersion("0.1.0", newerThan: "0.1.0"))
-        XCTAssertFalse(AssistantPluginInstaller.isVersion("0.1", newerThan: "0.1.0"))
-    }
-
     func testDetectionUsesTheAppOrTheHomeFolder() throws {
         XCTAssertFalse(installer(.cursor).isDetected)
         XCTAssertTrue(installer(.cursor, apps: ["com.todesktop.230313mzl4w4u92"]).isDetected)

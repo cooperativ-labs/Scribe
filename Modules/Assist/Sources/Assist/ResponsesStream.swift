@@ -1,46 +1,6 @@
 import Foundation
 
-/// One streamed request to the public OpenAI Responses API.
-///
-/// The answer is inserted once, at completion, so the stream is only read to
-/// concatenate `response.output_text.delta` events and to learn the usage.
-public struct ResponsesClient: Sendable {
-    public var baseURL: URL
-    /// Sent on every request, including authorization.
-    public var headers: [String: String]
-    private let transport: HTTPTransport
-
-    public init(baseURL: URL, headers: [String: String], transport: HTTPTransport = URLSessionTransport()) {
-        self.baseURL = baseURL
-        self.headers = headers
-        self.transport = transport
-    }
-
-    public func respond(model: String, instructions: String, input: String, timeout: TimeInterval = 60) async throws -> ResponsesResult {
-        let request = try URLRequest.streamingJSONPost(
-            url: baseURL.appending(path: "responses"),
-            body: body(model: model, instructions: instructions, input: input),
-            timeout: timeout,
-            headers: headers
-        )
-        return try await transport.stream(request, decoder: ResponsesStreamDecoder(requestedModel: model))
-    }
-
-    func body(model: String, instructions: String, input: String) -> [String: Any] {
-        [
-            "model": model,
-            "instructions": instructions,
-            "input": [[
-                "type": "message",
-                "role": "user",
-                "content": [["type": "input_text", "text": input]],
-            ]],
-            "store": false,
-            "stream": true,
-        ]
-    }
-}
-
+/// The answer read from one streamed request, whatever the wire format.
 public struct ResponsesResult: Sendable, Equatable {
     public var text: String
     public var model: String

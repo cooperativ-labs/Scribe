@@ -372,9 +372,7 @@ public final class QueuedHandoffRunner: MeetingSendControlling {
             ))
             // History and notices come after the outcome is on disk: neither
             // can change what was recorded.
-            preferences?.recordSend(agentID: request.agent.id, model: request.model, effort: request.effort)
-            preferences?.mcpURL = request.mcpURL ?? ""
-            preferences?.recordInstruction(request.instruction, folderID: request.folder?.id)
+            preferences?.record(request)
             notifier?.post(.sent(draftID: draftID, operationID: operationID, meetingTitle: title, destination: snapshot.destination, latchSessionID: sessionID))
         } else {
             let message = outcome.errorMessage ?? "The agent could not be started."

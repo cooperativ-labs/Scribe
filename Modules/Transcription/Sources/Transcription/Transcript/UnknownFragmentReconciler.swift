@@ -25,6 +25,11 @@ public struct AcousticSpeakerInterval: Sendable, Equatable {
         self.overlapsAnotherSpeaker = overlapsAnotherSpeaker
         self.qualityScore = qualityScore
     }
+
+    /// The same span as turn-builder input.
+    var diarizedTurn: DiarizedSpeakerTurn {
+        DiarizedSpeakerTurn(speakerID: speakerID, startMs: startMs, endMs: endMs, qualityScore: qualityScore ?? 1)
+    }
 }
 
 /// Conservative second pass over unknown canonical turns.
@@ -80,7 +85,7 @@ public struct UnknownFragmentReconciler: Sendable {
         sourceEnergyPrior: SourceEnergyPrior? = nil
     ) -> [TranscriptSegment] {
         let labels = Dictionary(speakers.map { ($0.id, $0.labelSnapshot) }, uniquingKeysWith: { first, _ in first })
-        let mapped = mappedIntervals(intervals)
+        let mapped = SourceEnergyPrior.canonicalIntervals(intervals)
         let chronological = segments.enumerated().sorted { lhs, rhs in
             if lhs.element.startMs != rhs.element.startMs { return lhs.element.startMs < rhs.element.startMs }
             if lhs.element.endMs != rhs.element.endMs { return lhs.element.endMs < rhs.element.endMs }
@@ -299,8 +304,8 @@ public struct UnknownFragmentReconciler: Sendable {
     }
 
     private func supportsNeighbor(_ interval: AcousticSpeakerInterval, _ segment: TranscriptSegment) -> Bool {
-        if Self.overlapMs(startA: segment.startMs, endA: segment.endMs,
-                          startB: interval.startMs, endB: interval.endMs) > 0 { return true }
+        if SpeakerTurnBuilder.overlapMs(startA: segment.startMs, endA: segment.endMs,
+                                        startB: interval.startMs, endB: interval.endMs) > 0 { return true }
         guard segment.speakerID == nil, neighborSpeaker(segment) != nil,
               case let .nearestInterval(distance) = segment.speakerInference?.evidence else { return false }
         let gap = max(0, max(interval.startMs - segment.endMs, segment.startMs - interval.endMs))
@@ -320,7 +325,7 @@ public struct UnknownFragmentReconciler: Sendable {
         var overlapBySpeaker: [String: Int] = [:]
         var overlapping: [AcousticSpeakerInterval] = []
         for interval in intervals {
-            let overlap = Self.overlapMs(
+            let overlap = SpeakerTurnBuilder.overlapMs(
                 startA: segment.startMs,
                 endA: segment.endMs,
                 startB: interval.startMs,
@@ -391,41 +396,13 @@ public struct UnknownFragmentReconciler: Sendable {
     ) -> Bool {
         intervals.contains { interval in
             interval.speakerID != speakerID
-                && Self.overlapMs(
+                && SpeakerTurnBuilder.overlapMs(
                     startA: range.startMs,
                     endA: range.endMs,
                     startB: interval.startMs,
                     endB: interval.endMs
                 ) > 0
         }
-    }
-
-    /// Matches `SpeakerTurnBuilder`: first appearance on the diarizer timeline.
-    private func mappedIntervals(_ intervals: [AcousticSpeakerInterval]) -> [AcousticSpeakerInterval] {
-        var canonicalIDs: [String: String] = [:]
-        var ordinal = 0
-        for (_, interval) in intervals.enumerated().sorted(by: { lhs, rhs in
-            if lhs.element.startMs != rhs.element.startMs { return lhs.element.startMs < rhs.element.startMs }
-            if lhs.element.endMs != rhs.element.endMs { return lhs.element.endMs < rhs.element.endMs }
-            return lhs.offset < rhs.offset
-        }) {
-            guard canonicalIDs[interval.speakerID] == nil else { continue }
-            ordinal += 1
-            canonicalIDs[interval.speakerID] = "speaker_\(ordinal)"
-        }
-        return intervals.map { interval in
-            AcousticSpeakerInterval(
-                speakerID: canonicalIDs[interval.speakerID] ?? interval.speakerID,
-                startMs: interval.startMs,
-                endMs: interval.endMs,
-                overlapsAnotherSpeaker: interval.overlapsAnotherSpeaker,
-                qualityScore: interval.qualityScore
-            )
-        }
-    }
-
-    static func overlapMs(startA: Int, endA: Int, startB: Int, endB: Int) -> Int {
-        max(0, min(endA, endB) - max(startA, startB))
     }
 }
 

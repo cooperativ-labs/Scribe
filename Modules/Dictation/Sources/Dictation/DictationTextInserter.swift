@@ -100,7 +100,7 @@ public enum DictationTextShaper {
 
 /// Coordinates AX work off the main actor and performs clipboard/event work on it.
 @MainActor
-public final class DictationTextInserter: TextInserting {
+public final class DictationTextInserter {
     private let locator: FocusedFieldLocator
     private let paste: any DictationPasteClient
     private let secureInputEnabled: @MainActor () -> Bool
@@ -121,9 +121,6 @@ public final class DictationTextInserter: TextInserting {
     }
     private static func allowsUnverifiedPaste(into pid: pid_t) -> Bool {
         NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.openai.codex"
-    }
-    public func insert(_ text: String) {
-        Task { _ = await insertDictation(text) }
     }
     public func insertDictation(_ transcript: String) async -> DictationInsertionOutcome {
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return .discarded }

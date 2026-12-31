@@ -555,7 +555,7 @@ Clean-machine release test:
 
 `Scripts/build-native-dependencies.sh` runs the pinned WebRTC and FFmpeg
 builders. The FFmpeg builder fetches and verifies its source archive when
-needed. FLAC encoding uses macOS AudioToolbox.
+needed.
 
 ## Workstream ownership
 
@@ -572,7 +572,7 @@ package products, so parallel workstreams do not need to edit
 | Audio processing | `Scribe/Processing/` |
 | macOS integration | `Scribe/Platform/` |
 | Recorder SwiftUI | `Scribe/UI/` |
-| Native AEC and FLAC boundaries | `Native/WebRTCBridge/`, `Native/FLACBridge/` |
+| Native AEC and AAC encoder boundaries | `Native/WebRTCBridge/`, `Native/FLACBridge/` |
 | Speaker module | `Modules/Speakers/` (with `Profiles/`, `Enrollment/`, `Matching/`, `UI/`, `Tests/`) |
 | Transcription module | `Modules/Transcription/` (with `Contracts/`, `Import/`, `Jobs/`, `Worker/`, `Transcript/`, `Export/`, `UI/`, `Tests/`) |
 | Custom transcription vocabulary | `Modules/Vocabulary/` (with `Model/`, `Store/`, `Text/`, `UI/`, `Tests/`) |

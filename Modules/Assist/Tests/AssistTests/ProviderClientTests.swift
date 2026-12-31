@@ -70,6 +70,7 @@ final class ProviderClientTests: XCTestCase {
         let models = try await ChatCompletionsAssistant(provider: .custom, apiKey: "", model: "", baseURL: base, transport: transport).availableModels()
         XCTAssertEqual(models.map(\.slug), ["llama3.2:latest"])
         XCTAssertEqual(transport.requests.map(\.url?.absoluteString), ["http://127.0.0.2:1234/v1/models"])
+        XCTAssertNil(transport.requests.first?.value(forHTTPHeaderField: "Authorization"))
     }
 
     func testCustomBaseURLsAreCheckedAndTidied() {
@@ -181,6 +182,11 @@ final class ProviderClientTests: XCTestCase {
         XCTAssertEqual(models.map(\.slug), ["anthropic/claude-opus-5", "meta-llama/llama-4-maverick-instruct"])
         XCTAssertEqual(models.first?.displayName, "Anthropic: Claude Opus 5")
         XCTAssertEqual(transport.requests.map(\.url?.path), ["/api/v1/key", "/api/v1/models"])
+        for sent in transport.requests {
+            XCTAssertEqual(sent.timeoutInterval, 20)
+            XCTAssertEqual(sent.value(forHTTPHeaderField: "Authorization"), "Bearer k")
+            XCTAssertEqual(sent.value(forHTTPHeaderField: "X-Title"), "Scribe")
+        }
 
         let refused = FakeTransport { _ in .init(status: 401, body: #"{"error":{"message":"Missing Authentication header","code":401}}"#) }
         do {
@@ -240,7 +246,20 @@ final class ProviderClientTests: XCTestCase {
         }
         let models = try await AnthropicAssistant(apiKey: "k", model: "m", transport: transport).availableModels()
         XCTAssertEqual(models, [AssistModel(slug: "claude-opus-5", displayName: "Claude Opus 5", maxOutputTokens: 128_000)])
-        XCTAssertEqual(transport.requests.first?.url?.query, "limit=1000")
+        let sent = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(sent.url?.absoluteString, "https://api.anthropic.com/v1/models?limit=1000")
+        XCTAssertEqual(sent.timeoutInterval, 20)
+        XCTAssertEqual(sent.value(forHTTPHeaderField: "x-api-key"), "k")
+        XCTAssertEqual(sent.value(forHTTPHeaderField: "anthropic-version"), "2023-06-01")
+        XCTAssertNil(sent.value(forHTTPHeaderField: "Authorization"))
+
+        let refused = FakeTransport { _ in .init(status: 401, body: "") }
+        do {
+            _ = try await AnthropicAssistant(apiKey: "bad", model: "m", transport: refused).availableModels()
+            XCTFail("expected an error")
+        } catch let error as AssistError {
+            XCTAssertEqual(error, .invalidAPIKey(provider: "Anthropic"))
+        }
     }
 
     func testAnthropicStreamErrorEvent() async throws {

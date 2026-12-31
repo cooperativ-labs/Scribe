@@ -23,7 +23,7 @@ struct VocabularyStoreTests {
         let store = try VocabularyStore(directoryURL: workspace.url)
         let library = try store.load()
         #expect(library.personal.terms.isEmpty)
-        #expect(library.packs.isEmpty)
+        #expect(library.lists.map(\.kind) == [.personal])
         #expect(library.revision == nil)
     }
 

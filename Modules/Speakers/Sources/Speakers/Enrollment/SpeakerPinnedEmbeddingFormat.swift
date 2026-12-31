@@ -17,8 +17,24 @@ public enum SpeakerPinnedEmbeddingFormat {
     }
 
     public static var current: SpeakerEmbeddingFormat {
+        workerFormat(
+            modelID: modelID,
+            modelRevision: modelRevision,
+            preprocessingVersion: preprocessingVersion,
+            normalizationVersion: normalizationVersion
+        )
+    }
+
+    /// The format of an embedding from the metadata the worker reports with it.
+    /// The worker does not report a transform, so that part is the pinned one.
+    public static func workerFormat(
+        modelID: String,
+        modelRevision: String,
+        preprocessingVersion: String,
+        normalizationVersion: String
+    ) -> SpeakerEmbeddingFormat {
         SpeakerEmbeddingFormat(
-            model: model,
+            model: SpeakerEmbeddingModelIdentity(modelID: modelID, revision: modelRevision),
             preprocessingVersion: preprocessingVersion,
             normalizationVersion: normalizationVersion,
             transformVersion: transformVersion

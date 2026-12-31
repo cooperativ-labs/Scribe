@@ -188,7 +188,6 @@ public final class PermissionService: RecordingPermissionProviding, @unchecked S
         timer.schedule(deadline: .now() + interval, repeating: interval)
         timer.setEventHandler { [weak self] in
             _ = self?.currentStatus()
-            _ = self?.dictationAccess()
         }
         timer.resume()
         lock.withLock { monitor = timer }

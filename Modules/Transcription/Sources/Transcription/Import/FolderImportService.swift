@@ -111,8 +111,6 @@ public struct ImportedFile: Equatable, Sendable, Identifiable {
     public let recorderTrackRole: RecorderSessionTrackRole?
 
     public var isImportable: Bool { failure == nil }
-    /// True when the container holds several audio streams and one must be chosen.
-    public var requiresStreamSelection: Bool { (probe?.audioStreamCount ?? 0) > 1 }
 }
 
 public struct FolderImportResult: Equatable, Sendable {

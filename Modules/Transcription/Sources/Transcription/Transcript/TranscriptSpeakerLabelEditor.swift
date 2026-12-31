@@ -185,21 +185,9 @@ public enum TranscriptSpeakerLabelEditor {
         }
 
         var segments = transcript.segments
-        let segment = segments[segmentIndex]
-        segments[segmentIndex] = TranscriptSegment(
-            id: segment.id,
-            speakerID: targetSpeakerID,
-            speakerLabel: person?.displayName ?? unknownSpeakerLabel,
-            startMs: segment.startMs,
-            endMs: segment.endMs,
-            text: segment.text,
-            overlap: segment.overlap,
-            timingQuality: segment.timingQuality,
-            speakerConfidence: segment.speakerConfidence,
-            words: segment.words,
-            attributionSource: .manual,
-            speakerInference: nil,
-            unresolvedSpeakerEvidence: nil
+        segments[segmentIndex] = segments[segmentIndex].withSpeaker(
+            id: targetSpeakerID,
+            label: person?.displayName ?? unknownSpeakerLabel
         )
         return transcript.nextRevision(speakers: speakers, segments: relabeledSegments(segments, from: speakers))
     }
@@ -210,20 +198,30 @@ public enum TranscriptSpeakerLabelEditor {
         return "\(candidate)_\(speakers.count + 1)"
     }
 
-    /// Keeps every segment's inline label in step with its speaker's snapshot.
+    /// Keeps every segment's inline label, and the label of an inferred
+    /// speaker, in step with the speaker table.
     static func relabeledSegments(
         _ segments: [TranscriptSegment],
         from speakers: [TranscriptSpeaker]
     ) -> [TranscriptSegment] {
         let snapshots = Dictionary(speakers.map { ($0.id, $0.labelSnapshot) }, uniquingKeysWith: { first, _ in first })
         return segments.map { segment in
-            guard let speakerID = segment.speakerID,
-                  let snapshot = snapshots[speakerID],
-                  snapshot != segment.speakerLabel else { return segment }
+            let label = segment.speakerID.flatMap { snapshots[$0] } ?? segment.speakerLabel
+            let inference = segment.speakerInference.map { inference in
+                TranscriptSpeakerInference(
+                    speakerID: inference.speakerID,
+                    speakerLabel: snapshots[inference.speakerID] ?? inference.speakerLabel,
+                    evidence: inference.evidence,
+                    provenance: inference.provenance,
+                    diarizationHoleMs: inference.diarizationHoleMs,
+                    overlapMs: inference.overlapMs
+                )
+            }
+            guard label != segment.speakerLabel || inference != segment.speakerInference else { return segment }
             return TranscriptSegment(
                 id: segment.id,
                 speakerID: segment.speakerID,
-                speakerLabel: snapshot,
+                speakerLabel: label,
                 startMs: segment.startMs,
                 endMs: segment.endMs,
                 text: segment.text,
@@ -232,7 +230,7 @@ public enum TranscriptSpeakerLabelEditor {
                 speakerConfidence: segment.speakerConfidence,
                 words: segment.words,
                 attributionSource: segment.attributionSource,
-                speakerInference: segment.speakerInference,
+                speakerInference: inference,
                 unresolvedSpeakerEvidence: segment.unresolvedSpeakerEvidence
             )
         }

@@ -1,4 +1,5 @@
 import Foundation
+import Platform
 
 public enum SpeakerProfileEmailError: LocalizedError, Sendable, Equatable {
     case invalidAddress
@@ -89,36 +90,13 @@ public actor SpeakerProfileStore: SpeakerLibrary {
         try loadProfiles(profileID: nil)
     }
 
-    public func matchingEligibleProfiles() throws -> [SpeakerProfile] {
-        try loadProfiles(profileID: nil).filter(\.isMatchingEligible)
-    }
-
     public func currentEmbeddingModel() throws -> SpeakerEmbeddingModelIdentity? {
         try loadCurrentEmbeddingModel()
     }
 
-    // Email aliases are local calendar lookup data, separate from SpeakerLibrary's matching inputs.
-    public func emailAddresses(profileID: UUID) throws -> [String] {
-        let statement = try database.prepare(
-            """
-            SELECT profile_emails.address FROM profiles
-            LEFT JOIN profile_emails ON profile_emails.profile_id = profiles.profile_id
-            WHERE profiles.profile_id = ?
-            ORDER BY profile_emails.created_at, profile_emails.address_key;
-            """
-        )
-        try statement.bind(index: 1, text: profileID.uuidString)
-        guard try statement.step() else {
-            throw SpeakerProfileStoreError.profileNotFound(profileID)
-        }
-        var addresses: [String] = []
-        repeat {
-            if let address = statement.optionalString(at: 0) { addresses.append(address) }
-        } while try statement.step()
-        return addresses
-    }
-
     /// Every stored address, grouped by profile in the order it was added.
+    /// Email aliases are local calendar lookup data, separate from
+    /// `SpeakerLibrary`'s matching inputs.
     public func emailAddressesByProfile() throws -> [UUID: [String]] {
         let statement = try database.prepare(
             "SELECT profile_id, address FROM profile_emails ORDER BY created_at, address_key;"
@@ -133,7 +111,7 @@ public actor SpeakerProfileStore: SpeakerLibrary {
 
     public func addEmailAddress(profileID: UUID, address: String) throws {
         let address = try Self.validatedEmailAddress(address)
-        let key = Self.emailAddressKey(address)
+        let key = EmailAddress.key(address)
         try database.transaction {
             try requireEmailProfile(profileID)
             try insertEmailAddress(profileID: profileID, address: address, key: key, createdAt: Date())
@@ -141,9 +119,9 @@ public actor SpeakerProfileStore: SpeakerLibrary {
     }
 
     public func updateEmailAddress(profileID: UUID, oldAddress: String, newAddress: String) throws {
-        let oldKey = Self.emailAddressKey(try Self.validatedEmailAddress(oldAddress))
+        let oldKey = EmailAddress.key(try Self.validatedEmailAddress(oldAddress))
         let address = try Self.validatedEmailAddress(newAddress)
-        let key = Self.emailAddressKey(address)
+        let key = EmailAddress.key(address)
         try database.transaction {
             try requireEmailProfile(profileID)
             let statement = try database.prepare(
@@ -172,7 +150,7 @@ public actor SpeakerProfileStore: SpeakerLibrary {
     }
 
     public func removeEmailAddress(profileID: UUID, address: String) throws {
-        let key = Self.emailAddressKey(try Self.validatedEmailAddress(address))
+        let key = EmailAddress.key(try Self.validatedEmailAddress(address))
         try database.transaction {
             try requireEmailProfile(profileID)
             let statement = try database.prepare(
@@ -187,7 +165,7 @@ public actor SpeakerProfileStore: SpeakerLibrary {
 
     /// Returns every profile for each matched, normalized key, including ambiguous matches.
     public func profileIDs(forAddressKeys addresses: Set<String>) throws -> [String: Set<UUID>] {
-        let keys = Set(addresses.map(Self.emailAddressKey))
+        let keys = Set(addresses.map(EmailAddress.key))
         guard !keys.isEmpty else { return [:] }
         let statement = try database.prepare(
             """
@@ -202,12 +180,6 @@ public actor SpeakerProfileStore: SpeakerLibrary {
             matches[statement.string(at: 0), default: []].insert(profileID)
         }
         return matches
-    }
-
-    public nonisolated static func emailAddressKey(_ address: String) -> String {
-        address.trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-            .precomposedStringWithCanonicalMapping
     }
 
     @discardableResult
@@ -394,7 +366,7 @@ public actor SpeakerProfileStore: SpeakerLibrary {
                 }
                 let name = try Self.normalizedDisplayName(profile.displayName)
                 let addresses = try profile.emailAddresses.map(Self.validatedEmailAddress)
-                let keys = addresses.map(Self.emailAddressKey)
+                let keys = addresses.map(EmailAddress.key)
                 guard !name.utf8.contains(0), profile.createdAt.timeIntervalSince1970.isFinite,
                       profile.updatedAt.timeIntervalSince1970.isFinite, Set(keys).count == addresses.count
                 else { throw SpeakerProfileArchiveError.invalidProfile }
@@ -511,17 +483,7 @@ public actor SpeakerProfileStore: SpeakerLibrary {
     }
 
     private static func validatedEmailAddress(_ input: String) throws -> String {
-        let address = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = address.unicodeScalars.split(separator: "@", omittingEmptySubsequences: false)
-        let invalidCharacters = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
-        guard address.count <= 254,
-              parts.count == 2,
-              !parts[0].isEmpty,
-              !parts[1].isEmpty,
-              address.rangeOfCharacter(from: invalidCharacters) == nil
-        else {
-            throw SpeakerProfileEmailError.invalidAddress
-        }
+        guard let address = EmailAddress.validated(input) else { throw SpeakerProfileEmailError.invalidAddress }
         return address
     }
 

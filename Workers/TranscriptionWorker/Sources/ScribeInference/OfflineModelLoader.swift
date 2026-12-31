@@ -9,32 +9,8 @@ import Foundation
 public enum OfflineModelLoader {
     public static let asrEncoderBundle = "Encoder_v2.mlmodelc"
 
-    public struct LoadedModels: Sendable {
-        public let asr: AsrModels
-        public let diarization: OfflineDiarizerModels
-    }
-
-    public static func load(manifest: ModelManifest, modelsDirectory: URL) async throws -> LoadedModels {
-        let asr = try await loadASR(manifest: manifest, modelsDirectory: modelsDirectory)
-
-        let configuration = MLModelConfiguration()
-        configuration.computeUnits = .cpuAndNeuralEngine
-        configuration.allowLowPrecisionAccumulationOnGPU = true
-
-        let diarizationDirectory = modelsDirectory.appending(path: "speaker-diarization-coreml", directoryHint: .isDirectory)
-        let diarization = OfflineDiarizerModels(
-            segmentationModel: try loadModel(diarizationDirectory.appending(path: "Segmentation.mlmodelc", directoryHint: .isDirectory), configuration: configuration),
-            fbankModel: try loadSpeakerFilterbank(in: diarizationDirectory),
-            embeddingModel: try loadModel(diarizationDirectory.appending(path: "Embedding.mlmodelc", directoryHint: .isDirectory), configuration: configuration),
-            pldaRhoModel: try loadModel(diarizationDirectory.appending(path: "PldaRho.mlmodelc", directoryHint: .isDirectory), configuration: configuration),
-            pldaPsi: try loadPLDAPsi(from: diarizationDirectory.appending(path: "plda-parameters.json")),
-            compilationDuration: 0
-        )
-        return LoadedModels(asr: asr, diarization: diarization)
-    }
-
     /// Loads only the Parakeet models from explicitly staged paths.  This is
-    /// intentionally separate from the combined loader: ASR can be released
+    /// intentionally separate from diarization loading: ASR can be released
     /// before the later diarization stage without ever using FluidAudio's
     /// download/cache helpers.
     public static func loadASR(
@@ -50,11 +26,7 @@ public enum OfflineModelLoader {
         }) else {
             throw ModelSetupError.incompatibleEncoder(asrEncoderBundle)
         }
-        let report = manifest.validate(modelsDirectory: modelsDirectory)
-        guard report.isValid else { throw ModelSetupError.report(report) }
-        guard !manifest.telemetry.enabled, !manifest.telemetry.runtimeDownloadsAllowed else {
-            throw ModelSetupError.unsafeManifest
-        }
+        try checkManifest(manifest, modelsDirectory: modelsDirectory)
 
         let configuration = MLModelConfiguration()
         configuration.computeUnits = computeUnits.coreMLValue
@@ -74,7 +46,7 @@ public enum OfflineModelLoader {
     }
 
     /// Loads only the offline diarization stack from the staged model bundle.
-    /// Keeping this separate from `load` lets the worker release ASR before it
+    /// Keeping this separate from `loadASR` lets the worker release ASR before it
     /// starts global clustering, and—more importantly—never reaches
     /// `OfflineDiarizerManager.prepareModels()`, whose recovery path may fetch
     /// missing models.
@@ -84,11 +56,7 @@ public enum OfflineModelLoader {
         computeUnits: ASRComputeUnits = .cpuAndNeuralEngine,
         allowLowPrecisionAccumulationOnGPU: Bool = true
     ) throws -> OfflineDiarizerModels {
-        let report = manifest.validate(modelsDirectory: modelsDirectory)
-        guard report.isValid else { throw ModelSetupError.report(report) }
-        guard !manifest.telemetry.enabled, !manifest.telemetry.runtimeDownloadsAllowed else {
-            throw ModelSetupError.unsafeManifest
-        }
+        try checkManifest(manifest, modelsDirectory: modelsDirectory)
 
         let configuration = MLModelConfiguration()
         configuration.computeUnits = computeUnits.coreMLValue
@@ -106,11 +74,22 @@ public enum OfflineModelLoader {
     }
 
     public static func loadCTC(manifest: ModelManifest, modelsDirectory: URL) async throws -> CtcModels {
-        guard !manifest.telemetry.enabled, !manifest.telemetry.runtimeDownloadsAllowed else { throw ModelSetupError.unsafeManifest }
-        guard manifest.assets.contains(where: { $0.id == "parakeet-ctc-110m" }) else { throw ModelSetupError.unsafeManifest }
-        let report = manifest.validate(modelsDirectory: modelsDirectory, assetID: "parakeet-ctc-110m")
-        guard report.isValid else { throw ModelSetupError.report(report) }
+        try checkManifest(manifest, modelsDirectory: modelsDirectory, assetID: "parakeet-ctc-110m")
         return try await CtcModels.loadDirect(from: modelsDirectory.appendingPathComponent("parakeet-ctc-110m-coreml"), variant: .ctc110m)
+    }
+
+    /// Refuses a manifest that permits telemetry or runtime downloads, and
+    /// assets that fail validation. With an `assetID` only that asset is
+    /// validated, and the manifest itself is judged first; without one, every
+    /// required asset is validated before the manifest's telemetry settings.
+    private static func checkManifest(_ manifest: ModelManifest, modelsDirectory: URL, assetID: String? = nil) throws {
+        let isOffline = !manifest.telemetry.enabled && !manifest.telemetry.runtimeDownloadsAllowed
+        if let assetID {
+            guard isOffline, manifest.assets.contains(where: { $0.id == assetID }) else { throw ModelSetupError.unsafeManifest }
+        }
+        let report = manifest.validate(modelsDirectory: modelsDirectory, assetID: assetID)
+        guard report.isValid else { throw ModelSetupError.report(report) }
+        guard isOffline else { throw ModelSetupError.unsafeManifest }
     }
 
     private static func loadModel(_ url: URL, configuration: MLModelConfiguration) throws -> MLModel {

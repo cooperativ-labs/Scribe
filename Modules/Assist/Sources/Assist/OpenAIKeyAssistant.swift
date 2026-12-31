@@ -3,7 +3,6 @@ import Foundation
 /// The fully supported route: the person's own OpenAI API key against
 /// `api.openai.com`, billed to their Platform account at API rates.
 public struct OpenAIKeyAssistant: APIKeyAssistant {
-    public static let baseURL = URL(string: "https://api.openai.com/v1")!
     /// Where the key is kept in the Keychain.
     public static let keychainAccount = "api-key"
     /// A model every API account has, used until the person picks another.
@@ -24,32 +23,40 @@ public struct OpenAIKeyAssistant: APIKeyAssistant {
     }
 
     public func respond(to request: AssistRequest) async throws -> AssistResponse {
-        let client = ResponsesClient(baseURL: Self.baseURL, headers: ["Authorization": "Bearer \(apiKey)"], transport: transport)
-        do {
-            let result = try await client.respond(
-                model: model,
-                instructions: AssistPrompt.system(template: systemPrompt, applicationName: request.applicationName),
-                input: AssistPrompt.input(for: request)
-            )
-            return try result.validatedAssistResponse()
-        } catch let error as ResponsesError {
-            throw Self.map(error, model: model)
-        }
+        try await streamedAnswer(
+            to: request,
+            systemPrompt: systemPrompt,
+            url: provider.baseURL.appending(path: "responses"),
+            headers: authorizationHeaders,
+            transport: transport,
+            decoder: ResponsesStreamDecoder(requestedModel: model),
+            body: body(instructions:input:)
+        )
     }
 
     /// Checks the key by listing models: the result the Test button shows, and
     /// the list the Model picker offers.
     public func availableModels() async throws -> [AssistModel] {
-        var request = URLRequest(url: Self.baseURL.appending(path: "models"))
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        request.timeoutInterval = 20
-        do {
-            let object = try await transport.json(request) as? [String: Any]
-            let ids = (object?["data"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
-            return Self.textModels(ids).map { AssistModel(slug: $0, displayName: $0) }
-        } catch let error as ResponsesError {
-            throw Self.map(error, model: model)
-        }
+        let entries = try await listedEntries(at: provider.baseURL.appending(path: "models"), headers: authorizationHeaders, transport: transport)
+        return Self.textModels(entries.compactMap { $0["id"] as? String }).map { AssistModel(slug: $0, displayName: $0) }
+    }
+
+    func body(instructions: String, input: String) -> [String: Any] {
+        [
+            "model": model,
+            "instructions": instructions,
+            "input": [[
+                "type": "message",
+                "role": "user",
+                "content": [["type": "input_text", "text": input]],
+            ]],
+            "store": false,
+            "stream": true,
+        ]
+    }
+
+    private var authorizationHeaders: [String: String] {
+        ["Authorization": "Bearer \(apiKey)"]
     }
 
     /// The chat-capable `gpt-*` models, leaving out audio, image, realtime,
@@ -59,9 +66,5 @@ public struct OpenAIKeyAssistant: APIKeyAssistant {
         return ids
             .filter { $0.hasPrefix("gpt-") && !excluded.contains(where: $0.contains) }
             .sorted()
-    }
-
-    static func map(_ error: ResponsesError, model: String) -> AssistError {
-        APIKeyErrors.map(error, provider: .openAI, model: model)
     }
 }

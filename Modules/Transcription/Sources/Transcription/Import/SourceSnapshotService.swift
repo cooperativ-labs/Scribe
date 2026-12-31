@@ -17,24 +17,6 @@ public struct SourceSnapshot: Equatable, Sendable {
     public let reusedExistingSnapshot: Bool
 }
 
-/// Whether this exact content, and this exact configuration, were seen before.
-public enum ImportRepeatStatus: Equatable, Sendable {
-    case new
-    /// The same audio was imported before, but never with this configuration.
-    /// A rerun is warranted; a previous transcript may still be worth offering.
-    case sameContentNewConfiguration(meetingDirectoryURL: URL)
-    /// The same audio has already been run with this exact configuration.
-    /// Offer the existing result or an explicit rerun.
-    case alreadyImported(meetingDirectoryURL: URL)
-
-    public var meetingDirectoryURL: URL? {
-        switch self {
-        case .new: nil
-        case .sameContentNewConfiguration(let url), .alreadyImported(let url): url
-        }
-    }
-}
-
 /// The importer-owned sidecar recorded beside `source.<ext>`.
 ///
 /// It stays separate from the coordinator's `job.json` so that repeat-import
@@ -107,19 +89,6 @@ public struct SourceSnapshotService: Sendable {
 
     public func meetingDirectoryURL(forSourceID sourceID: String) -> URL {
         storeDirectory.appendingPathComponent(Self.meetingDirectoryPrefix + sourceID, isDirectory: true)
-    }
-
-    /// Reports whether this content and configuration were imported before.
-    ///
-    /// Detection is content-addressed, so a file renamed or copied to another
-    /// folder is still recognized, and two different files that happen to share
-    /// a name never collide.
-    public func repeatStatus(for fingerprint: ImportFingerprint) -> ImportRepeatStatus {
-        let directory = meetingDirectoryURL(forSourceID: fingerprint.sourceID)
-        guard let record = readRecord(in: directory), record.contentHash == fingerprint.contentHash else { return .new }
-        return record.configurationHashes.contains(fingerprint.configurationHash)
-            ? .alreadyImported(meetingDirectoryURL: directory)
-            : .sameContentNewConfiguration(meetingDirectoryURL: directory)
     }
 
     public func readRecord(in meetingDirectoryURL: URL) -> SourceSnapshotRecord? {

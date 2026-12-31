@@ -410,9 +410,7 @@ public extension TranscriptViewModel {
         )
         let outcome = await agentDispatcher.send(request)
         if outcome.succeeded {
-            agentPreferences.recordSend(agentID: request.agent.id, model: request.model, effort: request.effort)
-            agentPreferences.mcpURL = request.mcpURL ?? ""
-            agentPreferences.recordInstruction(request.instruction, folderID: request.folder?.id)
+            agentPreferences.record(request)
             handoffStatuses[target] = .sent(outcome)
         } else {
             handoffStatuses[target] = .failed(outcome.summary)

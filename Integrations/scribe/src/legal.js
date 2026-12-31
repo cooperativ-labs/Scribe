@@ -3,17 +3,18 @@
 // requires all three at public HTTPS URLs that match the publisher, and reviewers
 // compare them with what the relay actually does, so every claim here describes
 // the code: relay.js (what the relay stores), auth.js (tokens and their lifetimes),
-// agent.js (the Mac's outbound connection) and demo.js (the reviewer library).
+// Workers/ScribeMCP's RelayClient.swift (the Mac's outbound connection) and
+// demo.js (the reviewer library).
 //
 // The publisher name and contact address come from the operator's configuration
 // (SCRIBE_PUBLISHER, SCRIBE_CONTACT_EMAIL), so the pages always name the verified
 // identity the listing was submitted under.
 
 import express from 'express';
+import { escape } from './consent.js';
 
 export const LEGAL_EFFECTIVE = '28 September 2026';
 const REPO = 'https://github.com/cooperativ-labs/Scribe';
-const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export function legalConfig({ host = 'scribe.ovld.ai', publisher = process.env.SCRIBE_PUBLISHER || 'Cooperativ Labs', contactEmail = process.env.SCRIBE_CONTACT_EMAIL } = {}) {
   if (contactEmail !== undefined && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(contactEmail)) throw new Error('SCRIBE_CONTACT_EMAIL must be an email address.');

@@ -96,7 +96,7 @@ public final class DictationIndicatorController {
             inSession = false
             if !visible { beginAnchor() }
             visible = true
-        case .nothingToWorkWith, .signInRequired:
+        case .signInRequired:
             delayTask?.cancel(); delayTask = nil
             inSession = false
             if !visible { beginAnchor() }

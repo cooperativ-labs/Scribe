@@ -54,16 +54,12 @@ public final class VocabularyViewModel {
         }
     }
 
-    public var activeTermCount: Int { library.activeTerms.count }
-
     /// Terms held but not applied, because they are shorter than the recognizer
     /// will act on. Surfaced so a list that looks full but boosts nothing is
     /// explained rather than mysterious.
     public var inactiveTermCount: Int { personalTerms.count - personalTerms.filter(\.isBoostable).count }
 
     public var isEmpty: Bool { personalTerms.isEmpty }
-
-    public var revision: String? { library.revision }
 
     public var fileURL: URL { store.fileURL }
 

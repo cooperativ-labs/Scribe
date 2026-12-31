@@ -41,6 +41,14 @@ public enum TranscriptJobState: Equatable, Sendable {
         if case .failed = self { return true }
         return false
     }
+
+    /// The run ended, well or badly: nothing is still using its files.
+    public var isFinished: Bool {
+        switch self {
+        case .recording, .ready, .queued, .processing: false
+        case .complete, .completeWithWarnings, .noSpeech, .failed: true
+        }
+    }
 }
 
 /// A transcript together with the immutable source copy used to validate it during review.
@@ -89,9 +97,6 @@ public struct TranscriptReviewFile: Identifiable, Equatable, Sendable {
         self.hasAudio = hasAudio
         self.suggestions = suggestions
     }
-
-    /// The stable key the sidebar selects by. Same as `id`.
-    public var rowKey: String { id }
 
     /// True while there is no run behind the row: a recording in progress,
     /// one waiting for transcription, or notes whose recording is gone.
@@ -153,6 +158,27 @@ public struct TranscriptReviewFile: Identifiable, Equatable, Sendable {
             parts.append(Self.lengthLabel(milliseconds: transcript.source.durationMs))
         }
         return parts.isEmpty ? jobState.displayName : parts.joined(separator: " · ")
+    }
+
+    /// The meeting's state in one line, for the notes panel and the pane shown
+    /// before there is a transcript.
+    func statusHeadline(now: Date) -> String {
+        if case .notSaved = draft?.saveState { return "Not saved" }
+        if isRecording { return sidebarDetail(now: now) }
+        if transcript != nil {
+            return ["Transcript ready", draft?.noteCountText].compactMap { $0 }.joined(separator: " \u{00B7} ")
+        }
+        if isInProgress { return jobState.displayName }
+        return draft?.status ?? jobState.displayName
+    }
+
+    /// The SF Symbol beside `statusHeadline(now:)`.
+    var statusSymbol: String {
+        if case .notSaved = draft?.saveState { return "exclamationmark.triangle" }
+        if isRecording { return "record.circle" }
+        if transcript != nil { return "checkmark.circle" }
+        if draft?.isOrphaned == true { return "note.text" }
+        return "waveform"
     }
 
     /// When the transcript was made, the date the sidebar shows.
@@ -643,11 +669,5 @@ public struct TranscriptReprocessSession: Identifiable, Equatable, Sendable {
         self.queuedRunID = queuedRunID
     }
 
-    public var speakerCountDescription: String {
-        switch speakerCount {
-        case .automatic: "automatic speaker count"
-        case .known(let count): "exactly \(count) speaker\(count == 1 ? "" : "s")"
-        case .upTo(let count): "up to \(count) speaker\(count == 1 ? "" : "s")"
-        }
-    }
+    public var speakerCountDescription: String { speakerCount.phrase }
 }

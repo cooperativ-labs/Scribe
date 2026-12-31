@@ -2,6 +2,7 @@ import AVFAudio
 import AudioToolbox
 import Darwin
 import Foundation
+import ScribeFileHash
 
 /// Streams PCM into an AAC-LC stream in an MPEG-4 audio (`.m4a`) container.
 ///
@@ -9,16 +10,13 @@ import Foundation
 /// mix.  The original CAF capture remains the lossless reprocessing archive;
 /// this file is the compact interchange and transcription handoff artifact.
 ///
-/// Like `FLACEncoder`, this type writes to a hidden sibling and publishes with a
-/// same-volume rename only after it has been finalized and decoded. AAC is
+/// This type writes to a hidden sibling and publishes with a same-volume rename
+/// only after it has been finalized and decoded. AAC is
 /// lossy, so verification proves container/codec, decodability, layout, and
 /// timing within one AAC packet rather than comparing samples bit-for-bit.
 public final class AACM4AEncoder {
     private enum State { case writing, closed }
 
-    /// The AAC-LC profile selected for recorder output. `kAudioFormatMPEG4AAC`
-    /// is AAC-LC, rather than the HE-AAC or ALAC format identifiers.
-    public static let codecDescription = "AAC-LC, 64 kbps CBR"
     public static let defaultBitRate = 64_000
     /// AAC-LC access units contain 1,024 PCM samples. Priming/padding is
     /// signalled in the M4A edit list, but readers which expose it can differ by
@@ -160,10 +158,9 @@ public final class AACM4AEncoder {
         guard moved == 0 else { throw AACM4AEncoderError.publishFailed(errno: errno, temporaryURL: temporaryURL, finalURL: outputURL) }
     }
 
-    /// Same streaming digest the FLAC encoder publishes; kept as a forwarder so
-    /// callers that only deal in M4A need not name the FLAC type.
+    /// The lowercase hex SHA-256 of a file, streamed rather than held in memory.
     public static func sha256(ofFileAt url: URL) throws -> String {
-        try FLACEncoder.sha256(ofFileAt: url)
+        try FileSHA256.hash(at: url).digest
     }
 }
 
@@ -179,7 +176,6 @@ public struct AACM4AEncodeResult: Sendable, Hashable, Codable {
     public let byteCount: UInt64
     public let sha256: String
     public var duration: Double { Double(frameCount) / Double(sampleRate) }
-    public var decodedDuration: Double { Double(decodedFrameCount) / Double(sampleRate) }
 }
 
 public enum AACM4AVerificationFailure: Sendable, Hashable, Codable {

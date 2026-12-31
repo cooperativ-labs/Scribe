@@ -31,8 +31,6 @@ public struct VocabularyLibrary: Codable, Equatable, Sendable {
         lists.first { $0.kind == .personal }!
     }
 
-    public var packs: [VocabularyList] { lists.filter { $0.kind == .pack } }
-
     public func list(id: UUID) -> VocabularyList? { lists.first { $0.id == id } }
 
     /// Every term the recognizer will be given: the personal list unioned with

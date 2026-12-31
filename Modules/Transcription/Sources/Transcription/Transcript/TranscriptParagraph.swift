@@ -318,8 +318,7 @@ public struct TranscriptParagraphGrouper: Sendable {
         func paragraph() -> TranscriptParagraph {
             let sourceIDs = sources.map(\.id)
             let confidences = sources.compactMap(\.speakerConfidence)
-            let confirmed = sources.first { $0.speakerID != nil }
-            let inferred = sources.first { $0.hasInferredSpeaker }?.speakerInference
+            let labelled = sources.first { $0.speakerID != nil } ?? sources.first { $0.hasInferredSpeaker } ?? sources[0]
             let containsInferred = sources.contains { $0.hasInferredSpeaker }
             var wordOffset = 0
             let ranges = sources.map { source in
@@ -332,8 +331,8 @@ public struct TranscriptParagraphGrouper: Sendable {
             }
             return TranscriptParagraph(
                 id: "paragraph:" + sourceIDs.joined(separator: "+"),
-                speakerID: confirmed?.speakerID ?? inferred?.speakerID,
-                speakerLabel: confirmed?.speakerLabel ?? inferred?.speakerLabel ?? sources[0].speakerLabel,
+                speakerID: labelled.effectiveSpeakerID,
+                speakerLabel: labelled.effectiveSpeakerLabel,
                 startMs: startMs,
                 endMs: max(endMs, asides.map(\.endMs).max() ?? endMs),
                 text: sources.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
